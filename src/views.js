@@ -3,6 +3,7 @@ const SEMUA = PERAN;
 const MENU = [
   { sep: 'Data induk' },
   { k: 'siswa', t: 'Siswa', r: SEMUA },
+  { k: 'guru', t: 'Guru, Tendik & DUK', r: ['Kurikulum', 'TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'pegawai', t: 'Pegawai & Akun', r: ['Admin Sistem', 'TU', 'Kepala Sekolah'] },
   { k: 'rombel', t: 'Rombel & Penempatan', r: SEMUA },
   { k: 'mapel', t: 'Mata Pelajaran', r: SEMUA },

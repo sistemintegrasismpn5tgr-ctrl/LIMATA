@@ -24,7 +24,7 @@ async function jalankanMigrasi(j, info) {
   const r = await api('imporPegawai', { pegawai: peg.map(({ src, ...x }) => x) }); if (!r.ok) throw new Error(r.error);
   const P = r.peta; await reloadData(); hasil.push(peg.length + ' pegawai');
   /* 2. profil kepegawaian */
-  const PF = ['nuptk', 'jk', 'status', 'kode', 'pangkat', 'gol', 'tmtGol', 'tmtJabatan', 'tempatLahir', 'tglLahir', 'pendidikan', 'ptNama', 'lulusTahun', 'jurusan', 'sertifikasi', 'hp', 'urutDUK', 'siswaAsuh', 'tugasLain'];
+  const PF = ['nuptk', 'jk', 'status', 'kode', 'pangkat', 'gol', 'tmtGol', 'tmtJabatan', 'tempatLahir', 'tglLahir', 'pendidikan', 'ptNama', 'lulusTahun', 'jurusan', 'sertifikasi', 'hp', 'urutDUK', 'siswaAsuh', 'tugasLain', 'jabatan', 'tmtKerja', 'mkTahun', 'mkBulan', 'mkPer', 'catatanMutasi', 'kode'];
   const mpLama = Object.fromEntries(V(D.mapel).map(m => [m.id, m]));
   upsertLocal('profil', peg.filter(g => P[g.idLama]).map(g => { const o = {}; PF.forEach(k => { if (g.src[k] != null && g.src[k] !== '') o[k] = g.src[k]; }); if (g.src.mapelUtama && mpLama[g.src.mapelUtama]) o.mapelUtama = mpLama[g.src.mapelUtama].kode === 'INF' ? 'TIK' : mpLama[g.src.mapelUtama].kode; const ada = live('profil').find(x => x.id === P[g.idLama]); let lama = {}; try { lama = ada ? JSON.parse(ada.data || '{}') : {}; } catch (e) { } return { id: P[g.idLama], data: JSON.stringify(Object.assign(o, lama)), hapus: '' }; }));
   /* 3. mapel */
