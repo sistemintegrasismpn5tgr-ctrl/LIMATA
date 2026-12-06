@@ -10,7 +10,7 @@ const siswaData = el => {
   const rows = all.filter(s => (!fK || s.kelas === fK) && (!fS || (s.status || 'Aktif') === fS) && (!q || normH(s.nama + ' ' + s.nis + ' ' + s.nisn).includes(normH(q)))).sort((a, b) => sortKelas(a.kelas, b.kelas) || urutNama(a, b));
   const batches = uniq(all.filter(s => s.batch).map(s => s.batch)).sort().reverse();
   el.innerHTML = `<div class="sheet"><span class="pill">Data siswa · ${all.length.toLocaleString('id-ID')} siswa</span>
-   ${w ? `<div class="btns" style="margin-bottom:12px"><button class="btn pri sm" id="sAdd">+ Tambah siswa</button><label class="btn sm" style="cursor:pointer">Impor dari Excel<input type="file" id="sImp" accept=".xlsx,.xls,.csv" hidden></label><button class="btn sm" id="sTpl">Unduh format Excel</button><button class="btn sm" id="sX">Unduh data (Excel)</button></div>` : viewOnly('siswa') + '<div class="btns" style="margin-bottom:12px"><button class="btn sm" id="sX">Unduh data (Excel)</button></div>'}
+   ${w ? `<div class="btns" style="margin-bottom:12px"><button class="btn pri sm" id="sAdd">+ Tambah siswa</button><label class="btn sm" style="cursor:pointer">Impor dari Excel<input type="file" id="sImp" accept=".xlsx,.xls,.csv" hidden></label><button class="btn sm" id="sTpl">Unduh format Excel</button><button class="btn sm" id="sX">Unduh data (Excel)</button><button class="btn sm" id="sDp">Dapodik &amp; perbaikan Excel</button></div>` : viewOnly('siswa') + '<div class="btns" style="margin-bottom:12px"><button class="btn sm" id="sX">Unduh data (Excel)</button><button class="btn sm" id="sDp">Bandingkan dengan Dapodik</button></div>'}
    <div class="row" style="margin-bottom:10px"><label class="f">Cari<input id="sQ" value="${esc(q)}" placeholder="nama / NIS / NISN"></label>
     <label class="f">Kelas<select id="sK"><option value="">Semua kelas</option>${kelasList.map(k => `<option ${k === fK ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
     <label class="f">Status<select id="sS"><option value="">Semua status</option>${STATUS.map(k => `<option ${k === fS ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
@@ -23,6 +23,7 @@ const siswaData = el => {
   $('#sS').onchange = e => { LS.set('sS', e.target.value); render(); };
   el.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => biodata(tr.dataset.id));
   $('#sX').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.map((s, i) => { const o = { No: i + 1 }; F_SISWA.forEach(([k, l]) => o[l] = s[k] || (k === 'status' ? 'Aktif' : '')); return o; })), 'Siswa'); saveFile(`Data Siswa LIMATA${fK ? ' ' + fK : ''}.xlsx`, xlsxBlob(wb)); };
+  $('#sDp').onclick = bukaDapodik;
   if (!w) return;
   $('#sAdd').onclick = () => { const s = { id: uid('s'), nis: '', nisn: '', nama: '', jk: '', agama: '', tempatLahir: '', tglLahir: '', ortu: '', hpOrtu: '', alamat: '', kelas: '', status: 'Aktif', batch: '', hapus: '' }; biodata(s.id, s); };
   $('#sTpl').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([F_SISWA.filter(f => f[0] !== 'status').map(f => f[1]), ['2627001', '0131234567', 'AHMAD FAUZI', 'L', 'Islam', 'Tangerang', '2014-05-01', 'BUDI SANTOSO', '081200000000', 'Jl. Contoh No. 1', '7A']]), 'Siswa'); saveFile('Format Impor Siswa LIMATA.xlsx', xlsxBlob(wb)); };

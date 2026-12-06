@@ -14,7 +14,7 @@ const normH = h => String(h ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 function normKelas(k) { if (k == null) return ''; let s = String(k).toUpperCase().replace(/KELAS|KLS/g, '').trim(); const m = s.match(/^(IX|VIII|VII|7|8|9)\s*[-./\s]?\s*([A-Z])?(?![A-Z])/); if (!m) return s.replace(/\s+/g, ''); return ({ VII: 7, VIII: 8, IX: 9 }[m[1]] || +m[1]) + (m[2] || ''); }
 const sortKelas = (a, b) => String(a).localeCompare(String(b), 'id', { numeric: true });
 function normJK(v) { const s = String(v ?? '').trim().toUpperCase(); if (/^(L|LK|LAKI)/.test(s)) return 'L'; if (/^(P|PR|PEREMPUAN|W)/.test(s)) return 'P'; return ''; }
-function normAgama(v) { const s = String(v ?? '').toLowerCase(); if (/islam/.test(s)) return 'Islam'; if (/katolik|khatolik/.test(s)) return 'Katolik'; if (/kristen|protestan/.test(s)) return 'Kristen'; if (/hindu/.test(s)) return 'Hindu'; if (/buddha|budha/.test(s)) return 'Buddha'; if (/kong ?hu ?cu/.test(s)) return 'Konghucu'; return s ? String(v).trim() : ''; }
+function normAgama(v) { const s = String(v ?? '').toLowerCase(); if (/islam/.test(s)) return 'Islam'; if (/katolik|khatolik|katholik/.test(s)) return 'Katolik'; if (/kristen|protestan/.test(s)) return 'Kristen'; if (/hindu/.test(s)) return 'Hindu'; if (/buddha|budha/.test(s)) return 'Buddha'; if (/kong ?hu ?cu/.test(s)) return 'Konghucu'; return s ? String(v).trim() : ''; }
 function normTgl(v) { const s = String(v ?? '').trim(); if (!s) return ''; let y, mo, d, m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) [, y, mo, d] = m; else { m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/); if (!m) return null; [, d, mo, y] = m; if (y.length === 2) y = (+y > 50 ? '19' : '20') + y; } const iso = `${y}-${pad(mo)}-${pad(d)}`, dt = new Date(iso + 'T00:00:00'); return isNaN(dt) || dt.getMonth() + 1 !== +mo || dt.getDate() !== +d ? null : iso; }
 
 /* ===== Peran ===== */
@@ -81,7 +81,7 @@ function updUndo() { const b = $('#undoBtn'), u = UNDO[UNDO.length - 1]; if (!b)
 function doUndo() { const u = UNDO.pop(); updUndo(); if (!u) return; u.fn(); render(); toast('Dibatalkan: ' + u.label); }
 let toastT;
 function toast(msg, undo) { $('#toastMsg').textContent = msg; $('#toastBtn').hidden = !undo || !UNDO.length; $('#toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('show'), undo ? 7000 : 4200); }
-function dialog(html, bind) { $('#dlgBody').innerHTML = html; $('#dlg').classList.add('show'); const close = () => { $('#dlg').classList.remove('show'); }; bind && bind(close); return close; }
+function dialog(html, bind) { $('#dlgBody').innerHTML = html; $('#dlgBody').style.maxWidth = html.includes('data-wide') ? '920px' : ''; $('#dlg').classList.add('show'); const close = () => { $('#dlg').classList.remove('show'); }; bind && bind(close); return close; }
 function ask(title, msg, yes = 'Ya, lanjutkan') { return new Promise(res => dialog(`<h2>${esc(title)}</h2><p class="mut">${esc(msg)}</p><div class="btns" style="justify-content:flex-end"><button class="btn" id="dNo">Batal</button><button class="btn pri" id="dYes">${esc(yes)}</button></div>`, close => { $('#dNo').onclick = () => { close(); res(false); }; $('#dYes').onclick = () => { close(); res(true); }; })); }
 async function saveFile(name, blob) {
   try { if (window.claude && claude.use) { const d = await claude.use('downloads'); if (d) { await d.save({ filename: name, data: blob }); toast('Berkas disiapkan: ' + name); return; } } }
