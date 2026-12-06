@@ -88,7 +88,9 @@ VIEWS.log = el => {
 VIEWS.atur = el => {
   const F = [['tp', 'Tahun pelajaran aktif', '2026/2027'], ['sem', 'Semester aktif', ''], ['sekolah', 'Nama sekolah', ''], ['npsn', 'NPSN', ''], ['nss', 'NSS', ''], ['alamat', 'Alamat sekolah', ''], ['telepon', 'Telepon', ''], ['email', 'Pos-el', ''], ['kota', 'Kota (tempat tanda tangan)', ''], ['kepsek', 'Nama kepala sekolah', ''], ['nipKepsek', 'NIP kepala sekolah', ''], ['kop1', 'Kop baris 1', ''], ['kop2', 'Kop baris 2', '']];
   el.innerHTML = `<div class="sheet"><span class="pill">Pengaturan sekolah</span><img class="kop" src="assets/kop.png" alt="Kop SMP Negeri 5 Tangerang"><p class="small mut">Tersimpan otomatis dan dipakai semua bidang (dokumen cetak, rombel, dan tahun pelajaran). Isian bawaan diambil dari kop sekolah; ubah bila ada yang berganti.</p>
+   ${isAdmin() ? '<div class="note" style="margin-bottom:14px">Punya data di Sistem Wakasek? <button class="btn pri sm" id="mgOpen">Pindahkan data dari Sistem Wakasek</button></div>' : ''}
    <div class="grid2">${F.map(([k, l, ph]) => k === 'sem' ? `<label class="f">${l}<select data-c="sem"><option value="">— pilih —</option>${['Ganjil', 'Genap'].map(s => `<option ${cfg('sem') === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>` : `<label class="f">${l}<input data-c="${k}" value="${esc(cfg(k))}" placeholder="${esc(ph)}"></label>`).join('')}</div></div>`;
+  $('#mgOpen') && ($('#mgOpen').onclick = bukaMigrasi);
   el.querySelectorAll('[data-c]').forEach(i => i.onchange = () => { const k = i.dataset.c; let v = i.value.trim(); if (k === 'tp') v = v.replace(/\s/g, '').replace('-', '/'); upsertLocal('config', [{ id: k, value: v }], { undoLabel: 'ubah pengaturan' }); if (k === 'tp' || k === 'sem') startApp(); toast('Tersimpan', true); });
 };
 

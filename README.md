@@ -23,6 +23,8 @@ Cara kerjanya sama dengan Buku Nilai Guru dan OSIS LIMATA:
 
 **Kurikulum (tahap 2, sebagian sudah jalan)**
 - **Pembagian Tugas**: per guru (centang kelas, JP otomatis dari Mata Pelajaran) atau impor Excel; matriks per kelas menandai kelas–mapel yang belum punya guru; tugas tambahan; unduh lampiran SK (Excel).
+- **Tugas Tambahan** (mengikuti Sistem Wakasek): Input Tugas (berperan & nilai 1–5), Kepanitiaan/POKJA/Tim, Rekap per Guru, Tugas TU, Jadwal Piket, Referensi kategori & ekuivalensi jam.
+- **Pindah data dari Sistem Wakasek**: Pengaturan Sekolah → pilih file cadangan JSON (guru, tendik, mapel, kelas, siswa, pembagian tugas, tugas tambahan, tugas TU, penilaian kinerja, referensi).
 - **Analisis Beban Kerja**: per guru (mengajar + ekuivalensi tugas tambahan; Kurang/Memenuhi/Melebihi), per mapel (kebutuhan JP, kebutuhan guru, kelebihan/kekurangan), dan daftar ekuivalensi yang bisa diubah. Dasar bawaan: Permendikdasmen No. 11 Tahun 2025; wali kelas terhitung otomatis dari rombel.
 
 **Bidang lain** (Kurikulum lanjutan, Kesiswaan & BK, Sarpras-Lab-Perpus, Humas, BOS) sudah punya halaman yang menjelaskan alurnya. Menu isiannya dibangun bertahap di atas data induk yang sama.

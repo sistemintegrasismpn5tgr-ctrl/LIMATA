@@ -23,15 +23,14 @@ const mapelLbl = m => m.kode ? `${m.kode} · ${m.nama}` : m.nama || '?';
 const jpBawaan = (m, r) => m['jp' + jenjangOf(r.nama)] || '';
 const ringkasKelas = arr => { const by = {}; arr.forEach(n => { const j = jenjangOf(n) || n; (by[j] = by[j] || []).push(n); }); return Object.values(by).map(g => g.sort(sortKelas).join(', ')).join('; '); };
 
-/** Beban kerja semua guru untuk TP & semester aktif. */
+/** Beban kerja semua guru (TP & semester aktif): JP mengajar + jam tugas tambahan (sama dengan Sistem Wakasek). */
 function hitungBeban() {
-  const tg = tugasAktif(), tb = tambahanAktif(), rb = rombelTP(), jWali = live('jenisTambahan').find(j => normH(j.nama) === 'wali kelas');
-  const utamaSaja = cfg('abkUtama') !== '0';
+  const tg = tugasAktif(), tt = ttAktif(), rb = rombelTP(), utamaSaja = cfg('abkUtama') === '1';
   return guruList().map(g => {
     const ajar = tg.filter(t => t.guruId === g.id).map(t => ({ t, m: mapelById(t.mapelId), r: rombelById(t.rombelId), jp: nNum(t.jp) }));
     const jtm = ajar.reduce((s, a) => s + a.jp, 0);
-    const tamb = tb.filter(t => t.guruId === g.id).map(t => { const j = jenisById(t.jenisId); return { t, nama: j.nama || '?', jp: nNum(j.jp), utama: j.utama === '1', auto: false }; });
-    rb.filter(r => r.waliId === g.id).forEach(r => tamb.push({ nama: 'Wali Kelas ' + r.nama, jp: jWali ? nNum(jWali.jp) : 2, utama: false, auto: true }));
+    const tamb = tt.filter(t => t.guruId === g.id && nNum(t.jam) > 0).map(t => ({ t, nama: ttLabel(t), jp: nNum(t.jam), utama: nNum(t.jam) >= 12 && !isPanitia(t) }));
+    if (!tt.some(t => t.guruId === g.id && t.kategori === 'Wali Kelas')) rb.filter(r => r.waliId === g.id).forEach(r => tamb.push({ nama: 'Wali Kelas ' + r.nama, jp: nNum(katDef('Wali Kelas').jam) || 2, utama: false, auto: true }));
     const adaUtama = tamb.some(x => x.utama);
     tamb.forEach(x => x.hitung = !(utamaSaja && adaUtama && !x.utama));
     const ekuiv = tamb.filter(x => x.hitung).reduce((s, x) => s + x.jp, 0), total = jtm + ekuiv;
@@ -66,9 +65,10 @@ function tugasGuru(el, w) {
     ${w ? `<h3 style="margin-top:14px">Tambah tugas mengajar</h3><label class="f" style="margin:6px 0">Mapel<select id="tgM">${mp.map(m => `<option value="${esc(m.id)}" ${m.id === selM ? 'selected' : ''}>${esc(mapelLbl(m))}</option>`).join('')}</select></label>
      <div class="pick" id="tgR" style="max-height:30vh">${rb.map(r => { const o = taken[selM + '|' + r.id]; return `<label title="${o && o !== gid ? 'sudah diajar ' + esc(userName(o)) : ''}" ${o ? 'style="opacity:.55"' : ''}><input type="checkbox" value="${esc(r.id)}" ${o ? 'disabled' : ''}> <span>${esc(r.nama)}${o ? ` <span class="small mut">· ${o === gid ? 'sudah' : esc(userName(o).split(',')[0])}</span>` : ''}</span></label>`; }).join('')}</div>
      <div class="row" style="margin-top:8px"><label class="f">JP per kelas<input id="tgJ" inputmode="numeric" style="width:90px" placeholder="otomatis"></label><button class="btn pri sm" id="tgAdd">Tambahkan</button></div><p class="small mut">Kosongkan JP untuk memakai JP per minggu dari menu Mata Pelajaran. Kelas yang sudah diajar guru lain untuk mapel ini tidak bisa dipilih.</p>` : ''}</div>
-   <div><h3>Tugas tambahan</h3><div class="scroll"><table><thead><tr><th>Tugas</th><th class="c">Ekuivalen JP</th>${w ? '<th></th>' : ''}</tr></thead><tbody>${b.tamb.map(x => `<tr ${x.hitung ? '' : 'style="opacity:.55"'}><td>${esc(x.nama)}${x.t && x.t.ket ? ` <span class="small mut">· ${esc(x.t.ket)}</span>` : ''}${x.auto ? ' <span class="small mut">(otomatis dari rombel)</span>' : ''}${x.hitung ? '' : '<br><span class="small mut">tidak dihitung karena ada tugas tambahan utama</span>'}</td><td class="c">${x.jp}</td>${w ? `<td>${x.t ? `<button class="btn sm dan" data-xdel="${esc(x.t.id)}">Hapus</button>` : ''}</td>` : ''}</tr>`).join('') || '<tr><td colspan="3" class="mut">Belum ada tugas tambahan.</td></tr>'}</tbody></table></div>
-    ${w ? (live('jenisTambahan').length ? `<div class="row" style="margin-top:10px"><label class="f">Jenis tugas tambahan<select id="tbJ">${live('jenisTambahan').filter(j => normH(j.nama) !== 'wali kelas').sort((a, c) => nNum(a.urut) - nNum(c.urut)).map(j => `<option value="${esc(j.id)}">${esc(j.nama)} (${esc(j.jp)} JP)</option>`).join('')}</select></label><label class="f">Keterangan<input id="tbK" placeholder="mis. Kurikulum / Pramuka" style="width:170px"></label><button class="btn pri sm" id="tbAdd">Tambahkan</button></div>` : `<div class="note warn" style="margin-top:10px">Daftar ekuivalensi tugas tambahan belum diisi. <button class="btn sm" id="tbStd">Isi daftar bawaan (Permendikdasmen 11/2025)</button></div>`) : ''}
-    <p class="small mut">Wali kelas terhitung otomatis dari menu Rombel. Daftar dan nilai ekuivalensi bisa diubah di menu Analisis Beban Kerja.</p></div></div>`;
+   <div><h3>Tugas tambahan</h3><div class="scroll"><table><thead><tr><th>Tugas</th><th class="c">Jam</th></tr></thead><tbody>${b.tamb.map(x => `<tr ${x.hitung ? '' : 'style="opacity:.55"'}><td>${esc(x.nama)}${x.auto ? ' <span class="small mut">(otomatis dari rombel)</span>' : ''}${x.hitung ? '' : '<br><span class="small mut">tidak dihitung karena ada tugas tambahan utama</span>'}</td><td class="c">${x.jp}</td></tr>`).join('') || '<tr><td colspan="2" class="mut">Belum ada tugas tambahan berjam.</td></tr>'}</tbody></table></div>
+    ${ttAktif().filter(t => t.guruId === gid && !nNum(t.jam)).length ? `<p class="small mut">Tanpa jam: ${esc(ttAktif().filter(t => t.guruId === gid && !nNum(t.jam)).map(ttLabel).join(', '))}</p>` : ''}
+    ${w ? `<div class="btns" style="margin-top:8px"><button class="btn pri sm" id="tbAdd">+ Tugas tambahan</button><a class="btn sm" href="#tt">Buka menu Tugas Tambahan</a></div>` : ''}
+    <p class="small mut">Wali kelas terhitung otomatis dari menu Rombel. Ekuivalensi jam diatur di Tugas Tambahan → Referensi.</p></div></div>`;
   $('#tgG').onchange = e => { LS.set('tgG', e.target.value); render(); };
   if (!w) return;
   $('#tgM').onchange = e => { LS.set('tgM', e.target.value); render(); };
@@ -77,11 +77,8 @@ function tugasGuru(el, w) {
     upsertLocal('tugas', rows, { undoLabel: `tugas ${m.nama} ${g.nama}` }); render(); toast(`${rows.length} kelas ditambahkan untuk ${g.nama}`, true); };
   el.querySelectorAll('[data-jp]').forEach(i => i.onchange = () => { const t = live('tugas').find(x => x.id === i.dataset.jp), v = i.value.trim(); if (!/^\d{1,2}$/.test(v)) { toast('JP harus angka'); i.value = t.jp; return; } upsertLocal('tugas', [Object.assign({}, t, { jp: v })], { undoLabel: 'ubah JP' }); render(); toast('Tersimpan', true); });
   el.querySelectorAll('[data-tdel]').forEach(bt => bt.onclick = () => { const t = live('tugas').find(x => x.id === bt.dataset.tdel); upsertLocal('tugas', [Object.assign({}, t, { hapus: '1' })], { undoLabel: 'hapus tugas mengajar' }); render(); toast('Tugas dihapus', true); });
-  el.querySelectorAll('[data-xdel]').forEach(bt => bt.onclick = () => { const t = live('tambahan').find(x => x.id === bt.dataset.xdel); upsertLocal('tambahan', [Object.assign({}, t, { hapus: '1' })], { undoLabel: 'hapus tugas tambahan' }); render(); toast('Tugas tambahan dihapus', true); });
-  $('#tbAdd') && ($('#tbAdd').onclick = () => { const j = jenisById($('#tbJ').value); upsertLocal('tambahan', [{ id: uid('tb'), tp: tpAktif(), sem: semAktif(), guruId: gid, jenisId: j.id, ket: $('#tbK').value.trim(), hapus: '' }], { undoLabel: `tugas tambahan ${j.nama}` }); render(); toast(`${j.nama} ditambahkan`, true); });
-  $('#tbStd') && ($('#tbStd').onclick = isiEkuivStd);
+  $('#tbAdd') && ($('#tbAdd').onclick = () => ttForm(null, { guruId: gid }));
 }
-function isiEkuivStd() { upsertLocal('jenisTambahan', EKUIV_STD.map(([n, jp, u], i) => ({ id: uid('jt'), nama: n, jp: String(jp), utama: u ? '1' : '', urut: String(i + 1), hapus: '' })), { undoLabel: 'isi daftar ekuivalensi' }); render(); toast('Daftar ekuivalensi bawaan diisi. Periksa nilainya di menu Analisis Beban Kerja.', true); }
 function tugasMatriks(el) {
   const rb = rombelTP(), mp = live('mapel').filter(m => rb.some(r => nNum(jpBawaan(m, r)) > 0) || tugasAktif().some(t => t.mapelId === m.id)).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
   const cell = {}; tugasAktif().forEach(t => (cell[t.rombelId + '|' + t.mapelId] = cell[t.rombelId + '|' + t.mapelId] || []).push(t));
@@ -120,12 +117,12 @@ function unduhLampiran() {
 
 /* ===== Analisis Beban Kerja ===== */
 VIEWS.abk = el => {
-  const tab = LS.get('abkTab', 'guru'), w = can('jenisTambahan');
+  let tab = LS.get('abkTab', 'guru'); if (tab === 'ekuiv') tab = 'guru'; const w = can('tt');
   const beban = hitungBeban(), n = s => beban.filter(b => b.status === s).length;
   el.innerHTML = `<div class="sheet"><span class="pill">Analisis beban kerja · TP ${esc(tpAktif())} · Semester ${esc(semAktif())}</span>
    <div class="cards" style="margin-bottom:14px"><div class="card c-mint"><small>Guru memenuhi (≥ ${MIN_JTM} JP)</small><b>${n('Memenuhi')}</b></div><div class="card c-pink"><small>Guru kurang dari ${MIN_JTM} JP</small><b>${n('Kurang')}</b></div><div class="card c-peach"><small>Mengajar lebih dari ${MAX_JTM} JTM</small><b>${n('Melebihi')}</b></div><div class="card c-blue"><small>Jumlah guru</small><b>${beban.length}</b></div></div>
-   <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="chips" id="abT">${[['guru', 'Per guru'], ['mapel', 'Per mapel (kebutuhan guru)'], ['ekuiv', 'Ekuivalensi tugas tambahan']].map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-t="${k}">${t}</button>`).join('')}</div><button class="btn sm" id="abX">Unduh ABK (Excel)</button></div>
-   <div id="abB"></div><p class="small mut" style="margin-top:12px">Dasar: Permendikdasmen No. 11 Tahun 2025 tentang Pemenuhan Beban Kerja Guru (minimal ${MIN_JTM}, maksimal ${MAX_JTM} jam tatap muka per minggu). Nilai ekuivalensi bisa disesuaikan di tab Ekuivalensi; untuk guru agama yang mengikuti ketentuan Kemenag, sesuaikan JP-nya.</p></div>`;
+   <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="chips" id="abT">${[['guru', 'Per guru'], ['mapel', 'Per mapel (kebutuhan guru)']].map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-t="${k}">${t}</button>`).join('')}</div><button class="btn sm" id="abX">Unduh ABK (Excel)</button></div>
+   <div id="abB"></div><p class="small mut" style="margin-top:12px">Dasar: Permendikdasmen No. 11 Tahun 2025 tentang Pemenuhan Beban Kerja Guru (minimal ${MIN_JTM}, maksimal ${MAX_JTM} jam tatap muka per minggu). Nilai ekuivalensi diatur di Tugas Tambahan → Referensi; untuk guru agama yang mengikuti ketentuan Kemenag, sesuaikan JP-nya.</p></div>`;
   $('#abT').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { LS.set('abkTab', b.dataset.t); render(); } };
   const perMapel = abkMapel();
   $('#abX').onclick = () => { const wb = XLSX.utils.book_new();
@@ -140,20 +137,9 @@ VIEWS.abk = el => {
   } else if (tab === 'mapel') {
     B.innerHTML = `<div class="scroll"><table><thead><tr><th>Mapel</th><th class="n">Kebutuhan JP</th><th class="n">Sudah dibagi</th><th class="n">Belum dibagi</th><th>Guru pengampu</th><th class="n">Kebutuhan guru</th><th class="n">Selisih</th></tr></thead><tbody>${perMapel.map(x => { const ideal = x.butuh / MIN_JTM, sel = x.guru.length - ideal; return `<tr><td><b>${esc(mapelLbl(x.m))}</b><br><span class="small mut">${x.rinci}</span></td><td class="n">${x.butuh}</td><td class="n">${x.dibagi}</td><td class="n ${x.butuh - x.dibagi > 0 ? 'lo' : ''}">${x.butuh - x.dibagi}</td><td class="small">${x.guru.map(g => `${esc(g.nama.split(',')[0])} (${g.jp})`).join(', ') || '–'}</td><td class="n">${fmt1(ideal)}</td><td class="n"><span class="tag ${Math.abs(sel) < 0.5 ? 'ok' : sel < 0 ? 'no' : 'wait'}">${sel > 0 ? '+' : ''}${fmt1(sel)}</span></td></tr>`; }).join('') || '<tr><td colspan="7" class="mut">Isi JP per minggu di menu Mata Pelajaran dan buat rombel dulu.</td></tr>'}</tbody></table></div>
      <p class="small mut">Kebutuhan JP = JP per minggu (menu Mata Pelajaran) × jumlah rombel per jenjang. Kebutuhan guru = kebutuhan JP ÷ ${MIN_JTM}. Selisih negatif (merah) berarti kekurangan guru; positif berarti kelebihan, yang bisa dipenuhi lewat tugas tambahan.</p>`;
-  } else {
-    const js = live('jenisTambahan').sort((a, b) => nNum(a.urut) - nNum(b.urut));
-    B.innerHTML = `${!js.length ? (w ? '<div class="note warn">Belum ada daftar. <button class="btn sm" id="tbStd2">Isi daftar bawaan (Permendikdasmen 11/2025)</button></div>' : '<p class="mut">Belum ada daftar.</p>') : ''}
-     <div class="row" style="margin-bottom:10px"><label class="chk"><input type="checkbox" id="abU" ${cfg('abkUtama') !== '0' ? 'checked' : ''} ${w ? '' : 'disabled'}> Bila guru punya tugas tambahan utama (12 JP), tugas tambahan lain tidak dihitung</label></div>
-     <div class="scroll"><table><thead><tr><th>Tugas tambahan</th><th class="c">Ekuivalen JP</th><th class="c">Utama</th>${w ? '<th></th>' : ''}</tr></thead><tbody>${js.map(j => `<tr><td>${w ? `<input data-j="${esc(j.id)}" data-f="nama" value="${esc(j.nama)}" style="width:100%">` : esc(j.nama)}</td><td class="c">${w ? `<input data-j="${esc(j.id)}" data-f="jp" value="${esc(j.jp)}" inputmode="numeric" style="width:60px;text-align:center">` : esc(j.jp)}</td><td class="c"><input type="checkbox" data-j="${esc(j.id)}" data-f="utama" ${j.utama === '1' ? 'checked' : ''} ${w ? '' : 'disabled'} style="min-height:0;width:18px;height:18px"></td>${w ? `<td><button class="btn sm dan" data-jdel="${esc(j.id)}">Hapus</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
-     ${w && js.length ? '<form id="jAdd" class="row" style="margin-top:10px"><input id="jN" placeholder="Tugas tambahan lain" style="width:260px"><input id="jP" placeholder="JP" inputmode="numeric" style="width:70px"><button class="btn sm pri">Tambah</button></form>' : ''}
-     <p class="small mut">Bawaan diambil dari ringkasan Permendikdasmen No. 11 Tahun 2025 (bukan teks resmi). Cocokkan dengan teks peraturan atau juknis Info GTK sebelum dipakai untuk SK. Aturan "tugas utama" mengikuti penjelasan Info GTK; matikan bila tidak berlaku.</p>`;
-    if (!w) return;
-    $('#tbStd2') && ($('#tbStd2').onclick = isiEkuivStd);
-    $('#abU').onchange = e => { upsertLocal('config', [{ id: 'abkUtama', value: e.target.checked ? '1' : '0' }], { undoLabel: 'aturan tugas utama' }); render(); toast('Tersimpan', true); };
-    B.querySelectorAll('[data-j]').forEach(i => i.onchange = () => { const j = live('jenisTambahan').find(x => x.id === i.dataset.j), f = i.dataset.f; let v = f === 'utama' ? (i.checked ? '1' : '') : i.value.trim(); if (f === 'jp' && !/^\d{1,2}$/.test(v)) { toast('JP harus angka'); i.value = j.jp; return; } upsertLocal('jenisTambahan', [Object.assign({}, j, { [f]: v })], { undoLabel: 'ubah ekuivalensi ' + j.nama }); render(); toast('Tersimpan', true); });
-    B.querySelectorAll('[data-jdel]').forEach(b => b.onclick = () => { const j = live('jenisTambahan').find(x => x.id === b.dataset.jdel); upsertLocal('jenisTambahan', [Object.assign({}, j, { hapus: '1' })], { undoLabel: 'hapus ' + j.nama }); render(); toast('Dihapus', true); });
-    $('#jAdd') && ($('#jAdd').onsubmit = e => { e.preventDefault(); const nm = $('#jN').value.trim(), jp = $('#jP').value.trim(); if (!nm || !/^\d{1,2}$/.test(jp)) { toast('Isi nama dan JP (angka)'); return; } upsertLocal('jenisTambahan', [{ id: uid('jt'), nama: nm, jp, utama: '', urut: String(js.length + 1), hapus: '' }], { undoLabel: 'tambah ' + nm }); render(); toast('Ditambahkan', true); });
   }
+  if (tab !== 'mapel') { const d = document.createElement('div'); d.className = 'row'; d.style.marginTop = '10px'; d.innerHTML = `<label class="chk"><input type="checkbox" id="abU" ${cfg('abkUtama') === '1' ? 'checked' : ''} ${w ? '' : 'disabled'}> Bila guru punya tugas tambahan utama (12 JP atau lebih), tugas tambahan lain tidak dihitung</label><a class="small" href="#tt" onclick="LS.set('ttTab','ref')">Atur ekuivalensi jam di Tugas Tambahan → Referensi</a>`; B.append(d);
+    $('#abU').onchange = e => { upsertLocal('config', [{ id: 'abkUtama', value: e.target.checked ? '1' : '0' }], { undoLabel: 'aturan tugas utama' }); render(); toast('Tersimpan', true); }; }
 };
 const fmt1 = x => (Math.round(x * 10) / 10).toLocaleString('id-ID');
 function abkMapel() {

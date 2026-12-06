@@ -22,6 +22,10 @@ const TABLES = {
   tugas:     ['id', 'tp', 'sem', 'guruId', 'mapelId', 'rombelId', 'jp', 'hapus'],
   tambahan:  ['id', 'tp', 'sem', 'guruId', 'jenisId', 'ket', 'hapus'],
   jenisTambahan: ['id', 'nama', 'jp', 'utama', 'urut', 'hapus'],
+  profil:    ['id', 'data', 'hapus'],
+  tt:        ['id', 'tp', 'sem', 'guruId', 'kategori', 'jenis', 'peran', 'jam', 'ket', 'berperan', 'nilai', 'kelasId', 'hapus'],
+  tu:        ['id', 'urut', 'nama', 'nip', 'jabatan', 'tugas', 'fungsi', 'ket', 'hapus'],
+  pk:        ['id', 'tp', 'sem', 'guruId', 'skor', 'hapus'],
   pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
   config:    ['id', 'value'],
   log:       ['id', 'waktu', 'oleh', 'aksi', 'ket']
@@ -43,6 +47,10 @@ const TULIS = {
   tugas: ['Kurikulum'],
   tambahan: ['Kurikulum'],
   jenisTambahan: ['Kurikulum'],
+  profil: ['TU', 'Kurikulum'],
+  tt: ['Kurikulum'],
+  tu: ['TU', 'Kurikulum'],
+  pk: ['Kurikulum', 'Kepala Sekolah'],
   config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
 };
 
@@ -88,6 +96,11 @@ function handle_(p) {
         if (!admin && !punya('TU')) throw new Error('Hanya Admin Sistem atau TU');
         const hasil = withLock_(function () { return simpanPegawai_(p.pegawai || [], siapa, admin, p.batch || ''); });
         return out_({ ok: true, pin: hasil.pin, diajukan: hasil.diajukan });
+      }
+      case 'imporPegawai': {
+        if (!admin) throw new Error('Hanya Admin Sistem');
+        const peta = withLock_(function () { return imporPegawai_(p.pegawai || [], siapa.nama); });
+        return out_({ ok: true, peta: peta });
       }
       case 'batalBatchPegawai': {
         if (!admin && !punya('TU')) throw new Error('Hanya Admin Sistem atau TU');
@@ -194,6 +207,20 @@ function simpanPegawai_(list, siapa, admin, batch) {
   catat_(siapa.nama, 'simpan pegawai/akun', list.length + ' orang' + (diajukan.length ? '; diajukan: ' + diajukan.join('; ') : ''));
   return { pin: pins, diajukan: diajukan };
 }
+/** Impor pegawai dari sistem lain: cocokkan nama, pertahankan peran & PIN; kembalikan peta idLama -> idLIMATA. */
+function imporPegawai_(list, oleh) {
+  const ada = baca_('users'), peta = {}, simpan = [];
+  list.forEach(function (g) {
+    const nama = String(g.nama || '').trim(); if (!nama) return;
+    let u = ada.filter(function (x) { return norm_(x.nama) === norm_(nama); })[0];
+    if (!u) { u = { id: 'p' + Utilities.getUuid().slice(0, 8), nama: nama, nip: '', jabatan: '', jenis: '', peran: '', pinHash: '', aktif: '1', batch: 'wakasek' }; ada.push(u); }
+    ['nip', 'jabatan', 'jenis'].forEach(function (k) { if (g[k] && !u[k]) u[k] = String(g[k]).trim(); });
+    peta[g.idLama || nama] = u.id; simpan.push(u);
+  });
+  if (simpan.length) upsert_('users', simpan, oleh);
+  catat_(oleh, 'impor pegawai dari Sistem Wakasek', simpan.length + ' orang');
+  return peta;
+}
 function jumlahAdmin_(ada) { return ada.filter(function (u) { return u.aktif !== '0' && peranOf_(u).indexOf('Admin Sistem') >= 0; }).length; }
 function batalPegawai_(batch, oleh) {
   if (!batch) throw new Error('Batch kosong');
@@ -237,6 +264,10 @@ function ambil_(siapa) {
     tugas: baca_('tugas'),
     tambahan: baca_('tambahan'),
     jenisTambahan: baca_('jenisTambahan'),
+    profil: baca_('profil'),
+    tt: baca_('tt'),
+    tu: baca_('tu'),
+    pk: baca_('pk'),
     users: baca_('users').map(function (u) { return { id: u.id, nama: u.nama, nip: u.nip, jabatan: u.jabatan, jenis: u.jenis, peran: u.peran, aktif: u.aktif, adaPin: u.pinHash ? '1' : '', batch: u.batch, inputPada: u.inputPada }; }),
     pengajuan: baca_('pengajuan').filter(function (q) { return punya('Admin Sistem') || punya('Kepala Sekolah') || q.userId === siapa.id; })
   };
