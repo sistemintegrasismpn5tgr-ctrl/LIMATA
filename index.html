@@ -365,7 +365,7 @@ function render() {
   } finally { RENDERING = false; }
 }
 window.addEventListener('hashchange', () => S.d && render());
-const viewOnly = t => `<div class="note small" style="margin-bottom:12px">Peran Anda dapat melihat data ini. Penambahan dan perubahan dilakukan oleh <b>${esc((TULIS[t] || []).join(' / '))}</b>.</div>`;
+const viewOnly = t => `<div class="note small" style="margin-bottom:12px">Peran Anda dapat melihat data ini. Penambahan, impor, dan perubahan dilakukan oleh <b>${esc((TULIS[t] || []).join(' / '))}</b>.${isAdmin() && S.id === 'admin' ? ` Admin Sistem hanya mengurus akun: buat akun untuk diri Anda di <a href="#pegawai">Pegawai &amp; Akun</a> dengan peran ${esc((TULIS[t] || []).join(' / '))}, lalu keluar dan masuk dengan akun itu.` : ''}</div>`;
 
 /* ===== Beranda ===== */
 const anggotaTP = (tp = tpAktif()) => live('anggota').filter(a => a.tp === tp);
