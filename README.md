@@ -68,3 +68,12 @@ Setelah `Code.gs` diubah: **Terapkan → Kelola penerapan → Edit → Versi bar
 ## Untuk pengembang
 
 Kode tampilan ada di `src/` (`head.html`, `core.js`, `views.js`, `data.js`, `akun.js`), lalu digabung menjadi `index.html` dengan `./build.sh`. Backend ada di `Code.gs`.
+
+## Siswa: cover, daftar nama, absensi, rekap
+Menu **Siswa** punya empat tab:
+- **Data Siswa**: biodata, impor/unduh Excel.
+- **Cover & Rapor Pelengkap**: 5 halaman F4 per siswa (sampul, identitas sekolah, identitas peserta didik, pindah keluar, pindah masuk). Simpan per anak, satu kelas (1 PDF atau ZIP per anak), atau satu angkatan/sekolah (ZIP). Isian tambahan lewat Lengkapi atau Excel isian.
+- **Daftar Nama & Absensi**: daftar nama (1 atau 2 kelas per halaman), daftar hadir wali kelas dan guru mapel, daftar nilai blanko; untuk satu kelas, satu angkatan, atau satu sekolah; cetak/PDF dan Excel (sheet per kelas).
+- **Rekap**: kelas × jenis kelamin × agama, cetak dan Excel.
+
+Catatan: tab Cover memakai tabel baru `rpel`. Setelah memperbarui Code.gs, jalankan ulang penerapan (Kelola penerapan → Edit → Versi baru).

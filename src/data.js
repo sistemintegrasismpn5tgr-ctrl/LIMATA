@@ -3,7 +3,7 @@ const STATUS = ['Aktif', 'Mutasi', 'Lulus', 'Keluar'];
 const AGAMA = ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'];
 const F_SISWA = [['nis', 'NIS'], ['nisn', 'NISN'], ['nama', 'Nama lengkap'], ['jk', 'L/P'], ['agama', 'Agama'], ['tempatLahir', 'Tempat lahir'], ['tglLahir', 'Tanggal lahir'], ['ortu', 'Nama orang tua/wali'], ['hpOrtu', 'HP orang tua/wali'], ['alamat', 'Alamat'], ['kelas', 'Kelas (teks)'], ['status', 'Status']];
 const urutNama = (a, b) => a.nama.localeCompare(b.nama, 'id');
-VIEWS.siswa = el => {
+const siswaData = el => {
   const all = live('siswa'), w = can('siswa');
   const kelasList = uniq(all.map(s => s.kelas).filter(Boolean)).sort(sortKelas);
   const fK = LS.get('sK', ''), fS = LS.get('sS', 'Aktif'), q = LS.get('sQ', '');

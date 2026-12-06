@@ -26,6 +26,7 @@ const TABLES = {
   tt:        ['id', 'tp', 'sem', 'guruId', 'kategori', 'jenis', 'peran', 'jam', 'ket', 'berperan', 'nilai', 'kelasId', 'hapus'],
   tu:        ['id', 'urut', 'nama', 'nip', 'jabatan', 'tugas', 'fungsi', 'ket', 'hapus'],
   pk:        ['id', 'tp', 'sem', 'guruId', 'skor', 'hapus'],
+  rpel:      ['id', 'status', 'anakKe', 'alamatSiswa', 'telp', 'asal', 'ayah', 'ibu', 'alamatOrtu', 'telpOrtu', 'kerjaAyah', 'kerjaIbu', 'wali', 'alamatWali', 'telpWali', 'kerjaWali', 'hapus'],
   pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
   config:    ['id', 'value'],
   log:       ['id', 'waktu', 'oleh', 'aksi', 'ket']
@@ -51,6 +52,7 @@ const TULIS = {
   tt: ['Kurikulum'],
   tu: ['TU', 'Kurikulum'],
   pk: ['Kurikulum', 'Kepala Sekolah'],
+  rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'],
   config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
 };
 
@@ -268,6 +270,7 @@ function ambil_(siapa) {
     tt: baca_('tt'),
     tu: baca_('tu'),
     pk: baca_('pk'),
+    rpel: baca_('rpel'),
     users: baca_('users').map(function (u) { return { id: u.id, nama: u.nama, nip: u.nip, jabatan: u.jabatan, jenis: u.jenis, peran: u.peran, aktif: u.aktif, adaPin: u.pinHash ? '1' : '', batch: u.batch, inputPada: u.inputPada }; }),
     pengajuan: baca_('pengajuan').filter(function (q) { return punya('Admin Sistem') || punya('Kepala Sekolah') || q.userId === siapa.id; })
   };
