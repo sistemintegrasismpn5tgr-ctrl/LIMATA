@@ -1,0 +1,8 @@
+{
+  "name": "LIMATA · SMP Negeri 5 Tangerang",
+  "short_name": "LIMATA",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#cbbff2",
+  "theme_color": "#cbbff2"
+}

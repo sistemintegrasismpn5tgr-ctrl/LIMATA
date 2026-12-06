@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIMATA · SMP Negeri 5 Tangerang</title>
+<meta name="theme-color" content="#cbbff2">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#cbbff2;--paper:#fffbfe;--line:#bfaef0;--ink:#3f3470;--muted:#7a6fa6;--deep:#7b68d9;
+--pink:#fbd3e4;--pinkD:#f0569a;--mint:#d6f1df;--mintD:#2f9e5e;--peach:#ffe6c7;--peachD:#d9870a;--lilac:#e4dcff;--lilacD:#8b6cf0;--blue:#d9e6ff;--blueD:#4a7ee0;
+--bad:#d43a5c;--badBg:#ffe1e8;--good:#2f9e5e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{min-height:100vh;color:var(--ink);font:16px/1.45 "Fredoka",system-ui,sans-serif;
+ background:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px) 0 0/28px 28px,radial-gradient(900px 500px at 15% 0%,#ddd3fb 0%,transparent 60%),var(--bg);background-attachment:fixed;overflow-x:clip}
+.hand{font-family:"Patrick Hand",cursive}
+h1,h2,h3{margin:0;font-weight:600;line-height:1.15}h2{font-size:1.35rem}h3{font-size:1.1rem}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 11px;min-height:42px;font-size:16px}
+textarea{min-height:70px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--deep);outline-offset:1px}
+.btn{border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;min-height:42px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--deep)}.btn.pri{background:var(--deep);border-color:var(--deep);color:#fff}.btn.dan{color:var(--bad)}.btn.sm{min-height:34px;padding:4px 12px;font-size:.92rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:.9rem;color:var(--muted);font-weight:500}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.mut{color:var(--muted)}.small{font-size:.9rem}
+/* layout */
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+aside{position:sticky;top:0;height:100vh;padding:18px 12px;display:flex;flex-direction:column;gap:14px;background:rgba(255,251,254,.55);border-right:2.5px dashed var(--line);backdrop-filter:blur(4px)}
+.brand{padding:6px 10px}.brand b{display:block;font-size:1.25rem;font-weight:700}.brand span{font-family:"Patrick Hand",cursive;color:var(--muted);font-size:1.05rem}
+nav{display:flex;flex-direction:column;gap:3px;overflow:auto}
+nav a{display:flex;align-items:center;min-height:42px;padding:8px 14px;border-radius:14px;color:var(--ink);text-decoration:none;font-weight:500}
+nav a:hover{background:#fff}nav a.on{background:var(--lilac);box-shadow:0 0 0 2px var(--lilacD) inset;font-weight:600}
+nav .sep{font-family:"Patrick Hand",cursive;color:var(--muted);padding:10px 14px 2px;font-size:1.05rem}
+.who{margin-top:auto;background:#fff;border-radius:16px;padding:10px 12px;font-size:.9rem;box-shadow:0 0 0 2px var(--line) inset}
+main{padding:22px clamp(12px,2.4vw,34px) 70px;display:flex;flex-direction:column;gap:22px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(1.4rem,3vw,1.9rem)}.top h1 .name{color:var(--deep)}
+.sync{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px;font-size:.88rem;font-weight:600;background:var(--mint);color:var(--mintD)}
+.sync.busy{background:var(--blue);color:var(--blueD)}.sync.err{background:var(--pink);color:var(--bad)}
+.sheet{position:relative;background:var(--paper);border-radius:26px;padding:26px clamp(14px,2vw,26px);box-shadow:0 0 0 4px #ece6ff,0 12px 0 -2px rgba(123,104,217,.16),0 22px 36px -20px rgba(63,52,112,.45)}
+.sheet::before{content:"";position:absolute;inset:10px;border:2.5px dashed var(--line);border-radius:20px;pointer-events:none}
+.sheet>*{position:relative}
+.sheet>h2{margin-bottom:12px}
+.pill{display:inline-block;background:var(--lilac);padding:4px 16px;border-radius:999px;font-weight:700;box-shadow:0 0 0 3px #fff,0 0 0 5px var(--line);margin-bottom:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.card{background:var(--c,var(--lilac));border-radius:20px;padding:14px 16px;box-shadow:0 0 0 2px var(--cd,var(--lilacD)) inset,0 6px 0 -3px rgba(63,52,112,.12);display:flex;flex-direction:column;gap:6px}
+.card small{color:#5d5287;font-family:"Patrick Hand",cursive;font-size:1.05rem}.card b{font-size:1.7rem;line-height:1.1}
+.c-pink{--c:var(--pink);--cd:var(--pinkD)}.c-mint{--c:var(--mint);--cd:var(--mintD)}.c-peach{--c:var(--peach);--cd:var(--peachD)}.c-blue{--c:var(--blue);--cd:var(--blueD)}.c-lilac{--c:var(--lilac);--cd:var(--lilacD)}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{padding:6px 8px;border-bottom:1.5px solid #ece6ff;text-align:left;vertical-align:middle}
+th{font-weight:600;color:var(--muted);background:var(--paper);position:sticky;top:0;z-index:1;font-size:.88rem}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td.c,th.c{text-align:center}
+tr.click{cursor:pointer}tr.click:hover td{background:#f6f2ff}
+.lo{background:var(--badBg)!important;color:var(--bad);font-weight:600}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.82rem;font-weight:600;background:var(--lilac);color:var(--ink);white-space:nowrap}
+.tag.ok{background:var(--mint);color:var(--mintD)}.tag.no{background:var(--pink);color:var(--bad)}.tag.wait{background:var(--peach);color:var(--peachD)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;font-weight:500;min-height:36px}
+.chip.on{background:var(--deep);border-color:var(--deep);color:#fff}
+.note{background:var(--lilac);border-radius:14px;padding:10px 14px;font-size:.95rem}.note.warn{background:var(--peach)}.note.bad{background:var(--pink)}
+/* buku nilai grid */
+.gb{border-collapse:separate;border-spacing:0}
+.gb th,.gb td{border-bottom:1.5px solid #ece6ff;padding:3px 4px}
+.gb td.nm{position:sticky;left:0;background:var(--paper);z-index:1;min-width:190px;max-width:260px}
+.gb th.nm{left:0;z-index:2}
+.gb input.v{width:54px;min-height:34px;padding:4px 6px;text-align:center;border-radius:9px;border-width:1.5px;font-variant-numeric:tabular-nums}
+.gb input.v.emp{background:#fff6f8;border-color:#f3c3cf}.gb input.v.bad{border-color:var(--bad);color:var(--bad)}
+.gb input.lbl{width:118px;min-height:30px;font-size:.78rem;padding:3px 6px;border-width:1.5px;border-radius:8px}
+.gb select.lbl{width:118px;min-height:30px;font-size:.78rem;padding:3px 22px 3px 6px;border-width:1.5px;border-radius:8px;text-overflow:ellipsis}
+.gb textarea{min-height:34px;height:34px;width:280px;font-size:.85rem;padding:5px 8px;border-width:1.5px;border-radius:9px}
+.gb td.rp{font-weight:700;text-align:center;min-width:58px}
+.gb td.rh{color:var(--muted);min-width:52px;font-variant-numeric:tabular-nums}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar{display:grid;grid-template-columns:150px minmax(0,1fr) 56px;gap:10px;align-items:center;font-size:.93rem}
+.bar .t{height:16px;background:#f1ecff;border-radius:999px;overflow:hidden}.bar .t i{display:block;height:100%;background:var(--lilacD);border-radius:999px}
+.bar .t i.lo{background:var(--pinkD)}.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.hist{display:flex;align-items:flex-end;gap:6px;height:170px;padding-top:10px}
+.hist div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;font-size:.8rem;height:100%}
+.hist div i{display:block;width:100%;background:var(--blueD);border-radius:8px 8px 3px 3px;min-height:2px}
+.hist div i.lo{background:var(--pinkD)}
+.week{display:grid;gap:6px}
+.slot{background:var(--blue);border-radius:12px;padding:6px 8px;font-size:.86rem;box-shadow:0 0 0 1.5px var(--blueD) inset}
+.slot b{display:block}
+.absen{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px}
+.absen .s{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border-radius:12px;padding:5px 8px;box-shadow:0 0 0 1.5px #ece6ff inset}
+.seg{display:inline-flex;border-radius:999px;overflow:hidden;box-shadow:0 0 0 1.5px var(--line) inset}
+.seg button{border:0;background:transparent;padding:4px 9px;min-height:32px;font-weight:600;cursor:pointer}
+.seg button.on[data-v=H]{background:var(--mint);color:var(--mintD)}.seg button.on[data-v=S]{background:var(--blue);color:var(--blueD)}.seg button.on[data-v=I]{background:var(--peach);color:var(--peachD)}.seg button.on[data-v=A]{background:var(--pink);color:var(--bad)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 12px 10px 18px;border-radius:16px;display:none;gap:12px;align-items:center;z-index:60;max-width:calc(100vw - 24px);box-shadow:0 10px 30px #0004}
+.toast.show{display:flex}.toast button{background:#fff;color:var(--ink);border:0;border-radius:999px;padding:6px 12px;font-weight:600;cursor:pointer}
+.dlg{position:fixed;inset:0;background:#3f347066;display:none;align-items:center;justify-content:center;z-index:70;padding:14px}
+.dlg.show{display:flex}.dlg .sheet{max-width:520px;width:100%;max-height:90vh;overflow:auto}
+.login{min-height:100vh;display:grid;place-items:center;padding:20px}
+.login .sheet{width:min(440px,100%);padding:34px 28px}
+.ttl{font-size:2rem;font-weight:700;text-align:center}.ttl+p{text-align:center;margin:2px 0 18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+details summary{cursor:pointer;font-weight:600}
+[hidden]{display:none!important}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}aside{position:sticky;top:0;height:auto;z-index:30;padding:8px 10px;gap:6px;flex-direction:column}nav{flex-direction:row;overflow-x:auto}nav a{flex:none;min-height:38px;padding:6px 12px;font-size:.92rem}nav .sep,.who{display:none}.brand span{display:none}.brand b{font-size:1.05rem}.bar{grid-template-columns:96px minmax(0,1fr) 46px}}
+#printArea{display:none}
+.rp-page{background:#fff;color:#000;font:12pt/1.35 "Times New Roman",Times,serif;padding:14mm 16mm;width:215mm;min-height:330mm;margin:0 auto;box-shadow:0 0 0 1px #ccc}
+.rp-page h3{text-align:center;font:bold 14pt "Times New Roman",serif;margin:0 0 10px}
+.rp-page table{width:100%;border-collapse:collapse;font-size:12pt}
+.rp-page .id td{border:0;padding:1px 4px;vertical-align:top}
+.rp-page .bt th,.rp-page .bt td{border:1px solid #000;padding:3px 6px;vertical-align:middle;color:#000;background:#fff;position:static}
+.rp-page .bt th{text-align:center;font-weight:bold}
+.rp-page .bt td.c{text-align:center}
+.rp-page .sec{font-weight:bold;margin:12px 0 4px}
+.rp-page .ttd{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px;text-align:center}
+.rp-page .ttd .sp{height:64px}
+.rp-page .ttd .ks{grid-column:1/-1;margin-top:10px}
+.preview{overflow:auto;background:#eee;border-radius:14px;padding:14px}
+@media print{@page{size:215mm 330mm;margin:0}aside,.top .btns,.noprint{display:none!important}.app{display:block}body{background:#fff}.sheet{box-shadow:none}.sheet::before{display:none}
+ body.pr #app,body.pr #login,body.pr .toast,body.pr .dlg{display:none!important}body.pr #printArea{display:block}body.pr .rp-page{box-shadow:none;margin:0;page-break-after:always;break-after:page}}
+@media(prefers-reduced-motion:no-preference){main>section{animation:fi .25s ease-out}@keyframes fi{from{opacity:0;transform:translateY(5px)}}}
+.pw{position:relative;display:block}.pw input{width:100%;padding-right:96px}.pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:32px;padding:0 12px;border-radius:999px;border:1.5px solid #d9ccff;background:#f6f1ff;color:#5a4aa8;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+.lock{font-size:.78rem;color:var(--peachD);font-weight:600}
+.step{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1.5px dashed #ece6ff}.step b.no{flex:none;width:28px;height:28px;border-radius:50%;background:var(--lilac);display:grid;place-items:center;font-size:.9rem}
+.tile{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink)}.tile:hover{transform:translateY(-1px)}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px;max-height:55vh;overflow:auto;padding:4px}
+.pick label{display:flex;gap:8px;align-items:center;background:#fff;border-radius:10px;padding:5px 8px;box-shadow:0 0 0 1.5px #ece6ff inset;cursor:pointer}
+.pick input{min-height:0;width:18px;height:18px}
+.chk{display:inline-flex;gap:6px;align-items:center;background:#fff;border-radius:999px;padding:4px 10px;box-shadow:0 0 0 1.5px var(--line) inset;cursor:pointer;font-size:.9rem}.chk input{min-height:0;width:16px;height:16px}
+.rowerr td{background:#fff6f8}
+</style>
+</head>
+<body>
+<div id="login" class="login" hidden>
+ <div class="sheet">
+  <div class="ttl">LIMATA</div><p class="hand mut" style="font-size:1.2rem">Sistem Informasi Terintegrasi<br>SMP Negeri 5 Tangerang</p>
+  <form id="fLogin" class="row" style="flex-direction:column;align-items:stretch">
+   <label class="f" id="lUrl" hidden>Alamat server (URL Apps Script)<input id="iUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
+   <label class="f">Nama<select id="iUser"><option value="">Memuat daftar nama…</option></select></label>
+   <label class="f">PIN<span class="pw"><input id="iPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN dari Admin Sistem"><button type="button" class="eye" aria-label="Tampilkan PIN">Lihat</button></span></label>
+   <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="iRem" checked style="min-height:0;width:18px;height:18px"> Ingat saya di perangkat ini</label>
+   <button class="btn pri" style="justify-content:center">Masuk</button>
+   <p id="loginMsg" class="small" style="color:var(--bad);margin:0;min-height:1.2em"></p>
+  </form>
+ </div>
+</div>
+<div id="app" class="app" hidden>
+ <aside>
+  <div class="brand"><b>LIMATA</b><span>SMPN 5 Tangerang</span></div>
+  <nav id="nav"></nav>
+  <div class="who" id="who"></div>
+ </aside>
+ <main>
+  <div class="top"><div><h1 id="hello"></h1><div class="hand mut" id="sub" style="font-size:1.15rem"></div></div>
+   <div class="btns"><span class="sync" id="sync">Tersimpan</span><button class="btn sm" id="undoBtn" disabled>Urungkan</button><button class="btn sm" id="reloadBtn">Muat ulang data</button><button class="btn sm" id="outBtn">Keluar</button></div></div>
+  <section id="view"></section>
+ </main>
+</div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastBtn" hidden>Urungkan</button></div>
+<div id="printArea"></div>
+<div class="dlg" id="dlg"><div class="sheet" id="dlgBody"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>{
+/* ===== Pengaturan pemasangan ===== */
+const API_URL = ""; // tempel URL Apps Script (berakhiran /exec) di sini setelah server dipasang
+
+/* ===== Utilitas ===== */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uniq = a => [...new Set(a)];
+const uid = p => (p || 'r') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const LS = { get(k, d) { try { const v = localStorage.getItem('lm_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('lm_' + k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+const pad = n => String(n).padStart(2, '0');
+const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const tglID = iso => { if (!iso) return '–'; const d = new Date(String(iso).slice(0, 10) + 'T00:00:00'); return isNaN(d) ? iso : d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); };
+const normH = h => String(h ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+function normKelas(k) { if (k == null) return ''; let s = String(k).toUpperCase().replace(/KELAS|KLS/g, '').trim(); const m = s.match(/^(IX|VIII|VII|7|8|9)\s*[-./\s]?\s*([A-Z])?(?![A-Z])/); if (!m) return s.replace(/\s+/g, ''); return ({ VII: 7, VIII: 8, IX: 9 }[m[1]] || +m[1]) + (m[2] || ''); }
+const sortKelas = (a, b) => String(a).localeCompare(String(b), 'id', { numeric: true });
+function normJK(v) { const s = String(v ?? '').trim().toUpperCase(); if (/^(L|LK|LAKI)/.test(s)) return 'L'; if (/^(P|PR|PEREMPUAN|W)/.test(s)) return 'P'; return ''; }
+function normAgama(v) { const s = String(v ?? '').toLowerCase(); if (/islam/.test(s)) return 'Islam'; if (/katolik|khatolik/.test(s)) return 'Katolik'; if (/kristen|protestan/.test(s)) return 'Kristen'; if (/hindu/.test(s)) return 'Hindu'; if (/buddha|budha/.test(s)) return 'Buddha'; if (/kong ?hu ?cu/.test(s)) return 'Konghucu'; return s ? String(v).trim() : ''; }
+function normTgl(v) { const s = String(v ?? '').trim(); if (!s) return ''; let y, mo, d, m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) [, y, mo, d] = m; else { m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/); if (!m) return null; [, d, mo, y] = m; if (y.length === 2) y = (+y > 50 ? '19' : '20') + y; } const iso = `${y}-${pad(mo)}-${pad(d)}`, dt = new Date(iso + 'T00:00:00'); return isNaN(dt) || dt.getMonth() + 1 !== +mo || dt.getDate() !== +d ? null : iso; }
+
+/* ===== Peran ===== */
+const PERAN = ['Admin Sistem', 'Kepala Sekolah', 'TU', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas', 'Guru', 'Wali Kelas', 'BK', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer'];
+const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
+const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
+
+/* ===== Keadaan ===== */
+const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: '', peran: [], d: null };
+const has = (...r) => r.some(x => S.peran.includes(x));
+const can = t => has(...(TULIS[t] || []));
+const isAdmin = () => has('Admin Sistem');
+const cfg = k => ((S.d && S.d.config) || []).find(c => c.id === k)?.value ?? '';
+const tpAktif = () => cfg('tp') || '2026/2027';
+const live = t => ((S.d && S.d[t]) || []).filter(r => r.hapus !== '1');
+const peranOf = u => String(u.peran || '').split(',').map(x => x.trim()).filter(x => PERAN.includes(x));
+const userName = id => ((S.d.users || []).find(u => u.id === id) || {}).nama || '';
+
+/* ===== Server ===== */
+async function api(action, body = {}) {
+  if (!S.url) throw new Error('Alamat server belum diisi');
+  const r = await fetch(S.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, user: S.user, pin: S.pin }, body)), redirect: 'follow' });
+  if (!r.ok) throw new Error('Server menjawab ' + r.status);
+  return r.json();
+}
+
+/* ===== Antrean simpan otomatis (aman saat sinyal hilang) ===== */
+let Q = {}, flushing = false, flushT = null;
+const qKey = () => 'queue_' + (S.id || 'x');
+function upsertLocal(t, rows, { undoLabel } = {}) {
+  const list = S.d[t] = S.d[t] || [], prev = [];
+  rows.forEach(r => { const i = list.findIndex(x => x.id === r.id); if (i >= 0) { prev.push(JSON.parse(JSON.stringify(list[i]))); list[i] = r; } else { prev.push({ id: r.id, __new: true }); list.push(r); } });
+  if (undoLabel) pushUndo(undoLabel, () => { const back = prev.map(p => p.__new ? Object.assign({}, rows.find(r => r.id === p.id), { hapus: '1' }) : p); upsertLocal(t, back); });
+  Q[t] = Q[t] || {}; rows.forEach(r => Q[t][r.id] = r); LS.set(qKey(), Q); setSync(); scheduleFlush(600);
+}
+function scheduleFlush(ms) { clearTimeout(flushT); flushT = setTimeout(flush, ms); }
+const pending = () => Object.values(Q).reduce((s, o) => s + Object.keys(o).length, 0);
+async function flush() {
+  if (flushing) return; const ts = Object.keys(Q).filter(t => Object.keys(Q[t]).length); if (!ts.length) { setSync(); return; }
+  flushing = true; setSync('busy');
+  try {
+    for (const t of ts) {
+      const batch = Object.values(Q[t]).slice(0, 300);
+      const r = await api('upsert', { table: t, rows: batch });
+      if (!r.ok) toast('Ditolak server: ' + r.error);
+      batch.forEach(b => { if (Q[t][b.id] === b) delete Q[t][b.id]; });
+      LS.set(qKey(), Q);
+    }
+    setSync(); if (pending()) scheduleFlush(300);
+  } catch (e) { setSync('err'); scheduleFlush(8000); }
+  finally { flushing = false; }
+}
+function setSync(st) { const el = $('#sync'), n = pending(); if (!el) return; if (st === 'busy') { el.className = 'sync busy'; el.textContent = 'Menyimpan…'; } else if (st === 'err' || (n && !navigator.onLine)) { el.className = 'sync err'; el.textContent = `Belum terkirim (${n}) · akan dicoba lagi`; } else if (n) { el.className = 'sync busy'; el.textContent = `Menunggu kirim (${n})`; } else { el.className = 'sync'; el.textContent = 'Tersimpan ✓'; } }
+window.addEventListener('online', () => scheduleFlush(200));
+window.addEventListener('beforeunload', e => { if (pending()) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ===== Urungkan, notifikasi, dialog ===== */
+const UNDO = [];
+function pushUndo(label, fn) { UNDO.push({ label, fn }); if (UNDO.length > 50) UNDO.shift(); updUndo(); }
+function updUndo() { const b = $('#undoBtn'), u = UNDO[UNDO.length - 1]; if (!b) return; b.disabled = !u; b.title = u ? 'Urungkan: ' + u.label : ''; }
+function doUndo() { const u = UNDO.pop(); updUndo(); if (!u) return; u.fn(); render(); toast('Dibatalkan: ' + u.label); }
+let toastT;
+function toast(msg, undo) { $('#toastMsg').textContent = msg; $('#toastBtn').hidden = !undo || !UNDO.length; $('#toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('show'), undo ? 7000 : 4200); }
+function dialog(html, bind) { $('#dlgBody').innerHTML = html; $('#dlg').classList.add('show'); const close = () => { $('#dlg').classList.remove('show'); }; bind && bind(close); return close; }
+function ask(title, msg, yes = 'Ya, lanjutkan') { return new Promise(res => dialog(`<h2>${esc(title)}</h2><p class="mut">${esc(msg)}</p><div class="btns" style="justify-content:flex-end"><button class="btn" id="dNo">Batal</button><button class="btn pri" id="dYes">${esc(yes)}</button></div>`, close => { $('#dNo').onclick = () => { close(); res(false); }; $('#dYes').onclick = () => { close(); res(true); }; })); }
+async function saveFile(name, blob) {
+  try { if (window.claude && claude.use) { const d = await claude.use('downloads'); if (d) { await d.save({ filename: name, data: blob }); toast('Berkas disiapkan: ' + name); return; } } }
+  catch (e) { if (e && e.code === 'declined') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const xlsxBlob = wb => new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]);
+
+/* tombol Lihat/Sembunyikan PIN */
+document.addEventListener('click', e => { const b = e.target.closest('.pw .eye'); if (!b) return; const i = b.parentNode.querySelector('input'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.textContent = show ? 'Sembunyikan' : 'Lihat'; i.focus(); });
+
+/* ===== Masuk ===== */
+const ADMIN_UTAMA = 'Admin Sistem (PIN utama)';
+async function loadNama() {
+  const sel = $('#iUser'); if (!S.url) { $('#lUrl').hidden = false; sel.innerHTML = '<option value="">Isi alamat server dulu</option>'; return; }
+  try { const r = await api('daftarNama'); const saved = LS.get('auth', {}).user; sel.innerHTML = '<option value="">— pilih nama —</option>' + r.nama.map(n => `<option ${n === saved ? 'selected' : ''}>${esc(n)}</option>`).join('') + `<option ${saved === ADMIN_UTAMA ? 'selected' : ''}>${ADMIN_UTAMA}</option>`; }
+  catch (e) { sel.innerHTML = '<option value="">Server tidak terjangkau</option>'; $('#loginMsg').textContent = 'Tidak bisa terhubung ke server. Periksa internet atau alamat server.'; $('#lUrl').hidden = false; }
+}
+async function doLogin(user, pin) {
+  S.user = user; S.pin = pin;
+  const r = await api('getAll');
+  if (!r.ok) throw new Error(r.error);
+  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.data });
+  Q = LS.get(qKey(), {}); for (const t in Q) for (const id in Q[t]) { const row = Q[t][id], list = S.d[t] = S.d[t] || [], i = list.findIndex(x => x.id === id); if (i >= 0) list[i] = row; else list.push(row); }
+  return r;
+}
+async function reloadData() { await flush(); await doLogin(S.user, S.pin); render(); }
+$('#fLogin').onsubmit = async e => {
+  e.preventDefault(); const url = $('#iUrl').value.trim(); if (url) { S.url = url; LS.set('url', url); }
+  const user = $('#iUser').value, pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
+  if (!S.url) { $('#loginMsg').textContent = 'Isi alamat server.'; return; }
+  if (!user || !pin) { if (!user && url) await loadNama(); $('#loginMsg').textContent = !user ? 'Pilih nama Anda.' : 'Isi PIN.'; return; }
+  try { $('#loginMsg').textContent = 'Memuat…'; await doLogin(user, pin); LS.set('auth', $('#iRem').checked ? { user, pin } : { user }); startApp(); }
+  catch (er) { $('#loginMsg').textContent = /PIN|Nama/.test(er.message) ? 'Nama atau PIN salah.' : 'Gagal: ' + er.message; }
+};
+$('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; LS.set('auth', { user: S.user }); location.reload(); };
+$('#reloadBtn').onclick = async () => { try { await reloadData(); toast('Data terbaru dimuat'); } catch (e) { toast('Gagal memuat: ' + e.message); } };
+$('#undoBtn').onclick = doUndo; $('#toastBtn').onclick = doUndo;
+$('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').classList.remove('show'); });
+/* ===== Menu (muncul sesuai peran) ===== */
+const SEMUA = PERAN;
+const MENU = [
+  { sep: 'Data induk' },
+  { k: 'siswa', t: 'Siswa', r: SEMUA },
+  { k: 'pegawai', t: 'Pegawai & Akun', r: ['Admin Sistem', 'TU', 'Kepala Sekolah'] },
+  { k: 'rombel', t: 'Rombel & Penempatan', r: SEMUA },
+  { k: 'mapel', t: 'Mata Pelajaran', r: SEMUA },
+  { sep: 'Bidang' },
+  { k: 'b-tu', t: 'Tata Usaha', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'b-kurikulum', t: 'Kurikulum', r: ['Kurikulum', 'Guru', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'b-kesiswaan', t: 'Kesiswaan & BK', r: ['Kesiswaan', 'OSIS', 'BK', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'b-sarpras', t: 'Sarpras, Lab & Perpus', r: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'b-humas', t: 'Humas', r: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'b-bos', t: 'BOS', r: ['Bendahara', 'Kepala Sekolah', 'Admin Sistem'] },
+  { sep: 'Pimpinan & sistem' },
+  { k: 'setuju', t: 'Persetujuan Peran', r: ['Kepala Sekolah'] },
+  { k: 'log', t: 'Log Aktivitas', r: ['Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'atur', t: 'Pengaturan Sekolah', r: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] },
+  { k: 'akun', t: 'Akun Saya', r: SEMUA }
+];
+const VIEWS = {};
+let cur = 'beranda';
+const boleh = k => k === 'beranda' || MENU.some(m => m.k === k && has(...m.r));
+function startApp() {
+  $('#login').hidden = true; $('#app').hidden = false;
+  let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
+  MENU.forEach(m => { if (m.sep) { sep = m.sep; return; } if (!has(...m.r)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${m.t}</a>`; });
+  $('#nav').innerHTML = html;
+  $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>`;
+  setSync(); updUndo(); render(); if (pending()) scheduleFlush(500);
+}
+let RENDERING = false;
+function render() {
+  if (RENDERING) return; RENDERING = true;
+  try {
+    const fa = document.activeElement; if (fa && fa !== document.body && $('#view').contains(fa)) fa.blur();
+    cur = location.hash.slice(1) || 'beranda'; if (!VIEWS[cur] || !boleh(cur)) cur = 'beranda';
+    $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === cur));
+    const h = new Date().getHours(), salam = h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam';
+    $('#hello').innerHTML = `Selamat ${salam}, <span class="name">${esc(S.nama)}</span>`;
+    $('#sub').textContent = `Tahun pelajaran ${tpAktif()} · ${cfg('sem') ? 'Semester ' + cfg('sem') + ' · ' : ''}${tglID(todayISO())}`;
+    try { VIEWS[cur]($('#view')); } catch (e) { console.error(e); $('#view').innerHTML = `<div class="sheet"><h2>Terjadi kesalahan</h2><p class="mut">${esc(e.message)}</p></div>`; }
+  } finally { RENDERING = false; }
+}
+window.addEventListener('hashchange', () => S.d && render());
+const viewOnly = t => `<div class="note small" style="margin-bottom:12px">Peran Anda dapat melihat data ini. Penambahan dan perubahan dilakukan oleh <b>${esc((TULIS[t] || []).join(' / '))}</b>.</div>`;
+
+/* ===== Beranda ===== */
+const anggotaTP = (tp = tpAktif()) => live('anggota').filter(a => a.tp === tp);
+const siswaAktif = () => live('siswa').filter(s => (s.status || 'Aktif') === 'Aktif');
+VIEWS.beranda = el => {
+  const sa = siswaAktif(), terpasang = new Set(anggotaTP().map(a => a.siswaId)), belum = sa.filter(s => !terpasang.has(s.id)).length;
+  const peg = (S.d.users || []).filter(u => u.aktif !== '0'), akun = peg.filter(u => peranOf(u).length);
+  const rb = live('rombel').filter(r => r.tp === tpAktif());
+  const tunggu = live('pengajuan').filter(q => q.status === 'Menunggu');
+  const tiles = MENU.filter(m => m.k && m.k.startsWith('b-') && has(...m.r)).map(m => { const b = BIDANG[m.k]; return `<a class="card tile ${b.c}" href="#${m.k}"><small>${esc(b.tahap)}</small><b style="font-size:1.25rem">${esc(m.t)}</b><span class="small">${esc(b.ringkas)}</span></a>`; }).join('');
+  el.innerHTML = `<div class="sheet"><span class="pill">Data induk · TP ${esc(tpAktif())}</span>
+   <div class="cards" style="margin-bottom:12px"><a class="card tile c-lilac" href="#siswa"><small>Siswa aktif</small><b>${sa.length.toLocaleString('id-ID')}</b><small>${live('siswa').length - sa.length} mutasi/lulus/keluar</small></a>
+   <a class="card tile c-blue" href="#rombel"><small>Rombel ${esc(tpAktif())}</small><b>${rb.length}</b><small>${belum ? belum + ' siswa belum punya rombel' : 'semua siswa sudah ditempatkan'}</small></a>
+   <a class="card tile c-mint" href="#${boleh('pegawai') ? 'pegawai' : 'beranda'}"><small>Pegawai aktif</small><b>${peg.length}</b><small>${akun.length} punya akun LIMATA</small></a>
+   <a class="card tile c-peach" href="#mapel"><small>Mata pelajaran</small><b>${live('mapel').length}</b></a></div>
+   ${tunggu.length && has('Kepala Sekolah') ? `<div class="note warn">Ada <b>${tunggu.length}</b> pengajuan peran menunggu persetujuan Bapak/Ibu. <a href="#setuju">Buka Persetujuan Peran</a></div>` : ''}
+   ${tunggu.length && isAdmin() && !has('Kepala Sekolah') ? `<div class="note">${tunggu.length} pengajuan peran sensitif sedang menunggu persetujuan Kepala Sekolah.</div>` : ''}
+   ${!live('siswa').length && can('siswa') ? '<div class="note">Mulai dengan mengimpor data siswa dari Excel di menu <a href="#siswa">Siswa</a>.</div>' : ''}
+   ${!peg.length && isAdmin() ? '<div class="note">Mulai dengan menambahkan pegawai dan memberi peran di menu <a href="#pegawai">Pegawai & Akun</a>.</div>' : ''}</div>
+   ${tiles ? `<div class="sheet"><span class="pill">Bidang Anda</span><div class="cards">${tiles}</div><p class="small mut" style="margin-top:12px">Semua bidang memakai data induk yang sama: siswa, pegawai, rombel, dan mapel cukup diisi sekali.</p></div>` : ''}`;
+};
+
+/* ===== Peta bidang (alur dari Peta Alur LIMATA; dibangun bertahap) ===== */
+const BIDANG = {
+  'b-tu': { tahap: 'Tahap 1 · data induk sudah jalan', c: 'c-lilac', ringkas: 'Sumber data siswa & pegawai, surat, arsip', pakai: ['Siswa (data induk)', 'Pegawai (data induk)'],
+    alur: ['Kelola data induk siswa dan pegawai, termasuk impor Excel dengan preview dan batal batch.', 'Mutasi siswa: status berubah (Mutasi/Lulus/Keluar), riwayat tetap tersimpan.', 'Register surat masuk dan keluar: arah, nomor, tanggal, pihak, perihal.', 'Disposisi surat dan penomoran otomatis.', 'Arsip dokumen pegawai dan siswa.', 'Siswa lulus diteruskan ke Humas sebagai alumni.'] },
+  'b-kurikulum': { tahap: 'Tahap 2', c: 'c-blue', ringkas: 'Tugas mengajar, jadwal, jurnal, nilai, ujian', pakai: ['Siswa & rombel', 'Pegawai (guru)', 'Mapel'],
+    alur: ['Pembagian tugas: guru + rombel + mapel.', 'Jadwal pelajaran per hari dan JP, dengan cek bentrok guru/rombel.', 'Guru mengisi jurnal, presensi per pertemuan (H/S/I/A), dan nilai per penilaian.', 'Wali kelas melihat nilai semua mapel dan rekap presensi kelasnya.', 'Ujian: peserta per rombel, nomor ujian otomatis, ruang & kapasitas, kursi campur dua rombel.', 'Cetak perlengkapan ujian (UJN-03 s.d. UJN-23): jadwal, pengawas, daftar hadir, denah, kartu, nomor meja, label, serah terima, kejadian khusus, susulan.', 'Rapor, supervisi, kalender akademik.'] },
+  'b-kesiswaan': { tahap: 'Tahap 3', c: 'c-pink', ringkas: 'Prestasi, pelanggaran, OSIS, ekskul, BK', pakai: ['Siswa & rombel', 'Wali kelas'],
+    alur: ['Kesiswaan/OSIS mencatat pelanggaran atau prestasi (status Draft).', 'Kesiswaan memverifikasi catatan orang lain; pembuat tidak memverifikasi sendiri.', 'Kepala Sekolah melihat yang sudah terverifikasi; prestasi diteruskan ke Humas dan rapor.', 'BK mencatat konseling secara rahasia; hanya guru BK yang bersangkutan yang melihat.', 'Ekstrakurikuler, MPLS, pembinaan, komunikasi orang tua.', 'Sambungan ke aplikasi OSIS LIMATA yang sudah berjalan.'] },
+  'b-sarpras': { tahap: 'Tahap 4', c: 'c-mint', ringkas: 'Aset, ruang, kerusakan, lab, perpustakaan', pakai: ['Pegawai penanggung jawab', 'Siswa peminjam', 'Jadwal (Kurikulum)'],
+    alur: ['Sarpras mendaftarkan aset: kode, nama, unit, lokasi, kondisi.', 'Unit melaporkan kerusakan; Sarpras memperbarui kondisi (Baik/Rusak ringan/Rusak berat).', 'Ruang dipakai Kurikulum untuk jadwal dan ujian.', 'Perpustakaan: judul & eksemplar, peminjaman, pengembalian, kunjungan.', 'Lab IPA: alat, bahan, stok, keselamatan, jadwal & jurnal praktikum.', 'Lab Komputer: aset PC, denah, alokasi siswa, pemeliharaan.'] },
+  'b-humas': { tahap: 'Tahap 5', c: 'c-peach', ringkas: '4 dana, buku kas, kemitraan, alumni', pakai: ['Prestasi (Kesiswaan)', 'Siswa lulus (TU)', 'Kalender'],
+    alur: ['Empat dana terpisah: Amal Selasa, Pemerataan Sertifikasi, Komisi dan Kompensasi, Dana Sosial. Tidak ada pemotongan otomatis.', 'Saldo awal sekali per dana; transaksi dicatat sebagai draft.', 'Pemeriksa Kas memverifikasi; hanya transaksi terverifikasi yang dihitung.', 'Laporan per periode per dana dengan saldo berjalan.', 'Impor Excel lama: pilih sheet, petakan kolom, preview, draft, verifikasi.', 'Register: Kemitraan, MoU, Buku Tamu, Publikasi, Dokumentasi, Program Kerja.'] },
+  'b-bos': { tahap: 'Tahap 6', c: 'c-lilac', ringkas: 'Pagu, realisasi, verifikasi Kepala Sekolah', pakai: ['Pegawai (Bendahara)'],
+    alur: ['Bendahara membuat pagu anggaran per tahun.', 'Realisasi dicatat sebagai draft.', 'Kepala Sekolah memverifikasi; ditolak bila melebihi pagu atau diverifikasi pembuatnya.', 'Rekap pagu dan realisasi. Tidak menggantikan ARKAS/SIPLah.'] }
+};
+Object.keys(BIDANG).forEach(k => VIEWS[k] = el => {
+  const b = BIDANG[k], m = MENU.find(x => x.k === k);
+  el.innerHTML = `<div class="sheet"><span class="pill">${esc(m.t)}</span>
+   <p><span class="tag ${b.tahap.startsWith('Tahap 1') ? 'ok' : 'wait'}">${esc(b.tahap)}</span></p>
+   <h3 style="margin:10px 0 4px">Alur bidang ini</h3>${b.alur.map((a, i) => `<div class="step"><b class="no">${i + 1}</b><span>${esc(a)}</span></div>`).join('')}
+   <h3 style="margin:16px 0 6px">Data induk yang dipakai (sudah siap)</h3><div class="chips">${b.pakai.map(p => `<span class="tag ok">${esc(p)}</span>`).join('')}</div>
+   ${k === 'b-tu' ? '<div class="btns" style="margin-top:16px"><a class="btn pri" href="#siswa">Data siswa</a><a class="btn" href="#pegawai">Pegawai & Akun</a></div>' : '<p class="small mut" style="margin-top:14px">Menu isian bidang ini dibangun pada tahap berikutnya di atas data induk yang sama.</p>'}</div>`;
+});
+/* ===== Data induk: SISWA ===== */
+const STATUS = ['Aktif', 'Mutasi', 'Lulus', 'Keluar'];
+const AGAMA = ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'];
+const F_SISWA = [['nis', 'NIS'], ['nisn', 'NISN'], ['nama', 'Nama lengkap'], ['jk', 'L/P'], ['agama', 'Agama'], ['tempatLahir', 'Tempat lahir'], ['tglLahir', 'Tanggal lahir'], ['ortu', 'Nama orang tua/wali'], ['hpOrtu', 'HP orang tua/wali'], ['alamat', 'Alamat'], ['kelas', 'Kelas (teks)'], ['status', 'Status']];
+const urutNama = (a, b) => a.nama.localeCompare(b.nama, 'id');
+VIEWS.siswa = el => {
+  const all = live('siswa'), w = can('siswa');
+  const kelasList = uniq(all.map(s => s.kelas).filter(Boolean)).sort(sortKelas);
+  const fK = LS.get('sK', ''), fS = LS.get('sS', 'Aktif'), q = LS.get('sQ', '');
+  const rows = all.filter(s => (!fK || s.kelas === fK) && (!fS || (s.status || 'Aktif') === fS) && (!q || normH(s.nama + ' ' + s.nis + ' ' + s.nisn).includes(normH(q)))).sort((a, b) => sortKelas(a.kelas, b.kelas) || urutNama(a, b));
+  const batches = uniq(all.filter(s => s.batch).map(s => s.batch)).sort().reverse();
+  el.innerHTML = `<div class="sheet"><span class="pill">Data siswa · ${all.length.toLocaleString('id-ID')} siswa</span>
+   ${w ? `<div class="btns" style="margin-bottom:12px"><button class="btn pri sm" id="sAdd">+ Tambah siswa</button><label class="btn sm" style="cursor:pointer">Impor dari Excel<input type="file" id="sImp" accept=".xlsx,.xls,.csv" hidden></label><button class="btn sm" id="sTpl">Unduh format Excel</button><button class="btn sm" id="sX">Unduh data (Excel)</button></div>` : viewOnly('siswa') + '<div class="btns" style="margin-bottom:12px"><button class="btn sm" id="sX">Unduh data (Excel)</button></div>'}
+   <div class="row" style="margin-bottom:10px"><label class="f">Cari<input id="sQ" value="${esc(q)}" placeholder="nama / NIS / NISN"></label>
+    <label class="f">Kelas<select id="sK"><option value="">Semua kelas</option>${kelasList.map(k => `<option ${k === fK ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+    <label class="f">Status<select id="sS"><option value="">Semua status</option>${STATUS.map(k => `<option ${k === fS ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    <span class="mut small">${rows.length} ditampilkan · klik baris untuk ${w ? 'melengkapi biodata' : 'melihat biodata'}</span></div>
+   <div class="scroll" style="max-height:65vh"><table><thead><tr><th>No</th><th>NIS</th><th>NISN</th><th>Nama</th><th class="c">L/P</th><th>Kelas</th><th>Status</th></tr></thead><tbody>
+   ${rows.map((s, i) => `<tr class="click" data-id="${esc(s.id)}"><td>${i + 1}</td><td>${esc(s.nis)}</td><td class="small">${esc(s.nisn)}</td><td><b>${esc(s.nama)}</b></td><td class="c">${esc(s.jk)}</td><td>${esc(s.kelas)}</td><td><span class="tag ${(s.status || 'Aktif') === 'Aktif' ? 'ok' : 'wait'}">${esc(s.status || 'Aktif')}</span></td></tr>`).join('') || '<tr><td colspan="7" class="mut">Belum ada data.</td></tr>'}</tbody></table></div>
+   ${w && batches.length ? `<details style="margin-top:14px"><summary>Riwayat impor (${batches.length})</summary>${batches.map(b => { const n = all.filter(s => s.batch === b).length; return `<p class="row">${esc(b.replace(/^imp-/, '').replace('T', ' ').slice(0, 16))} · ${n} siswa <button class="btn sm dan" data-bb="${esc(b)}">Batalkan impor ini</button></p>`; }).join('')}</details>` : ''}</div>`;
+  $('#sQ').oninput = e => { LS.set('sQ', e.target.value); clearTimeout(window._sq); window._sq = setTimeout(() => { render(); const i = $('#sQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 350); };
+  $('#sK').onchange = e => { LS.set('sK', e.target.value); render(); };
+  $('#sS').onchange = e => { LS.set('sS', e.target.value); render(); };
+  el.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => biodata(tr.dataset.id));
+  $('#sX').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.map((s, i) => { const o = { No: i + 1 }; F_SISWA.forEach(([k, l]) => o[l] = s[k] || (k === 'status' ? 'Aktif' : '')); return o; })), 'Siswa'); saveFile(`Data Siswa LIMATA${fK ? ' ' + fK : ''}.xlsx`, xlsxBlob(wb)); };
+  if (!w) return;
+  $('#sAdd').onclick = () => { const s = { id: uid('s'), nis: '', nisn: '', nama: '', jk: '', agama: '', tempatLahir: '', tglLahir: '', ortu: '', hpOrtu: '', alamat: '', kelas: '', status: 'Aktif', batch: '', hapus: '' }; biodata(s.id, s); };
+  $('#sTpl').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([F_SISWA.filter(f => f[0] !== 'status').map(f => f[1]), ['2627001', '0131234567', 'AHMAD FAUZI', 'L', 'Islam', 'Tangerang', '2014-05-01', 'BUDI SANTOSO', '081200000000', 'Jl. Contoh No. 1', '7A']]), 'Siswa'); saveFile('Format Impor Siswa LIMATA.xlsx', xlsxBlob(wb)); };
+  $('#sImp').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) imporSiswa(f); };
+  el.querySelectorAll('[data-bb]').forEach(b => b.onclick = async () => {
+    const list = live('siswa').filter(s => s.batch === b.dataset.bb), dipakai = list.filter(s => live('anggota').some(a => a.siswaId === s.id));
+    if (!await ask(`Batalkan impor ${list.length} siswa?`, (dipakai.length ? `${dipakai.length} di antaranya sudah ditempatkan di rombel; penempatannya ikut dilepas. ` : '') + 'Semua bisa dikembalikan dengan tombol Urungkan.', 'Batalkan impor')) return;
+    const ang = live('anggota').filter(a => list.some(s => s.id === a.siswaId)).map(a => Object.assign({}, a, { hapus: '1' }));
+    if (ang.length) upsertLocal('anggota', ang, { undoLabel: 'lepas penempatan impor' });
+    upsertLocal('siswa', list.map(s => Object.assign({}, s, { hapus: '1' })), { undoLabel: `batal impor ${list.length} siswa` }); render(); toast(`${list.length} siswa dari impor itu dihapus`, true);
+  });
+};
+function biodata(id, baru) {
+  const w = can('siswa'); let s = baru || live('siswa').find(x => x.id === id); if (!s) return;
+  const anggota = live('anggota').filter(a => a.siswaId === s.id).map(a => ({ a, r: live('rombel').find(r => r.id === a.rombelId) })).filter(x => x.r).sort((x, y) => String(y.a.tp).localeCompare(x.a.tp));
+  const fld = ([k, l]) => { const v = esc(s[k] || (k === 'status' ? 'Aktif' : ''));
+    if (!w) return `<label class="f">${l}<b style="color:var(--ink)">${v || '–'}</b></label>`;
+    if (k === 'jk') return `<label class="f">${l}<select data-k="jk"><option value=""></option>${['L', 'P'].map(x => `<option ${s.jk === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
+    if (k === 'agama') return `<label class="f">${l}<select data-k="agama"><option value=""></option>${AGAMA.map(x => `<option ${s.agama === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
+    if (k === 'status') return `<label class="f">${l}<select data-k="status">${STATUS.map(x => `<option ${(s.status || 'Aktif') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
+    if (k === 'tglLahir') return `<label class="f">${l}<input type="date" data-k="tglLahir" value="${v}"></label>`;
+    if (k === 'alamat') return `<label class="f" style="grid-column:1/-1">${l}<textarea data-k="alamat">${v}</textarea></label>`;
+    return `<label class="f">${l}<input data-k="${k}" value="${v}" ${k === 'nama' ? 'style="text-transform:uppercase"' : ''} ${['nis', 'nisn', 'hpOrtu'].includes(k) ? 'inputmode="numeric"' : ''}></label>`; };
+  dialog(`<h2>${baru ? 'Siswa baru' : esc(s.nama)}</h2><p class="small mut">${w ? 'Setiap isian tersimpan otomatis setelah diubah. Perubahan bisa dibatalkan dengan tombol <b>Urungkan</b>.' : 'Hanya-lihat.'}</p>
+   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${F_SISWA.map(fld).join('')}</div><p class="small" id="bdMsg" style="min-height:1.2em;color:var(--bad)"></p>
+   <h3 style="margin-top:6px">Riwayat rombel</h3><p class="small">${anggota.map(x => `${esc(x.a.tp)}: <b>${esc(x.r.nama)}</b>`).join(' · ') || '<span class="mut">Belum ditempatkan di rombel.</span>'}</p>
+   <div class="btns" style="justify-content:space-between;margin-top:12px">${w && !baru ? '<button class="btn dan sm" id="bdDel">Hapus siswa</button>' : '<span></span>'}<button class="btn pri" id="bdOk">Selesai</button></div>`, close => {
+    $('#bdOk').onclick = () => { close(); render(); };
+    $('#bdDel') && ($('#bdDel').onclick = async () => { close(); if (!await ask('Hapus ' + s.nama + '?', 'Bisa dibatalkan dengan tombol Urungkan. Untuk siswa pindah/lulus, sebaiknya ubah Status saja agar riwayat tetap ada.', 'Hapus')) return; upsertLocal('siswa', [Object.assign({}, s, { hapus: '1' })], { undoLabel: 'hapus ' + s.nama }); render(); toast('Siswa dihapus', true); });
+    $('#dlgBody').querySelectorAll('[data-k]').forEach(i => i.onchange = () => {
+      const k = i.dataset.k; let v = i.value.trim(); $('#bdMsg').textContent = '';
+      if (k === 'nama') v = v.toUpperCase().replace(/\s+/g, ' ');
+      if (k === 'kelas') v = normKelas(v);
+      if (['nis', 'nisn'].includes(k) && v && live('siswa').some(x => x.id !== s.id && x[k] === v)) { $('#bdMsg').textContent = `${k.toUpperCase()} ${v} sudah dipakai siswa lain.`; i.value = s[k] || ''; return; }
+      if (k === 'hpOrtu' && v && !/^[0-9+\- ]+$/.test(v)) { $('#bdMsg').textContent = 'No. HP hanya angka.'; i.value = s[k] || ''; return; }
+      if (k === 'nama' && !v) { $('#bdMsg').textContent = 'Nama wajib diisi.'; return; }
+      i.value = v; s = Object.assign({}, s, { [k]: v });
+      if (baru && !s.nama) return; // siswa baru tersimpan setelah nama diisi
+      upsertLocal('siswa', [s], { undoLabel: `ubah ${F_SISWA.find(f => f[0] === k)[1]} ${s.nama}` }); baru = null; toast('Tersimpan', true);
+    });
+  });
+}
+async function readSheet(file) {
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+  const out = [];
+  for (const sn of wb.SheetNames) {
+    const a = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '', dateNF: 'yyyy-mm-dd' });
+    const hi = a.findIndex(r => r.some(c => /^nama/.test(normH(c)))); if (hi < 0) continue;
+    const head = a[hi].map(normH);
+    a.slice(hi + 1).forEach((r, i) => { if (!r.some(c => String(c).trim())) return; const o = { __baris: hi + i + 2, __sheet: sn }; head.forEach((h, j) => { if (h) o[h] = String(r[j] ?? '').trim(); }); out.push(o); });
+  }
+  return out;
+}
+const pickCol = (o, ...re) => { for (const k of Object.keys(o)) if (!k.startsWith('__') && re.some(r => r.test(k))) return o[k]; return ''; };
+async function imporSiswa(files) {
+  let raw = []; try { for (const f of files) raw = raw.concat(await readSheet(f)); } catch (e) { toast('File tidak bisa dibaca: ' + e.message); return; }
+  if (!raw.length) { toast('Kolom "Nama" tidak ditemukan. Gunakan format Excel dari tombol Unduh format.'); return; }
+  const ada = live('siswa'), seen = new Set(), batch = 'imp-' + new Date().toISOString().slice(0, 19);
+  const rows = raw.map(o => {
+    const s = { id: uid('s'), nis: pickCol(o, /^nis$/, /^no\.? ?induk/), nisn: pickCol(o, /^nisn/), nama: pickCol(o, /^nama( lengkap| siswa)?$/, /^nama$/).toUpperCase().replace(/\s+/g, ' '), jk: normJK(pickCol(o, /^(l\/p|jk|jenis kelamin)/)), agama: normAgama(pickCol(o, /^agama/)), tempatLahir: pickCol(o, /^tempat/), tglLahir: normTgl(pickCol(o, /^tanggal lahir|^tgl/)), ortu: pickCol(o, /orang ?tua|wali|ayah|ibu/), hpOrtu: pickCol(o, /^(hp|no\.? ?hp|telepon|telp)/), alamat: pickCol(o, /^alamat/), kelas: normKelas(pickCol(o, /^kelas|^rombel/)), status: 'Aktif', batch, hapus: '' };
+    let err = '';
+    if (!s.nama) err = 'Nama kosong'; else if (s.tglLahir === null) err = 'Tanggal lahir tidak terbaca'; else if (s.hpOrtu && !/^[0-9+\- ]+$/.test(s.hpOrtu)) err = 'HP bukan angka';
+    else if (s.nis && seen.has('n' + s.nis)) err = 'NIS ganda di file'; else if (s.nis && ada.some(x => x.nis === s.nis)) err = 'NIS sudah terdaftar (dilewati)';
+    else if (!s.nis && ada.some(x => normH(x.nama) === normH(s.nama) && x.kelas === s.kelas)) err = 'Nama+kelas sudah terdaftar (dilewati)';
+    if (s.nis) seen.add('n' + s.nis); if (s.tglLahir === null) s.tglLahir = '';
+    return { s, err, baris: o.__baris };
+  });
+  const ok = rows.filter(r => !r.err);
+  dialog(`<h2>Preview impor siswa</h2><p><b>${ok.length}</b> siap disimpan · <b>${rows.length - ok.length}</b> dilewati. Belum ada yang tersimpan sebelum Anda menekan <b>Simpan</b>.</p>
+   <div class="scroll" style="max-height:52vh"><table><thead><tr><th>Baris</th><th>NIS</th><th>Nama</th><th>L/P</th><th>Kelas</th><th>Tgl lahir</th><th>Keterangan</th></tr></thead><tbody>${rows.map(r => `<tr class="${r.err ? 'rowerr' : ''}"><td>${r.baris}</td><td>${esc(r.s.nis)}</td><td>${esc(r.s.nama)}</td><td>${esc(r.s.jk)}</td><td>${esc(r.s.kelas)}</td><td class="small">${esc(r.s.tglLahir)}</td><td class="small">${esc(r.err || 'Siap')}</td></tr>`).join('')}</tbody></table></div>
+   <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="ipNo">Batal</button>${ok.length ? `<button class="btn pri" id="ipOk">Simpan ${ok.length} siswa</button>` : ''}</div>`, close => {
+    $('#ipNo').onclick = close;
+    $('#ipOk') && ($('#ipOk').onclick = () => { close(); upsertLocal('siswa', ok.map(r => r.s), { undoLabel: `impor ${ok.length} siswa` }); render(); toast(`${ok.length} siswa tersimpan. Bisa dibatalkan lewat Urungkan atau Riwayat impor.`, true); });
+  });
+}
+
+/* ===== Data induk: ROMBEL & PENEMPATAN ===== */
+function expandKelas(v) { const out = []; String(v).toUpperCase().split(/[,;/&]|\s+DAN\s+/).map(x => x.trim()).filter(Boolean).forEach(p => { const m = p.match(/^(IX|VIII|VII|7|8|9)\s*[-. ]?\s*([A-Z])\s*[-–]\s*(?:(?:IX|VIII|VII|7|8|9)\s*[-. ]?\s*)?([A-Z])$/); if (m) { const j = normKelas(m[1]); for (let c = m[2].charCodeAt(0); c <= m[3].charCodeAt(0); c++) out.push(j + String.fromCharCode(c)); } else out.push(normKelas(p)); }); return uniq(out.filter(Boolean)); }
+VIEWS.rombel = el => {
+  const w = can('rombel'), tp = LS.get('rTP', tpAktif());
+  const tps = uniq([tpAktif(), ...live('rombel').map(r => r.tp)]).sort().reverse();
+  const rb = live('rombel').filter(r => r.tp === tp).sort((a, b) => sortKelas(a.nama, b.nama));
+  let rid = LS.get('rSel', ''); if (!rb.some(r => r.id === rid)) rid = rb[0] ? rb[0].id : '';
+  const room = rb.find(r => r.id === rid), ang = live('anggota').filter(a => a.tp === tp);
+  const isi = id => ang.filter(a => a.rombelId === id).length;
+  const guru = (S.d.users || []).filter(u => u.aktif !== '0' && (u.jenis || 'Guru') !== 'Tendik').sort(urutNama);
+  const placed = new Set(ang.map(a => a.siswaId));
+  const fK = LS.get('rK', ''), q = LS.get('rQ', '');
+  const free = siswaAktif().filter(s => !placed.has(s.id) && (!fK || s.kelas === fK) && (!q || normH(s.nama + ' ' + s.nis).includes(normH(q)))).sort((a, b) => sortKelas(a.kelas, b.kelas) || urutNama(a, b));
+  const members = room ? ang.filter(a => a.rombelId === room.id).map(a => ({ a, s: live('siswa').find(s => s.id === a.siswaId) })).filter(x => x.s).sort((x, y) => urutNama(x.s, y.s)) : [];
+  const kelasTeks = uniq(siswaAktif().filter(s => !placed.has(s.id)).map(s => s.kelas).filter(Boolean)).sort(sortKelas);
+  el.innerHTML = `<div class="sheet"><span class="pill">Rombel & penempatan siswa</span>${w ? '' : viewOnly('rombel')}
+   <div class="row" style="margin-bottom:12px"><label class="f">Tahun pelajaran<select id="rTP">${tps.map(t => `<option ${t === tp ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+   ${w ? `<form id="rAdd" class="row"><label class="f">Rombel baru (bisa sekaligus, mis. 7A-7J)<input id="rN" placeholder="7A-7J, 8A, 9A-9K" style="width:240px"></label><button class="btn pri sm">Buat rombel</button></form>` : ''}</div>
+   <div class="scroll"><table><thead><tr><th>Rombel</th><th>Wali kelas</th><th class="n">Siswa</th>${w ? '<th></th>' : ''}</tr></thead><tbody>${rb.map(r => `<tr><td><b>${esc(r.nama)}</b></td><td>${w ? `<select data-wali="${esc(r.id)}"><option value="">— belum —</option>${guru.map(g => `<option value="${esc(g.id)}" ${g.id === r.waliId ? 'selected' : ''}>${esc(g.nama)}</option>`).join('')}</select>` : esc(userName(r.waliId) || '–')}</td><td class="n">${isi(r.id)}</td>${w ? `<td><button class="btn sm dan" data-rdel="${esc(r.id)}">Hapus</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="4" class="mut">Belum ada rombel untuk ${esc(tp)}.</td></tr>`}</tbody></table></div></div>
+   ${rb.length ? `<div class="sheet"><span class="pill">Penempatan siswa · ${esc(tp)}</span>
+   <div class="row" style="margin-bottom:10px"><label class="f">Rombel tujuan<select id="rSel">${rb.map(r => `<option value="${esc(r.id)}" ${r.id === rid ? 'selected' : ''}>${esc(r.nama)} (${isi(r.id)} siswa)</option>`).join('')}</select></label></div>
+   <div class="grid2"><div><h3>Belum punya rombel (${free.length})</h3>
+    <div class="row" style="margin:8px 0"><select id="rK"><option value="">Semua kelas (teks)</option>${kelasTeks.map(k => `<option ${k === fK ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select><input id="rQ" value="${esc(q)}" placeholder="cari nama/NIS" style="width:160px"></div>
+    ${w && free.length ? `<label class="chk" style="margin-bottom:6px"><input type="checkbox" id="rAll"> Centang semua yang tampil</label>` : ''}
+    <div class="pick" id="rFree">${free.map(s => `<label>${w ? `<input type="checkbox" value="${esc(s.id)}">` : ''}<span>${esc(s.nama)} <span class="small mut">· ${esc(s.kelas || '–')}</span></span></label>`).join('') || '<p class="mut small">Semua siswa aktif sudah punya rombel.</p>'}</div>
+    ${w && free.length ? `<button class="btn pri" id="rPlace" style="margin-top:10px">Tempatkan di ${esc(room.nama)} →</button>` : ''}</div>
+   <div><h3>Anggota ${esc(room.nama)} (${members.length})</h3>
+    <div class="pick" id="rMem" style="margin-top:8px">${members.map(x => `<label>${w ? `<input type="checkbox" value="${esc(x.a.id)}">` : ''}<span>${esc(x.s.nama)} <span class="small mut">· ${esc(x.s.nis)}</span></span></label>`).join('') || '<p class="mut small">Belum ada anggota.</p>'}</div>
+    ${w && members.length ? `<button class="btn dan" id="rOut" style="margin-top:10px">← Keluarkan yang dicentang</button>` : ''}</div></div>
+   <p class="small mut">Satu siswa hanya punya satu rombel per tahun pelajaran. Kolom Kelas siswa ikut diperbarui sesuai rombelnya.</p></div>` : ''}`;
+  $('#rTP').onchange = e => { LS.set('rTP', e.target.value); render(); };
+  $('#rSel') && ($('#rSel').onchange = e => { LS.set('rSel', e.target.value); render(); });
+  $('#rK') && ($('#rK').onchange = e => { LS.set('rK', e.target.value); render(); });
+  $('#rQ') && ($('#rQ').onchange = e => { LS.set('rQ', e.target.value); render(); });
+  if (!w) return;
+  $('#rAdd').onsubmit = e => { e.preventDefault(); const names = expandKelas($('#rN').value); if (!names.length) return; const baru = names.filter(n => !rb.some(r => r.nama === n)).map(n => ({ id: uid('rb'), nama: n, tp, waliId: '', hapus: '' })); if (!baru.length) { toast('Rombel itu sudah ada'); return; } upsertLocal('rombel', baru, { undoLabel: `buat ${baru.length} rombel` }); render(); toast(`${baru.length} rombel dibuat: ${baru.map(r => r.nama).join(', ')}`, true); };
+  el.querySelectorAll('[data-wali]').forEach(s => s.onchange = () => { const r = rb.find(x => x.id === s.dataset.wali); upsertLocal('rombel', [Object.assign({}, r, { waliId: s.value })], { undoLabel: 'ubah wali ' + r.nama }); toast('Wali kelas ' + r.nama + ' tersimpan', true); });
+  el.querySelectorAll('[data-rdel]').forEach(b => b.onclick = async () => { const r = rb.find(x => x.id === b.dataset.rdel), n = isi(r.id); if (!await ask('Hapus rombel ' + r.nama + '?', n ? `${n} siswa di dalamnya ikut dilepas dari rombel ini. ` + 'Bisa dibatalkan dengan Urungkan.' : 'Bisa dibatalkan dengan Urungkan.', 'Hapus')) return; const lepas = ang.filter(a => a.rombelId === r.id).map(a => Object.assign({}, a, { hapus: '1' })); if (lepas.length) upsertLocal('anggota', lepas); upsertLocal('rombel', [Object.assign({}, r, { hapus: '1' })], { undoLabel: 'hapus rombel ' + r.nama }); if (lepas.length) { const u = UNDO.pop(); pushUndo('hapus rombel ' + r.nama, () => { u.fn(); upsertLocal('anggota', lepas.map(a => Object.assign({}, a, { hapus: '' }))); }); } render(); toast('Rombel dihapus', true); });
+  $('#rAll') && ($('#rAll').onchange = e => $$('#rFree input').forEach(i => i.checked = e.target.checked));
+  $('#rPlace') && ($('#rPlace').onclick = () => {
+    const ids = $$('#rFree input:checked').map(i => i.value); if (!ids.length) { toast('Centang siswa dulu'); return; }
+    const rows = ids.map(sid => { const old = (S.d.anggota || []).find(a => a.id === sid + '|' + tp); return Object.assign({}, old || {}, { id: sid + '|' + tp, siswaId: sid, rombelId: room.id, tp, hapus: '' }); });
+    upsertLocal('anggota', rows, { undoLabel: `tempatkan ${ids.length} siswa ke ${room.nama}` });
+    if (tp === tpAktif()) { const u = UNDO.pop(), prev = ids.map(id => JSON.parse(JSON.stringify(live('siswa').find(s => s.id === id)))); upsertLocal('siswa', prev.map(x => Object.assign({}, x, { kelas: room.nama }))); pushUndo(u.label, () => { u.fn(); upsertLocal('siswa', prev); }); }
+    render(); toast(`${ids.length} siswa ditempatkan di ${room.nama}`, true);
+  });
+  $('#rOut') && ($('#rOut').onclick = () => { const ids = $$('#rMem input:checked').map(i => i.value); if (!ids.length) { toast('Centang siswa dulu'); return; } upsertLocal('anggota', ang.filter(a => ids.includes(a.id)).map(a => Object.assign({}, a, { hapus: '1' })), { undoLabel: `keluarkan ${ids.length} siswa dari ${room.nama}` }); render(); toast(`${ids.length} siswa dikeluarkan`, true); });
+};
+
+/* ===== Data induk: MATA PELAJARAN ===== */
+const MAPEL_STD = [['PAI', 'Pendidikan Agama Islam dan Budi Pekerti', 'Umum'], ['PAK', 'Pendidikan Agama Kristen dan Budi Pekerti', 'Umum'], ['PKAT', 'Pendidikan Agama Katolik dan Budi Pekerti', 'Umum'], ['PP', 'Pendidikan Pancasila', 'Umum'], ['BIN', 'Bahasa Indonesia', 'Umum'], ['MTK', 'Matematika', 'Umum'], ['IPA', 'Ilmu Pengetahuan Alam', 'Umum'], ['IPS', 'Ilmu Pengetahuan Sosial', 'Umum'], ['BIG', 'Bahasa Inggris', 'Umum'], ['PJOK', 'Pendidikan Jasmani, Olahraga, dan Kesehatan', 'Umum'], ['TIK', 'Informatika', 'Umum'], ['SB', 'Seni Budaya', 'Umum'], ['PRK', 'Prakarya', 'Umum']];
+VIEWS.mapel = el => {
+  const w = can('mapel'), list = live('mapel').sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+  el.innerHTML = `<div class="sheet"><span class="pill">Mata pelajaran (${list.length})</span>${w ? '' : viewOnly('mapel')}
+   ${w ? `<form id="mAdd" class="row" style="margin-bottom:12px"><label class="f">Kode<input id="mK" placeholder="TIK" style="width:90px"></label><label class="f">Nama mapel<input id="mN" placeholder="Informatika" style="width:260px"></label><label class="f">Kelompok<input id="mG" placeholder="Umum / Mulok" style="width:140px"></label><button class="btn pri sm">Tambah</button>${!list.length ? '<button type="button" class="btn sm" id="mStd">Isi mapel standar SMP</button>' : ''}</form>` : ''}
+   <div class="scroll"><table><thead><tr><th>Kode</th><th>Nama</th><th>Kelompok</th>${w ? '<th></th>' : ''}</tr></thead><tbody>${list.map(m => `<tr><td>${w ? `<input data-m="${esc(m.id)}" data-f="kode" value="${esc(m.kode)}" style="width:90px">` : esc(m.kode)}</td><td>${w ? `<input data-m="${esc(m.id)}" data-f="nama" value="${esc(m.nama)}" style="width:100%">` : esc(m.nama)}</td><td>${w ? `<input data-m="${esc(m.id)}" data-f="kelompok" value="${esc(m.kelompok)}" style="width:140px">` : esc(m.kelompok)}</td>${w ? `<td><button class="btn sm dan" data-mdel="${esc(m.id)}">Hapus</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="4" class="mut">Belum ada mapel.</td></tr>'}</tbody></table></div>
+   <p class="small mut">Kode Informatika ditulis <b>TIK</b>.</p></div>`;
+  if (!w) return;
+  $('#mAdd').onsubmit = e => { e.preventDefault(); const k = $('#mK').value.trim().toUpperCase(), n = $('#mN').value.trim(); if (!n) return; if (list.some(m => m.kode && m.kode === k)) { toast('Kode ' + k + ' sudah dipakai'); return; } upsertLocal('mapel', [{ id: uid('m'), kode: k, nama: n, kelompok: $('#mG').value.trim() || 'Umum', hapus: '' }], { undoLabel: 'tambah mapel ' + n }); render(); toast('Mapel ditambahkan', true); };
+  $('#mStd') && ($('#mStd').onclick = () => { upsertLocal('mapel', MAPEL_STD.map(([k, n, g]) => ({ id: uid('m'), kode: k, nama: n, kelompok: g, hapus: '' })), { undoLabel: 'isi mapel standar' }); render(); toast(MAPEL_STD.length + ' mapel standar ditambahkan', true); });
+  el.querySelectorAll('[data-m]').forEach(i => i.onchange = () => { const m = list.find(x => x.id === i.dataset.m); upsertLocal('mapel', [Object.assign({}, m, { [i.dataset.f]: i.dataset.f === 'kode' ? i.value.trim().toUpperCase() : i.value.trim() })], { undoLabel: 'ubah mapel ' + m.nama }); toast('Tersimpan', true); });
+  el.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => { const m = list.find(x => x.id === b.dataset.mdel); upsertLocal('mapel', [Object.assign({}, m, { hapus: '1' })], { undoLabel: 'hapus mapel ' + m.nama }); render(); toast('Mapel dihapus', true); });
+};
+/* ===== PEGAWAI & AKUN ===== */
+const JENIS = ['Guru', 'Tendik'];
+VIEWS.pegawai = el => {
+  const adm = isAdmin(), tu = has('TU'), w = adm || tu;
+  const us = (S.d.users || []).slice().sort((a, b) => (b.aktif !== '0') - (a.aktif !== '0') || urutNama(a, b));
+  const fP = LS.get('pP', ''), q = LS.get('pQ', '');
+  const rows = us.filter(u => (!fP || peranOf(u).includes(fP) || (fP === '(tanpa akun)' && !peranOf(u).length)) && (!q || normH(u.nama + ' ' + u.nip).includes(normH(q))));
+  const tunggu = live('pengajuan').filter(q => q.status === 'Menunggu');
+  const batches = uniq(us.filter(u => u.batch && u.aktif !== '0').map(u => u.batch)).sort().reverse();
+  el.innerHTML = `${adm && tunggu.length ? `<div class="sheet"><span class="pill">Pengajuan peran menunggu Kepala Sekolah (${tunggu.length})</span><table><thead><tr><th>Pegawai</th><th>Peran</th><th>Diajukan</th><th>Alasan</th><th></th></tr></thead><tbody>${tunggu.map(x => `<tr><td>${esc(userName(x.userId))}</td><td><b>${esc(x.peran)}</b></td><td class="small">${esc(x.pengaju)} · ${esc(x.inputPada || '')}</td><td class="small">${esc(x.alasan)}</td><td><button class="btn sm" data-qbatal="${esc(x.id)}">Batalkan</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+  <div class="sheet"><span class="pill">Pegawai & akun · ${us.filter(u => u.aktif !== '0').length} aktif</span>
+   ${w ? `<div class="btns" style="margin-bottom:10px"><button class="btn pri sm" id="pAdd">+ Tambah pegawai</button><label class="btn sm" style="cursor:pointer">Impor pegawai dari Excel<input type="file" id="pImp" accept=".xlsx,.xls,.csv" hidden></label><button class="btn sm" id="pTpl">Unduh format Excel</button></div>` : '<div class="note small" style="margin-bottom:12px">Peran Anda dapat melihat data ini. Data pegawai dikelola <b>TU</b>; peran dan PIN oleh <b>Admin Sistem</b>.</div>'}
+   <p class="small mut">${adm ? 'Satu pegawai bisa punya beberapa peran. Peran bertanda <span class="lock">perlu persetujuan</span> (BK dan keuangan) serta peran untuk akun Anda sendiri baru aktif setelah disetujui Kepala Sekolah. PIN 6 angka dibuat otomatis saat pegawai pertama kali diberi peran dan hanya tampil sekali.' : tu ? 'TU mengelola data pegawai. Peran dan PIN diatur oleh Admin Sistem.' : ''}</p>
+   <div class="row" style="margin-bottom:10px"><label class="f">Cari<input id="pQ" value="${esc(q)}" placeholder="nama / NIP"></label><label class="f">Peran<select id="pP"><option value="">Semua</option>${PERAN.concat(['(tanpa akun)']).map(r => `<option ${r === fP ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></label></div>
+   <div class="scroll" style="max-height:65vh"><table><thead><tr><th>Nama</th><th>NIP</th><th>Jabatan</th><th>Jenis</th><th>Peran di LIMATA</th><th>Status</th></tr></thead><tbody>
+   ${rows.map(u => `<tr class="click" data-u="${esc(u.id)}" ${u.aktif === '0' ? 'style="opacity:.55"' : ''}><td><b>${esc(u.nama)}</b>${u.id === S.id ? ' <span class="small mut">(Anda)</span>' : ''}</td><td class="small">${esc(u.nip)}</td><td class="small">${esc(u.jabatan)}</td><td>${esc(u.jenis || 'Guru')}</td><td><div class="chips">${peranOf(u).map(r => `<span class="tag">${esc(r)}</span>`).join('') || '<span class="small mut">belum punya akun</span>'}${tunggu.filter(x => x.userId === u.id).map(x => `<span class="tag wait">${esc(x.peran)} · menunggu</span>`).join('')}</div></td><td>${u.aktif === '0' ? '<span class="tag no">nonaktif</span>' : peranOf(u).length ? (u.adaPin ? '<span class="tag ok">bisa masuk</span>' : '<span class="tag wait">belum ada PIN</span>') : '<span class="tag">data saja</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Belum ada pegawai.</td></tr>'}</tbody></table></div>
+   ${w && batches.length ? `<details style="margin-top:14px"><summary>Riwayat impor pegawai (${batches.length})</summary>${batches.map(b => `<p class="row">${esc(b.replace(/^imp-/, '').replace('T', ' ').slice(0, 16))} · ${us.filter(u => u.batch === b && u.aktif !== '0').length} pegawai <button class="btn sm dan" data-pb="${esc(b)}">Batalkan impor ini</button></p>`).join('')}</details>` : ''}</div>`;
+  $('#pQ').onchange = e => { LS.set('pQ', e.target.value); render(); };
+  $('#pP').onchange = e => { LS.set('pP', e.target.value); render(); };
+  el.querySelectorAll('tr[data-u]').forEach(tr => tr.onclick = () => w ? editPegawai(us.find(u => u.id === tr.dataset.u)) : null);
+  el.querySelectorAll('[data-qbatal]').forEach(b => b.onclick = async () => { try { const r = await api('batalPengajuan', { id: b.dataset.qbatal }); if (!r.ok) throw new Error(r.error); await reloadData(); toast('Pengajuan dibatalkan'); } catch (e) { toast('Gagal: ' + e.message); } });
+  if (!w) return;
+  $('#pAdd').onclick = () => editPegawai(null);
+  $('#pTpl').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Nama', 'NIP', 'Jabatan', 'Jenis (Guru/Tendik)'], ['DEVY SYLVYA, S.Pd.', '198001012006042001', 'Guru IPA / Wakasek Kurikulum', 'Guru']]), 'Pegawai'); saveFile('Format Impor Pegawai LIMATA.xlsx', xlsxBlob(wb)); };
+  $('#pImp').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) imporPegawai(f); };
+  el.querySelectorAll('[data-pb]').forEach(b => b.onclick = async () => { if (!await ask('Batalkan impor pegawai ini?', 'Pegawai dari impor itu dinonaktifkan (tidak dihapus), dan bisa diaktifkan lagi satu per satu oleh Admin Sistem.', 'Batalkan impor')) return; try { const r = await api('batalBatchPegawai', { batch: b.dataset.pb }); if (!r.ok) throw new Error(r.error); await reloadData(); toast(r.n + ' pegawai dinonaktifkan'); } catch (er) { toast('Gagal: ' + er.message); } });
+};
+async function kirimPegawai(list, batch) {
+  try { const r = await api('simpanPegawai', { pegawai: list, batch: batch || '' }); if (!r.ok) throw new Error(r.error); await reloadData();
+    if (r.diajukan.length) toast('Diajukan ke Kepala Sekolah: ' + r.diajukan.join('; '));
+    if (r.pin.length) tampilPin(r.pin); else if (!r.diajukan.length) toast('Tersimpan');
+    return true; } catch (e) { toast('Gagal: ' + e.message); return false; }
+}
+function editPegawai(u) {
+  const adm = isAdmin(), baru = !u; u = u || { nama: '', nip: '', jabatan: '', jenis: 'Guru', peran: '', aktif: '1' };
+  const mine = peranOf(u), tunggu = live('pengajuan').filter(x => x.status === 'Menunggu' && x.userId === u.id).map(x => x.peran);
+  dialog(`<h2>${baru ? 'Pegawai baru' : esc(u.nama)}</h2>
+   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"><label class="f">Nama + gelar<input id="eN" value="${esc(u.nama)}"></label><label class="f">NIP<input id="eNip" value="${esc(u.nip)}" inputmode="numeric"></label><label class="f">Jabatan<input id="eJ" value="${esc(u.jabatan)}" placeholder="mis. Guru IPA"></label><label class="f">Jenis<select id="eJn">${JENIS.map(j => `<option ${(u.jenis || 'Guru') === j ? 'selected' : ''}>${j}</option>`).join('')}</select></label></div>
+   ${adm ? `<h3 style="margin:14px 0 6px">Peran di LIMATA</h3><div class="chips">${PERAN.map(r => `<label class="chk"><input type="checkbox" value="${esc(r)}" ${mine.includes(r) ? 'checked' : ''}> ${esc(r)}${SENSITIF.includes(r) ? ' <span class="lock">perlu persetujuan</span>' : ''}${tunggu.includes(r) ? ' <span class="tag wait">menunggu</span>' : ''}</label>`).join('')}</div>
+   <label class="f" style="margin-top:8px">Alasan (untuk peran yang perlu persetujuan)<input id="eAl" placeholder="mis. ditugaskan sebagai guru BK"></label>` : ''}
+   <div class="btns" style="justify-content:space-between;margin-top:14px"><div class="btns">${adm && !baru ? `<button class="btn sm" id="ePin">${u.adaPin ? 'Buat PIN baru' : 'Buat PIN'}</button><button class="btn sm ${u.aktif === '0' ? '' : 'dan'}" id="eAkt">${u.aktif === '0' ? 'Aktifkan lagi' : 'Nonaktifkan'}</button>` : ''}</div><div class="btns"><button class="btn" id="eNo">Batal</button><button class="btn pri" id="eOk">Simpan</button></div></div>`, close => {
+    $('#eNo').onclick = close;
+    $('#eOk').onclick = async () => { const nama = $('#eN').value.trim(); if (!nama) { toast('Nama wajib diisi'); return; } const g = { id: u.id, nama, nip: $('#eNip').value.trim(), jabatan: $('#eJ').value.trim(), jenis: $('#eJn').value }; if (adm) { g.peran = $$('#dlgBody .chk input:checked').map(i => i.value).join(', '); g.alasan = $('#eAl').value.trim(); } close(); await kirimPegawai([g]); };
+    $('#ePin') && ($('#ePin').onclick = async () => { if (!peranOf(u).length) { toast('Beri peran dulu, simpan, lalu buat PIN'); return; } close(); if (u.adaPin && !await ask('Buat PIN baru untuk ' + u.nama + '?', 'PIN lama tidak berlaku lagi.', 'Buat PIN')) return; try { const r = await api('resetPin', { id: u.id }); if (!r.ok) throw new Error(r.error); await reloadData(); tampilPin([{ nama: u.nama, pin: r.pin }]); } catch (e) { toast('Gagal: ' + e.message); } });
+    $('#eAkt') && ($('#eAkt').onclick = async () => { close(); if (u.aktif !== '0' && !await ask('Nonaktifkan ' + u.nama + '?', 'Pegawai tidak bisa masuk LIMATA, tetapi datanya tetap tersimpan dan bisa diaktifkan lagi.', 'Nonaktifkan')) return; await kirimPegawai([{ id: u.id, nama: u.nama, aktif: u.aktif === '0' ? '1' : '0' }]); });
+  });
+}
+async function imporPegawai(files) {
+  let raw = []; try { for (const f of files) raw = raw.concat(await readSheet(f)); } catch (e) { toast('File tidak bisa dibaca: ' + e.message); return; }
+  if (!raw.length) { toast('Kolom "Nama" tidak ditemukan. Gunakan format Excel dari tombol Unduh format.'); return; }
+  const ada = S.d.users || [], seen = new Set();
+  const rows = raw.map(o => { const g = { nama: pickCol(o, /^nama/), nip: pickCol(o, /^nip/), jabatan: pickCol(o, /^jabatan/), jenis: /tendik|tata usaha|staf|staff/i.test(pickCol(o, /^jenis/)) ? 'Tendik' : 'Guru' }; let err = ''; if (!g.nama) err = 'Nama kosong'; else if (seen.has(normH(g.nama))) err = 'Ganda di file'; else if (ada.some(u => normH(u.nama) === normH(g.nama))) err = 'Sudah terdaftar (NIP/jabatan diperbarui)'; seen.add(normH(g.nama)); return { g, err, baris: o.__baris }; });
+  const baru = rows.filter(r => !r.err), upd = rows.filter(r => /diperbarui/.test(r.err));
+  dialog(`<h2>Preview impor pegawai</h2><p><b>${baru.length}</b> pegawai baru · <b>${upd.length}</b> diperbarui · <b>${rows.length - baru.length - upd.length}</b> dilewati. Peran dan PIN diatur setelahnya oleh Admin Sistem.</p>
+   <div class="scroll" style="max-height:52vh"><table><thead><tr><th>Baris</th><th>Nama</th><th>NIP</th><th>Jabatan</th><th>Jenis</th><th>Keterangan</th></tr></thead><tbody>${rows.map(r => `<tr class="${r.err && !/diperbarui/.test(r.err) ? 'rowerr' : ''}"><td>${r.baris}</td><td>${esc(r.g.nama)}</td><td class="small">${esc(r.g.nip)}</td><td class="small">${esc(r.g.jabatan)}</td><td>${esc(r.g.jenis)}</td><td class="small">${esc(r.err || 'Baru')}</td></tr>`).join('')}</tbody></table></div>
+   <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="ipNo">Batal</button>${baru.length + upd.length ? `<button class="btn pri" id="ipOk">Simpan</button>` : ''}</div>`, close => {
+    $('#ipNo').onclick = close;
+    $('#ipOk') && ($('#ipOk').onclick = async () => { close(); if (await kirimPegawai(baru.concat(upd).map(r => r.g), 'imp-' + new Date().toISOString().slice(0, 19))) toast(`${baru.length} pegawai baru, ${upd.length} diperbarui`); });
+  });
+}
+function tampilPin(list) {
+  const link = location.href.split('#')[0];
+  dialog(`<h2>PIN LIMATA</h2><p class="small mut">Simpan atau bagikan sekarang. PIN tidak bisa dilihat lagi setelah jendela ini ditutup (bisa dibuat ulang). Jangan kirim PIN ke grup.</p><div class="scroll" style="max-height:50vh"><table><thead><tr><th>Nama</th><th>PIN</th></tr></thead><tbody>${list.map(p => `<tr><td>${esc(p.nama)}</td><td><b style="font-size:1.2rem;letter-spacing:.1em">${esc(p.pin)}</b></td></tr>`).join('')}</tbody></table></div>
+   <div class="btns" style="margin-top:12px"><button class="btn" id="pinX">Unduh daftar PIN (Excel)</button><button class="btn" id="pinC">Salin teks untuk WhatsApp pribadi</button><button class="btn pri" id="pinOk">Sudah disimpan</button></div>`, close => {
+    $('#pinOk').onclick = close;
+    $('#pinX').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(list.map(p => ({ Nama: p.nama, PIN: p.pin, Link: link }))), 'PIN'); saveFile('PIN LIMATA.xlsx', xlsxBlob(wb)); };
+    $('#pinC').onclick = async () => { const t = list.map(p => `Yth. ${p.nama}\nLIMATA SMPN 5 Tangerang: ${link}\nPIN: ${p.pin} (bisa diganti di menu Akun Saya)`).join('\n\n'); try { await navigator.clipboard.writeText(t); toast('Teks disalin'); } catch (e) { toast('Tidak bisa menyalin otomatis'); } };
+  });
+}
+
+/* ===== PERSETUJUAN PERAN (Kepala Sekolah) ===== */
+VIEWS.setuju = el => {
+  const all = live('pengajuan').slice().sort((a, b) => (b.status === 'Menunggu') - (a.status === 'Menunggu') || String(b.inputPada).localeCompare(a.inputPada));
+  el.innerHTML = `<div class="sheet"><span class="pill">Persetujuan peran</span><p class="small mut">Peran BK dan keuangan (Bendahara, Petugas Kas, Pemeriksa Kas), serta peran yang diberikan Admin Sistem untuk akunnya sendiri, baru aktif setelah Bapak/Ibu setujui. Pengajuan untuk akun Bapak/Ibu sendiri tidak bisa disetujui sendiri.</p>
+   <div class="scroll"><table><thead><tr><th>Pegawai</th><th>Peran</th><th>Diajukan oleh</th><th>Alasan</th><th>Status</th><th></th></tr></thead><tbody>${all.map(q => `<tr><td><b>${esc(userName(q.userId))}</b></td><td>${esc(q.peran)}</td><td class="small">${esc(q.pengaju)}<br>${esc(q.inputPada || '')}</td><td class="small">${esc(q.alasan) || '–'}</td><td><span class="tag ${q.status === 'Disetujui' ? 'ok' : q.status === 'Menunggu' ? 'wait' : 'no'}">${esc(q.status)}</span>${q.pemutus ? `<br><span class="small mut">${esc(q.pemutus)}</span>` : ''}</td><td>${q.status === 'Menunggu' && q.userId !== S.id ? `<div class="btns"><button class="btn pri sm" data-ok="${esc(q.id)}">Setujui</button><button class="btn sm dan" data-no="${esc(q.id)}">Tolak</button></div>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Belum ada pengajuan.</td></tr>'}</tbody></table></div></div>`;
+  const putus = async (id, setuju) => { try { const r = await api('putusPengajuan', { id, setuju }); if (!r.ok) throw new Error(r.error); await reloadData(); toast('Pengajuan ' + r.status.toLowerCase()); } catch (e) { toast('Gagal: ' + e.message); } };
+  el.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => putus(b.dataset.ok, true));
+  el.querySelectorAll('[data-no]').forEach(b => b.onclick = async () => { if (await ask('Tolak pengajuan ini?', 'Admin Sistem bisa mengajukan ulang bila perlu.', 'Tolak')) putus(b.dataset.no, false); });
+};
+
+/* ===== LOG AKTIVITAS ===== */
+VIEWS.log = el => {
+  el.innerHTML = `<div class="sheet"><span class="pill">Log aktivitas</span><p class="small mut">Catatan siapa melakukan apa (500 terbaru). Isi catatan BK tidak pernah ditampilkan di sini.</p><div id="lgB" class="mut">Memuat…</div></div>`;
+  api('log').then(r => { if (!r.ok) throw new Error(r.error); $('#lgB').innerHTML = `<div class="scroll" style="max-height:70vh"><table><thead><tr><th>Waktu</th><th>Oleh</th><th>Aksi</th><th>Keterangan</th></tr></thead><tbody>${r.log.map(l => `<tr><td class="small">${esc(l.waktu)}</td><td>${esc(l.oleh)}</td><td>${esc(l.aksi)}</td><td class="small">${esc(l.ket)}</td></tr>`).join('') || '<tr><td colspan="4">Belum ada.</td></tr>'}</tbody></table></div>`; }).catch(e => { const b = $('#lgB'); if (b) b.textContent = 'Gagal memuat: ' + e.message; });
+};
+
+/* ===== PENGATURAN SEKOLAH ===== */
+VIEWS.atur = el => {
+  const F = [['tp', 'Tahun pelajaran aktif', '2026/2027'], ['sem', 'Semester aktif', ''], ['sekolah', 'Nama sekolah', 'SMP Negeri 5 Tangerang'], ['npsn', 'NPSN', ''], ['alamat', 'Alamat sekolah', ''], ['kota', 'Kota (tempat tanda tangan)', 'Tangerang'], ['kepsek', 'Nama kepala sekolah', ''], ['nipKepsek', 'NIP kepala sekolah', ''], ['kop1', 'Kop surat baris 1', 'PEMERINTAH KOTA TANGERANG'], ['kop2', 'Kop surat baris 2', 'DINAS PENDIDIKAN']];
+  el.innerHTML = `<div class="sheet"><span class="pill">Pengaturan sekolah</span><p class="small mut">Tersimpan otomatis dan dipakai semua bidang (dokumen cetak, rombel, dan tahun pelajaran).</p>
+   <div class="grid2">${F.map(([k, l, ph]) => k === 'sem' ? `<label class="f">${l}<select data-c="sem"><option value="">— pilih —</option>${['Ganjil', 'Genap'].map(s => `<option ${cfg('sem') === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>` : `<label class="f">${l}<input data-c="${k}" value="${esc(cfg(k))}" placeholder="${esc(ph)}"></label>`).join('')}</div></div>`;
+  el.querySelectorAll('[data-c]').forEach(i => i.onchange = () => { const k = i.dataset.c; let v = i.value.trim(); if (k === 'tp') v = v.replace(/\s/g, '').replace('-', '/'); upsertLocal('config', [{ id: k, value: v }], { undoLabel: 'ubah pengaturan' }); if (k === 'tp' || k === 'sem') startApp(); toast('Tersimpan', true); });
+};
+
+/* ===== AKUN SAYA ===== */
+VIEWS.akun = el => {
+  const q = live('pengajuan').filter(x => x.userId === S.id && x.status === 'Menunggu');
+  el.innerHTML = `<div class="sheet" style="max-width:560px"><span class="pill">Akun saya</span><p><b>${esc(S.nama)}</b></p><div class="chips" style="margin-bottom:10px">${S.peran.map(r => `<span class="tag">${esc(r)}</span>`).join('')}${q.map(x => `<span class="tag wait">${esc(x.peran)} · menunggu persetujuan</span>`).join('')}</div>
+   <p class="small mut">Menu di samping muncul sesuai peran Anda. Bila tugas Anda memerlukan peran lain, hubungi Admin Sistem.</p>
+   <h3 style="margin:16px 0 8px">Ganti PIN</h3><form id="pinF" class="row" style="flex-direction:column;align-items:stretch;max-width:320px"><label class="f">PIN baru (6–8 angka)<span class="pw"><input id="pin1" type="password" inputmode="numeric" autocomplete="new-password"><button type="button" class="eye">Lihat</button></span></label><label class="f">Ulangi PIN baru<input id="pin2" type="password" inputmode="numeric" autocomplete="new-password"></label><button class="btn pri">Simpan PIN</button></form></div>`;
+  $('#pinF').onsubmit = async e => { e.preventDefault(); const a = $('#pin1').value.trim(), b = $('#pin2').value.trim(); if (!/^\d{6,8}$/.test(a)) { toast('PIN harus 6–8 angka'); return; } if (a !== b) { toast('Ulangan PIN tidak sama'); return; } try { const r = await api('gantiPin', { baru: a }); if (!r.ok) throw new Error(r.error); S.pin = a; const au = LS.get('auth', {}); if (au.pin) LS.set('auth', { user: S.user, pin: a }); toast('PIN berhasil diganti'); $('#pinF').reset(); } catch (er) { toast('Gagal: ' + er.message); } };
+};
+
+/* ===== Mulai ===== */
+(async () => {
+  const au = LS.get('auth', {});
+  if (S.url && au.user && au.pin) { try { await doLogin(au.user, au.pin); startApp(); return; } catch (e) { } }
+  $('#login').hidden = false; loadNama();
+})();
+}</script>
+</body></html>

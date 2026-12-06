@@ -1,0 +1,65 @@
+# LIMATA — Sistem Informasi Terintegrasi SMP Negeri 5 Tangerang
+
+Satu aplikasi untuk semua bidang sekolah: TU, Kurikulum, Kesiswaan, Sarpras, Humas, Lab IPA, Lab Komputer, Perpustakaan, BOS, dan Kepala Sekolah. Semua bidang memakai **data induk yang sama**, jadi data siswa, pegawai, rombel, dan mapel cukup diisi sekali.
+
+Cara kerjanya sama dengan Buku Nilai Guru dan OSIS LIMATA:
+- dibuka lewat link di laptop, tablet, atau HP;
+- masuk dengan nama + PIN;
+- semua isian tersimpan otomatis ke Google Sheet sekolah;
+- setiap perubahan bisa dibatalkan dengan tombol **Urungkan**.
+
+## Isi tahap 1 (sudah jalan)
+
+**Data induk**
+- **Siswa**: biodata lengkap (NIS, NISN, L/P, agama, tempat/tanggal lahir, orang tua/wali, HP, alamat, kelas, status Aktif/Mutasi/Lulus/Keluar). Biodata tersimpan otomatis setiap kali diubah. Impor dari Excel selalu lewat **preview** dulu; baris yang salah ditandai dan tidak ikut tersimpan. Satu kali impor bisa dibatalkan dari **Riwayat impor**.
+- **Pegawai & Akun**: data pegawai (impor Excel juga bisa), dan **satu akun bisa punya beberapa peran**. Menu yang muncul menyesuaikan peran.
+- **Rombel & Penempatan**: buat rombel sekaligus (mis. `7A-7J`), pilih wali kelas, tempatkan banyak siswa sekaligus dengan centang. Satu siswa hanya punya satu rombel per tahun pelajaran.
+- **Mata Pelajaran**: ada tombol isi mapel standar SMP. Informatika ditulis **TIK**.
+
+**Akses dan keamanan**
+- Peran **BK, Bendahara, Petugas Kas, dan Pemeriksa Kas**, serta peran yang diberikan Admin Sistem untuk akunnya sendiri, baru aktif setelah **disetujui Kepala Sekolah** (menu Persetujuan Peran). Admin Sistem tidak otomatis bisa membuka data BK atau keuangan.
+- Setiap peran hanya bisa mengubah data sesuai tugasnya. Contoh: siswa diubah oleh TU/Kesiswaan, rombel oleh Kurikulum/Kesiswaan, mapel oleh Kurikulum. Peran lain hanya melihat.
+- **Log Aktivitas** mencatat siapa melakukan apa (untuk Kepala Sekolah dan Admin Sistem).
+
+**Bidang lain** (Kurikulum, Kesiswaan & BK, Sarpras-Lab-Perpus, Humas, BOS) sudah punya halaman yang menjelaskan alurnya. Menu isiannya dibangun bertahap di atas data induk yang sama.
+
+| Tahap | Isi |
+|---|---|
+| 1 ✓ | Data induk (TU) + akun per bidang |
+| 2 | Kurikulum: pembagian tugas, jadwal, jurnal, presensi, nilai, ujian (UJN-03 s.d. UJN-23) |
+| 3 | Kesiswaan, OSIS, BK |
+| 4 | Sarpras, Lab IPA, Lab Komputer, Perpustakaan |
+| 5 | Humas: 4 dana, buku kas, impor historis, register |
+| 6 | BOS dan dasbor Kepala Sekolah |
+
+## Cara memasang (sekali saja)
+
+1. Di Google Drive, buat Google Sheet baru bernama **Database LIMATA SMPN 5 Tangerang**.
+2. Di Sheet itu buka **Ekstensi → Apps Script**. Hapus isinya, tempel seluruh isi file `Code.gs` dari repo ini, lalu simpan.
+3. Klik **Terapkan → Penerapan baru → Aplikasi web**:
+   - Jalankan sebagai: **Saya**
+   - Yang memiliki akses: **Siapa saja**
+
+   Klik **Terapkan**, izinkan akses, lalu salin URL yang berakhiran `/exec`.
+4. Di repo ini buka `src/core.js`, cari baris `const API_URL = "";`, tempel URL tadi di antara tanda kutip, lalu jalankan `./build.sh`. Kalau belum sempat, URL juga bisa diisi langsung di layar masuk.
+5. Aktifkan GitHub Pages: **Settings → Pages → Branch: main / (root)**. Aplikasinya akan ada di `https://teachdev-sylvya.github.io/LIMATA/`.
+
+Setelah `Code.gs` diubah: **Terapkan → Kelola penerapan → Edit → Versi baru**. URL-nya tetap sama.
+
+## Mulai pakai
+
+1. Buka aplikasinya, pilih **Admin Sistem (PIN utama)**, lalu masuk dengan PIN awal **123456**. Segera ganti PIN di menu **Akun Saya**.
+2. **Pengaturan Sekolah**: isi tahun pelajaran, semester, kepala sekolah, dan kop.
+3. **Pegawai & Akun**: impor pegawai dari Excel, lalu klik nama untuk memberi peran. PIN muncul sekali; unduh atau salin untuk dibagikan secara pribadi. Beri peran **Kepala Sekolah** lebih dulu supaya pengajuan peran sensitif bisa disetujui.
+4. Masuk dengan akun TU/Kesiswaan, lalu **Siswa → Impor dari Excel**.
+5. Masuk dengan akun Kurikulum/Kesiswaan, lalu **Rombel & Penempatan**: buat rombel dan tempatkan siswa.
+
+## Catatan penting
+
+- Repo ini **publik**. Data siswa dan pegawai **tidak** disimpan di repo, melainkan di Google Sheet milik sekolah. Jangan mengunggah file Excel berisi data asli ke repo ini.
+- Jangan bagikan PIN di grup. PIN bisa dibuat ulang oleh Admin Sistem.
+- Untuk uji coba, gunakan data fiktif dulu.
+
+## Untuk pengembang
+
+Kode tampilan ada di `src/` (`head.html`, `core.js`, `views.js`, `data.js`, `akun.js`), lalu digabung menjadi `index.html` dengan `./build.sh`. Backend ada di `Code.gs`.

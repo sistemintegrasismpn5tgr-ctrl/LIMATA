@@ -1,0 +1,289 @@
+/**
+ * BACKEND LIMATA — Sistem Informasi Terintegrasi SMP Negeri 5 Tangerang
+ * Tahap 1: data induk (siswa, pegawai, rombel, mapel) + akun & peran per bidang.
+ *
+ * Pemasangan (sekali):
+ * 1. Buat Google Sheet baru "Database LIMATA SMPN 5 Tangerang".
+ * 2. Ekstensi > Apps Script. Hapus isinya, tempel seluruh file ini, simpan.
+ * 3. Terapkan > Penerapan baru > Aplikasi web (Jalankan sebagai: Saya, Akses: Siapa saja).
+ * 4. Salin URL berakhiran /exec ke API_URL di src/core.js (atau isi di layar masuk).
+ * Setelah kode diubah: Terapkan > Kelola penerapan > Edit > Versi baru (URL tetap).
+ * PIN Admin Sistem awal: 123456 (segera ganti di menu Akun Saya).
+ */
+
+const JEJAK = ['inputOleh', 'inputPada', 'ubahOleh', 'ubahPada'];
+const TABLES = {
+  siswa:     ['id', 'nis', 'nisn', 'nama', 'jk', 'agama', 'tempatLahir', 'tglLahir', 'ortu', 'hpOrtu', 'alamat', 'kelas', 'status', 'batch', 'hapus'],
+  rombel:    ['id', 'nama', 'tp', 'waliId', 'hapus'],
+  anggota:   ['id', 'siswaId', 'rombelId', 'tp', 'hapus'],
+  mapel:     ['id', 'kode', 'nama', 'kelompok', 'hapus'],
+  pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
+  config:    ['id', 'value'],
+  log:       ['id', 'waktu', 'oleh', 'aksi', 'ket']
+};
+const USERS = ['id', 'nama', 'nip', 'jabatan', 'jenis', 'peran', 'pinHash', 'aktif', 'batch'];
+const TZ = 'Asia/Jakarta';
+const SHEET_ID = ''; // opsional: isi ID Google Sheet bila skrip tidak dibuat dari dalam Sheet
+
+const PERAN = ['Admin Sistem', 'Kepala Sekolah', 'TU', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas',
+  'Guru', 'Wali Kelas', 'BK', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer'];
+/** Peran sensitif: hanya aktif setelah disetujui Kepala Sekolah. */
+const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
+/** Siapa boleh menulis tabel apa. */
+const TULIS = {
+  siswa: ['TU', 'Kesiswaan'],
+  rombel: ['Kurikulum', 'Kesiswaan'],
+  anggota: ['Kurikulum', 'Kesiswaan'],
+  mapel: ['Kurikulum'],
+  config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
+};
+
+function ss_() { return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet(); }
+function kolom_(t) { return t === 'users' ? USERS.concat(JEJAK) : TABLES[t].concat(t === 'log' || t === 'config' ? [] : JEJAK); }
+
+function setup() {
+  Object.keys(TABLES).concat(['users']).forEach(function (n) { sheet_(n); });
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('PIN_ADMIN')) props.setProperty('PIN_ADMIN', '123456');
+}
+
+function doGet(e) { return handle_(e.parameter || {}); }
+function doPost(e) {
+  let p = {};
+  try { p = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'Data tidak valid' }); }
+  return handle_(p);
+}
+
+function handle_(p) {
+  try {
+    if (p.action === 'daftarNama') {
+      const list = baca_('users').filter(function (u) { return u.aktif !== '0' && peranOf_(u).length; }).map(function (u) { return u.nama; }).sort();
+      return out_({ ok: true, nama: list });
+    }
+    const siapa = siapa_(p.user, p.pin);
+    if (!siapa) return out_({ ok: false, error: 'Nama atau PIN salah' });
+    const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
+    const admin = punya('Admin Sistem');
+    switch (p.action) {
+      case 'getAll':
+        return out_({ ok: true, id: siapa.id, nama: siapa.nama, peran: siapa.peran, data: ambil_(siapa) });
+      case 'upsert': {
+        const t = p.table, rows = p.rows || [];
+        if (!TULIS[t]) throw new Error('Tabel tidak boleh diubah dari aplikasi');
+        if (!TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
+        if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
+        const n = withLock_(function () { return upsert_(t, rows.map(bersih_), siapa.nama); });
+        catat_(siapa.nama, 'ubah ' + t, n + ' baris');
+        return out_({ ok: true, n: n });
+      }
+      case 'simpanPegawai': {
+        if (!admin && !punya('TU')) throw new Error('Hanya Admin Sistem atau TU');
+        const hasil = withLock_(function () { return simpanPegawai_(p.pegawai || [], siapa, admin, p.batch || ''); });
+        return out_({ ok: true, pin: hasil.pin, diajukan: hasil.diajukan });
+      }
+      case 'batalBatchPegawai': {
+        if (!admin && !punya('TU')) throw new Error('Hanya Admin Sistem atau TU');
+        const n = withLock_(function () { return batalPegawai_(String(p.batch || ''), siapa.nama); });
+        return out_({ ok: true, n: n });
+      }
+      case 'resetPin': {
+        if (!admin) throw new Error('Hanya Admin Sistem');
+        const pin = withLock_(function () { return resetPin_(p.id, siapa.nama); });
+        catat_(siapa.nama, 'buat PIN baru', p.id);
+        return out_({ ok: true, pin: pin });
+      }
+      case 'gantiPin': {
+        const baru = String(p.baru || '');
+        if (!/^\d{6,8}$/.test(baru)) throw new Error('PIN baru harus 6–8 angka');
+        if (siapa.utama) { PropertiesService.getScriptProperties().setProperty('PIN_ADMIN', baru); catat_(siapa.nama, 'ganti PIN utama', ''); return out_({ ok: true }); }
+        withLock_(function () {
+          const u = baca_('users').filter(function (x) { return x.id === siapa.id; })[0];
+          u.pinHash = hash_(u.id, baru); upsert_('users', [u], siapa.nama);
+        });
+        catat_(siapa.nama, 'ganti PIN sendiri', '');
+        return out_({ ok: true });
+      }
+      case 'putusPengajuan': {
+        if (!punya('Kepala Sekolah')) throw new Error('Hanya Kepala Sekolah');
+        const r = withLock_(function () { return putus_(p.id, p.setuju === true, siapa); });
+        return out_({ ok: true, status: r });
+      }
+      case 'batalPengajuan': {
+        if (!admin) throw new Error('Hanya Admin Sistem');
+        withLock_(function () {
+          const q = baca_('pengajuan').filter(function (x) { return x.id === p.id && x.status === 'Menunggu'; })[0];
+          if (!q) throw new Error('Pengajuan tidak ditemukan atau sudah diputuskan');
+          q.status = 'Dibatalkan'; q.pemutus = siapa.nama; upsert_('pengajuan', [q], siapa.nama);
+        });
+        catat_(siapa.nama, 'batalkan pengajuan peran', p.id);
+        return out_({ ok: true });
+      }
+      case 'log': {
+        if (!admin && !punya('Kepala Sekolah')) throw new Error('Hanya Admin Sistem atau Kepala Sekolah');
+        return out_({ ok: true, log: baca_('log').slice(-500).reverse() });
+      }
+      default:
+        throw new Error('Aksi tidak dikenal');
+    }
+  } catch (err) {
+    return out_({ ok: false, error: String(err.message || err) });
+  }
+}
+
+/* ===== Akun & peran ===== */
+function norm_(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+function hash_(id, pin) {
+  const b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'limata|' + id + '|' + String(pin));
+  return b.map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('');
+}
+function pinAcak_() { return String(Math.floor(100000 + Math.random() * 900000)); }
+function peranOf_(u) { return String(u.peran || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return PERAN.indexOf(x) >= 0; }); }
+
+function siapa_(user, pin) {
+  pin = String(pin || ''); if (!pin) return null;
+  const nama = String(user || '').trim();
+  const u = baca_('users').filter(function (x) { return x.aktif !== '0' && norm_(x.nama) === norm_(nama) && x.pinHash === hash_(x.id, pin); })[0];
+  if (u && peranOf_(u).length) return { id: u.id, nama: u.nama, peran: peranOf_(u) };
+  if (norm_(nama) === norm_('Admin Sistem (PIN utama)') && pin === (PropertiesService.getScriptProperties().getProperty('PIN_ADMIN') || '123456'))
+    return { id: 'admin', nama: 'Admin Sistem', peran: ['Admin Sistem'], utama: true };
+  return null;
+}
+
+/** Simpan/perbarui pegawai. Peran sensitif dan peran untuk diri sendiri diajukan ke Kepala Sekolah. */
+function simpanPegawai_(list, siapa, admin, batch) {
+  const ada = baca_('users'), pins = [], diajukan = [];
+  const antre = baca_('pengajuan').filter(function (q) { return q.status === 'Menunggu'; });
+  list.forEach(function (g) {
+    const nama = String(g.nama || '').trim(); if (!nama) return;
+    let u = g.id ? ada.filter(function (x) { return x.id === g.id; })[0] : ada.filter(function (x) { return norm_(x.nama) === norm_(nama); })[0];
+    const baru = !u;
+    if (baru) { u = { id: 'p' + Utilities.getUuid().slice(0, 8), nama: nama, nip: '', jabatan: '', jenis: '', peran: '', pinHash: '', aktif: '1', batch: batch }; ada.push(u); }
+    ['nama', 'nip', 'jabatan', 'jenis'].forEach(function (k) { if (g[k] != null && (k !== 'nama' || nama)) u[k] = String(g[k]).trim(); });
+    if (g.aktif != null) {
+      if (!admin) throw new Error('Mengaktifkan/menonaktifkan akun hanya oleh Admin Sistem');
+      if (u.id === siapa.id && String(g.aktif) === '0') throw new Error('Tidak bisa menonaktifkan akun sendiri');
+      u.aktif = String(g.aktif);
+    }
+    if (g.peran != null) {
+      if (!admin) throw new Error('Peran hanya diatur oleh Admin Sistem');
+      const mau = String(g.peran).split(',').map(function (x) { return x.trim(); }).filter(function (x) { return PERAN.indexOf(x) >= 0; });
+      const lama = peranOf_(u), langsung = [];
+      mau.forEach(function (r) {
+        if (lama.indexOf(r) >= 0) { langsung.push(r); return; }
+        if (SENSITIF.indexOf(r) >= 0 || u.id === siapa.id) {
+          if (!antre.some(function (q) { return q.userId === u.id && q.peran === r; })) {
+            const q = { id: 'q' + Utilities.getUuid().slice(0, 8), userId: u.id, peran: r, alasan: String(g.alasan || ''), status: 'Menunggu', pengaju: siapa.nama, pemutus: '' };
+            upsert_('pengajuan', [q], siapa.nama); antre.push(q); diajukan.push(u.nama + ' → ' + r);
+          }
+        } else langsung.push(r);
+      });
+      if (lama.indexOf('Admin Sistem') >= 0 && langsung.indexOf('Admin Sistem') < 0 && jumlahAdmin_(ada) <= 1) throw new Error('Tidak bisa mencabut Admin Sistem terakhir');
+      u.peran = langsung.join(', ');
+    }
+    if (!u.pinHash && peranOf_(u).length) { const pin = pinAcak_(); u.pinHash = hash_(u.id, pin); pins.push({ id: u.id, nama: u.nama, pin: pin }); }
+    upsert_('users', [u], siapa.nama);
+  });
+  catat_(siapa.nama, 'simpan pegawai/akun', list.length + ' orang' + (diajukan.length ? '; diajukan: ' + diajukan.join('; ') : ''));
+  return { pin: pins, diajukan: diajukan };
+}
+function jumlahAdmin_(ada) { return ada.filter(function (u) { return u.aktif !== '0' && peranOf_(u).indexOf('Admin Sistem') >= 0; }).length; }
+function batalPegawai_(batch, oleh) {
+  if (!batch) throw new Error('Batch kosong');
+  const us = baca_('users').filter(function (u) { return u.batch === batch && u.aktif !== '0'; });
+  us.forEach(function (u) { u.aktif = '0'; u.peran = ''; u.pinHash = ''; });
+  upsert_('users', us, oleh); catat_(oleh, 'batalkan impor pegawai', batch + ' (' + us.length + ')');
+  return us.length;
+}
+function resetPin_(id, oleh) {
+  const u = baca_('users').filter(function (x) { return x.id === id; })[0];
+  if (!u) throw new Error('Pegawai tidak ditemukan');
+  if (!peranOf_(u).length) throw new Error('Beri peran dulu sebelum membuat PIN');
+  const pin = pinAcak_(); u.pinHash = hash_(u.id, pin); upsert_('users', [u], oleh);
+  return pin;
+}
+function putus_(id, setuju, siapa) {
+  const q = baca_('pengajuan').filter(function (x) { return x.id === id && x.status === 'Menunggu'; })[0];
+  if (!q) throw new Error('Pengajuan tidak ditemukan atau sudah diputuskan');
+  if (q.userId === siapa.id || norm_(q.pengaju) === norm_(siapa.nama)) throw new Error('Pengajuan ini harus diputuskan Kepala Sekolah lain (Anda pengaju atau pemilik akun)');
+  q.status = setuju ? 'Disetujui' : 'Ditolak'; q.pemutus = siapa.nama;
+  upsert_('pengajuan', [q], siapa.nama);
+  if (setuju) {
+    const u = baca_('users').filter(function (x) { return x.id === q.userId; })[0];
+    const r = peranOf_(u); if (r.indexOf(q.peran) < 0) r.push(q.peran);
+    u.peran = r.join(', ');
+    upsert_('users', [u], siapa.nama);
+  }
+  catat_(siapa.nama, (setuju ? 'setujui' : 'tolak') + ' peran ' + q.peran, q.userId);
+  return q.status;
+}
+
+/** Data yang dikirim ke aplikasi, disesuaikan peran. */
+function ambil_(siapa) {
+  const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
+  const d = {
+    config: baca_('config'),
+    siswa: baca_('siswa'),
+    rombel: baca_('rombel'),
+    anggota: baca_('anggota'),
+    mapel: baca_('mapel'),
+    users: baca_('users').map(function (u) { return { id: u.id, nama: u.nama, nip: u.nip, jabatan: u.jabatan, jenis: u.jenis, peran: u.peran, aktif: u.aktif, adaPin: u.pinHash ? '1' : '', batch: u.batch, inputPada: u.inputPada }; }),
+    pengajuan: baca_('pengajuan').filter(function (q) { return punya('Admin Sistem') || punya('Kepala Sekolah') || q.userId === siapa.id; })
+  };
+  return d;
+}
+
+/* ===== Penyimpanan Sheet ===== */
+function bersih_(o) { const r = {}; Object.keys(o || {}).forEach(function (k) { if (JEJAK.indexOf(k) < 0) r[k] = o[k]; }); return r; }
+function catat_(oleh, aksi, ket) {
+  try { upsertRaw_('log', [{ id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), waktu: waktu_(), oleh: oleh, aksi: aksi, ket: String(ket || '').slice(0, 500) }]); } catch (e) { }
+}
+function sheet_(t) {
+  const ss = ss_(), head = kolom_(t);
+  let sh = ss.getSheetByName(t);
+  if (!sh) sh = ss.insertSheet(t);
+  const now = sh.getLastColumn() ? sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), head.length)).getDisplayValues()[0] : [];
+  if (head.join('|') !== now.slice(0, head.length).join('|')) {
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, sh.getMaxRows(), head.length).setNumberFormat('@');
+  }
+  return sh;
+}
+function baca_(t) {
+  const sh = sheet_(t), last = sh.getLastRow();
+  if (last < 2) return [];
+  const head = kolom_(t), vals = sh.getRange(2, 1, last - 1, head.length).getDisplayValues();
+  return vals.filter(function (r) { return r[0]; }).map(function (r) { const o = {}; head.forEach(function (h, i) { o[h] = r[i]; }); return o; });
+}
+function keBaris_(t, o) { return kolom_(t).map(function (h) { const v = o[h]; if (v === undefined || v === null) return ''; if (typeof v === 'object') return JSON.stringify(v); return String(v); }); }
+function waktu_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
+function upsertRaw_(t, rows) { const sh = sheet_(t); sh.getRange(sh.getLastRow() + 1, 1, rows.length, kolom_(t).length).setValues(rows.map(function (o) { return keBaris_(t, o); })); }
+function upsert_(t, rows, oleh) {
+  const sh = sheet_(t), head = kolom_(t), last = sh.getLastRow();
+  const lama = last >= 2 ? sh.getRange(2, 1, last - 1, head.length).getDisplayValues() : [];
+  const idx = {}; lama.forEach(function (r, i) { if (r[0]) idx[r[0]] = { baris: i + 2, data: r }; });
+  const iIn = head.indexOf('inputOleh'), now = waktu_(), baru = [];
+  rows.forEach(function (o) {
+    if (!o || !o.id) return;
+    o = Object.assign({}, o);
+    const ada = idx[o.id];
+    if (iIn >= 0) {
+      if (ada && ada.baris > 0) { o.inputOleh = ada.data[iIn] || oleh; o.inputPada = ada.data[iIn + 1] || now; o.ubahOleh = oleh; o.ubahPada = now; }
+      else { o.inputOleh = oleh; o.inputPada = now; o.ubahOleh = ''; o.ubahPada = ''; }
+    }
+    if (ada && ada.baris > 0) sh.getRange(ada.baris, 1, 1, head.length).setValues([keBaris_(t, o)]);
+    else if (ada) baru[ada.i] = keBaris_(t, o);
+    else { idx[o.id] = { baris: -1, i: baru.length }; baru.push(keBaris_(t, o)); }
+  });
+  if (baru.length) sh.getRange(sh.getLastRow() + 1, 1, baru.length, head.length).setValues(baru);
+  return rows.length;
+}
+function withLock_(fn) { const lock = LockService.getScriptLock(); lock.waitLock(25000); try { return fn(); } finally { lock.releaseLock(); } }
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+/** Uji cepat dari editor Apps Script. */
+function uji() {
+  const pin = PropertiesService.getScriptProperties().getProperty('PIN_ADMIN') || '123456';
+  const r = JSON.parse(handle_({ action: 'getAll', pin: pin, user: 'Admin Sistem (PIN utama)' }).getContent());
+  Logger.log(JSON.stringify({ ok: r.ok, error: r.error, tabel: Object.keys(r.data || {}).map(function (k) { return k + ':' + (r.data[k] || []).length; }) }));
+}
