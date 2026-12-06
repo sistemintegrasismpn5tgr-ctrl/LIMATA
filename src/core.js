@@ -20,14 +20,15 @@ function normTgl(v) { const s = String(v ?? '').trim(); if (!s) return ''; let y
 /* ===== Peran ===== */
 const PERAN = ['Admin Sistem', 'Kepala Sekolah', 'TU', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas', 'Guru', 'Wali Kelas', 'BK', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer'];
 const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
-const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
+const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
 
 /* ===== Keadaan ===== */
 const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: '', peran: [], d: null };
 const has = (...r) => r.some(x => S.peran.includes(x));
 const can = t => has(...(TULIS[t] || []));
 const isAdmin = () => has('Admin Sistem');
-const cfg = k => ((S.d && S.d.config) || []).find(c => c.id === k)?.value ?? '';
+const CFG_DEF = { sekolah: 'UPT Satuan Pendidikan SMP Negeri 5 Tangerang', kop1: 'PEMERINTAH KOTA TANGERANG', kop2: 'DINAS PENDIDIKAN', alamat: 'Jalan Daan Mogot Nomor 82, Tanah Tinggi, Tangerang 15111', npsn: '20606754', nss: '201026403020', telepon: '(021) 5523230', email: 'smp5kotatangerang@gmail.com', kota: 'Tangerang' };
+const cfg = k => { const v = ((S.d && S.d.config) || []).find(c => c.id === k)?.value; return v != null && v !== '' ? v : (CFG_DEF[k] || ''); };
 const tpAktif = () => cfg('tp') || '2026/2027';
 const live = t => ((S.d && S.d[t]) || []).filter(r => r.hapus !== '1');
 const peranOf = u => String(u.peran || '').split(',').map(x => x.trim()).filter(x => PERAN.includes(x));

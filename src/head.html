@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LIMATA · SMP Negeri 5 Tangerang</title>
-<meta name="theme-color" content="#cbbff2">
+<meta name="theme-color" content="#1d6b34">
+<link rel="icon" href="assets/favicon.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#cbbff2;--paper:#fffbfe;--line:#bfaef0;--ink:#3f3470;--muted:#7a6fa6;--deep:#7b68d9;
 --pink:#fbd3e4;--pinkD:#f0569a;--mint:#d6f1df;--mintD:#2f9e5e;--peach:#ffe6c7;--peachD:#d9870a;--lilac:#e4dcff;--lilacD:#8b6cf0;--blue:#d9e6ff;--blueD:#4a7ee0;
@@ -129,12 +130,44 @@ details summary{cursor:pointer;font-weight:600}
 .pick input{min-height:0;width:18px;height:18px}
 .chk{display:inline-flex;gap:6px;align-items:center;background:#fff;border-radius:999px;padding:4px 10px;box-shadow:0 0 0 1.5px var(--line) inset;cursor:pointer;font-size:.9rem}.chk input{min-height:0;width:16px;height:16px}
 .rowerr td{background:#fff6f8}
+
+/* ===== Tema resmi LIMATA (warna lambang Kota Tangerang) ===== */
+:root{--bg:#f2f5f2;--paper:#fff;--line:#cfd8d0;--ink:#1c2b22;--muted:#5d6b62;--deep:#1d6b34;--gold:#f2c200;
+--pink:#fdeceb;--pinkD:#b42318;--mint:#e6f3e8;--mintD:#1d6b34;--peach:#fff4d6;--peachD:#8a6100;--lilac:#eef1ee;--lilacD:#3f5247;--blue:#e7eef7;--blueD:#1f4e79;--bad:#b42318;--badBg:#fdeceb;--good:#1d6b34}
+body{font:15px/1.5 "Inter",system-ui,"Segoe UI",sans-serif;background:var(--bg)}
+.hand{font-family:inherit;font-style:normal}
+aside{background:#fff;border-right:1px solid var(--line);backdrop-filter:none}
+.brand{display:flex;gap:10px;align-items:center}.brand img{width:40px;height:40px;object-fit:contain}.brand b{font-size:1.1rem;letter-spacing:.02em}.brand span{font-family:inherit;font-size:.8rem}
+nav a{border-radius:8px;min-height:38px;padding:7px 12px;font-size:.95rem}nav a:hover{background:var(--mint)}nav a.on{background:var(--mint);box-shadow:inset 3px 0 0 var(--deep);color:var(--deep)}
+nav .sep{font-family:inherit;text-transform:uppercase;letter-spacing:.06em;font-size:.72rem;font-weight:600;padding:12px 12px 2px}
+.who{border-radius:8px;box-shadow:0 0 0 1px var(--line) inset}
+.top h1{font-size:clamp(1.25rem,2.4vw,1.6rem)}.top h1 .name{color:var(--deep)}
+.sheet{border-radius:10px;padding:20px clamp(14px,2vw,24px);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(20,40,25,.06)}
+.sheet::before{display:none}
+.pill{background:none;padding:0 0 6px;border-radius:0;box-shadow:none;border-bottom:3px solid var(--gold);font-size:1.05rem;margin-bottom:16px}
+.card{border-radius:10px;box-shadow:0 0 0 1px var(--cd,var(--line)) inset}.card small{font-family:inherit;font-size:.85rem}.card b{font-size:1.6rem}
+.btn{border-radius:8px;border-width:1px;min-height:38px;padding:7px 14px}.btn.sm{min-height:32px}
+input,select,textarea{border-width:1px;border-radius:8px;min-height:38px}
+.chip{border-radius:8px;border-width:1px}.chk{border-radius:8px}
+.tag{border-radius:6px}
+.note{border-radius:8px;border-left:4px solid var(--deep);background:var(--mint)}.note.warn{border-left-color:var(--peachD)}.note.bad{border-left-color:var(--bad)}
+th{background:#f7f9f7}tr.click:hover td{background:#f1f7f2}
+.login{background:linear-gradient(180deg,#fff 0,#fff 45%,var(--bg) 45%)}
+.login .sheet{padding:30px 28px}.login .logo{display:flex;justify-content:center;gap:14px;margin-bottom:8px}.login .logo img{height:64px}
+.ttl{font-size:1.6rem}
+.toast{border-radius:10px;background:#1c2b22}
+.dlg{background:#1c2b2266}
+.step b.no{background:var(--mint);color:var(--deep)}
+.sync{border-radius:6px}
+.lock{color:var(--peachD)}
+.kop{display:block;width:100%;max-width:190mm;margin:0 auto 6px}
+.pw .eye{border-color:var(--line);background:#f4f7f4;color:var(--deep)}
 </style>
 </head>
 <body>
 <div id="login" class="login" hidden>
  <div class="sheet">
-  <div class="ttl">LIMATA</div><p class="hand mut" style="font-size:1.2rem">Sistem Informasi Terintegrasi<br>SMP Negeri 5 Tangerang</p>
+  <div class="logo"><img src="assets/logo-kota.png" alt="Lambang Kota Tangerang"><img src="assets/logo-smpn5.png" alt="Logo SMP Negeri 5 Tangerang"></div><div class="ttl">LIMATA</div><p class="mut" style="font-size:1rem">Sistem Informasi Terintegrasi<br><b>UPT Satuan Pendidikan SMP Negeri 5 Tangerang</b></p>
   <form id="fLogin" class="row" style="flex-direction:column;align-items:stretch">
    <label class="f" id="lUrl" hidden>Alamat server (URL Apps Script)<input id="iUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
    <label class="f">Nama<select id="iUser"><option value="">Memuat daftar nama…</option></select></label>
@@ -147,7 +180,7 @@ details summary{cursor:pointer;font-weight:600}
 </div>
 <div id="app" class="app" hidden>
  <aside>
-  <div class="brand"><b>LIMATA</b><span>SMPN 5 Tangerang</span></div>
+  <div class="brand"><img src="assets/logo-smpn5.png" alt=""><div><b>LIMATA</b><span class="mut" style="display:block">SMP Negeri 5 Tangerang</span></div></div>
   <nav id="nav"></nav>
   <div class="who" id="who"></div>
  </aside>

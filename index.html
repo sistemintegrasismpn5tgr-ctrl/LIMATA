@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LIMATA · SMP Negeri 5 Tangerang</title>
-<meta name="theme-color" content="#cbbff2">
+<meta name="theme-color" content="#1d6b34">
+<link rel="icon" href="assets/favicon.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#cbbff2;--paper:#fffbfe;--line:#bfaef0;--ink:#3f3470;--muted:#7a6fa6;--deep:#7b68d9;
 --pink:#fbd3e4;--pinkD:#f0569a;--mint:#d6f1df;--mintD:#2f9e5e;--peach:#ffe6c7;--peachD:#d9870a;--lilac:#e4dcff;--lilacD:#8b6cf0;--blue:#d9e6ff;--blueD:#4a7ee0;
@@ -129,12 +130,44 @@ details summary{cursor:pointer;font-weight:600}
 .pick input{min-height:0;width:18px;height:18px}
 .chk{display:inline-flex;gap:6px;align-items:center;background:#fff;border-radius:999px;padding:4px 10px;box-shadow:0 0 0 1.5px var(--line) inset;cursor:pointer;font-size:.9rem}.chk input{min-height:0;width:16px;height:16px}
 .rowerr td{background:#fff6f8}
+
+/* ===== Tema resmi LIMATA (warna lambang Kota Tangerang) ===== */
+:root{--bg:#f2f5f2;--paper:#fff;--line:#cfd8d0;--ink:#1c2b22;--muted:#5d6b62;--deep:#1d6b34;--gold:#f2c200;
+--pink:#fdeceb;--pinkD:#b42318;--mint:#e6f3e8;--mintD:#1d6b34;--peach:#fff4d6;--peachD:#8a6100;--lilac:#eef1ee;--lilacD:#3f5247;--blue:#e7eef7;--blueD:#1f4e79;--bad:#b42318;--badBg:#fdeceb;--good:#1d6b34}
+body{font:15px/1.5 "Inter",system-ui,"Segoe UI",sans-serif;background:var(--bg)}
+.hand{font-family:inherit;font-style:normal}
+aside{background:#fff;border-right:1px solid var(--line);backdrop-filter:none}
+.brand{display:flex;gap:10px;align-items:center}.brand img{width:40px;height:40px;object-fit:contain}.brand b{font-size:1.1rem;letter-spacing:.02em}.brand span{font-family:inherit;font-size:.8rem}
+nav a{border-radius:8px;min-height:38px;padding:7px 12px;font-size:.95rem}nav a:hover{background:var(--mint)}nav a.on{background:var(--mint);box-shadow:inset 3px 0 0 var(--deep);color:var(--deep)}
+nav .sep{font-family:inherit;text-transform:uppercase;letter-spacing:.06em;font-size:.72rem;font-weight:600;padding:12px 12px 2px}
+.who{border-radius:8px;box-shadow:0 0 0 1px var(--line) inset}
+.top h1{font-size:clamp(1.25rem,2.4vw,1.6rem)}.top h1 .name{color:var(--deep)}
+.sheet{border-radius:10px;padding:20px clamp(14px,2vw,24px);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(20,40,25,.06)}
+.sheet::before{display:none}
+.pill{background:none;padding:0 0 6px;border-radius:0;box-shadow:none;border-bottom:3px solid var(--gold);font-size:1.05rem;margin-bottom:16px}
+.card{border-radius:10px;box-shadow:0 0 0 1px var(--cd,var(--line)) inset}.card small{font-family:inherit;font-size:.85rem}.card b{font-size:1.6rem}
+.btn{border-radius:8px;border-width:1px;min-height:38px;padding:7px 14px}.btn.sm{min-height:32px}
+input,select,textarea{border-width:1px;border-radius:8px;min-height:38px}
+.chip{border-radius:8px;border-width:1px}.chk{border-radius:8px}
+.tag{border-radius:6px}
+.note{border-radius:8px;border-left:4px solid var(--deep);background:var(--mint)}.note.warn{border-left-color:var(--peachD)}.note.bad{border-left-color:var(--bad)}
+th{background:#f7f9f7}tr.click:hover td{background:#f1f7f2}
+.login{background:linear-gradient(180deg,#fff 0,#fff 45%,var(--bg) 45%)}
+.login .sheet{padding:30px 28px}.login .logo{display:flex;justify-content:center;gap:14px;margin-bottom:8px}.login .logo img{height:64px}
+.ttl{font-size:1.6rem}
+.toast{border-radius:10px;background:#1c2b22}
+.dlg{background:#1c2b2266}
+.step b.no{background:var(--mint);color:var(--deep)}
+.sync{border-radius:6px}
+.lock{color:var(--peachD)}
+.kop{display:block;width:100%;max-width:190mm;margin:0 auto 6px}
+.pw .eye{border-color:var(--line);background:#f4f7f4;color:var(--deep)}
 </style>
 </head>
 <body>
 <div id="login" class="login" hidden>
  <div class="sheet">
-  <div class="ttl">LIMATA</div><p class="hand mut" style="font-size:1.2rem">Sistem Informasi Terintegrasi<br>SMP Negeri 5 Tangerang</p>
+  <div class="logo"><img src="assets/logo-kota.png" alt="Lambang Kota Tangerang"><img src="assets/logo-smpn5.png" alt="Logo SMP Negeri 5 Tangerang"></div><div class="ttl">LIMATA</div><p class="mut" style="font-size:1rem">Sistem Informasi Terintegrasi<br><b>UPT Satuan Pendidikan SMP Negeri 5 Tangerang</b></p>
   <form id="fLogin" class="row" style="flex-direction:column;align-items:stretch">
    <label class="f" id="lUrl" hidden>Alamat server (URL Apps Script)<input id="iUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
    <label class="f">Nama<select id="iUser"><option value="">Memuat daftar nama…</option></select></label>
@@ -147,7 +180,7 @@ details summary{cursor:pointer;font-weight:600}
 </div>
 <div id="app" class="app" hidden>
  <aside>
-  <div class="brand"><b>LIMATA</b><span>SMPN 5 Tangerang</span></div>
+  <div class="brand"><img src="assets/logo-smpn5.png" alt=""><div><b>LIMATA</b><span class="mut" style="display:block">SMP Negeri 5 Tangerang</span></div></div>
   <nav id="nav"></nav>
   <div class="who" id="who"></div>
  </aside>
@@ -184,14 +217,15 @@ function normTgl(v) { const s = String(v ?? '').trim(); if (!s) return ''; let y
 /* ===== Peran ===== */
 const PERAN = ['Admin Sistem', 'Kepala Sekolah', 'TU', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas', 'Guru', 'Wali Kelas', 'BK', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer'];
 const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
-const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
+const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
 
 /* ===== Keadaan ===== */
 const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: '', peran: [], d: null };
 const has = (...r) => r.some(x => S.peran.includes(x));
 const can = t => has(...(TULIS[t] || []));
 const isAdmin = () => has('Admin Sistem');
-const cfg = k => ((S.d && S.d.config) || []).find(c => c.id === k)?.value ?? '';
+const CFG_DEF = { sekolah: 'UPT Satuan Pendidikan SMP Negeri 5 Tangerang', kop1: 'PEMERINTAH KOTA TANGERANG', kop2: 'DINAS PENDIDIKAN', alamat: 'Jalan Daan Mogot Nomor 82, Tanah Tinggi, Tangerang 15111', npsn: '20606754', nss: '201026403020', telepon: '(021) 5523230', email: 'smp5kotatangerang@gmail.com', kota: 'Tangerang' };
+const cfg = k => { const v = ((S.d && S.d.config) || []).find(c => c.id === k)?.value; return v != null && v !== '' ? v : (CFG_DEF[k] || ''); };
 const tpAktif = () => cfg('tp') || '2026/2027';
 const live = t => ((S.d && S.d[t]) || []).filter(r => r.hapus !== '1');
 const peranOf = u => String(u.peran || '').split(',').map(x => x.trim()).filter(x => PERAN.includes(x));
@@ -290,6 +324,9 @@ const MENU = [
   { k: 'pegawai', t: 'Pegawai & Akun', r: ['Admin Sistem', 'TU', 'Kepala Sekolah'] },
   { k: 'rombel', t: 'Rombel & Penempatan', r: SEMUA },
   { k: 'mapel', t: 'Mata Pelajaran', r: SEMUA },
+  { sep: 'Kurikulum' },
+  { k: 'tugas', t: 'Pembagian Tugas', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru', 'TU'] },
+  { k: 'abk', t: 'Analisis Beban Kerja', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'TU'] },
   { sep: 'Bidang' },
   { k: 'b-tu', t: 'Tata Usaha', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'b-kurikulum', t: 'Kurikulum', r: ['Kurikulum', 'Guru', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
@@ -355,7 +392,7 @@ VIEWS.beranda = el => {
 const BIDANG = {
   'b-tu': { tahap: 'Tahap 1 · data induk sudah jalan', c: 'c-lilac', ringkas: 'Sumber data siswa & pegawai, surat, arsip', pakai: ['Siswa (data induk)', 'Pegawai (data induk)'],
     alur: ['Kelola data induk siswa dan pegawai, termasuk impor Excel dengan preview dan batal batch.', 'Mutasi siswa: status berubah (Mutasi/Lulus/Keluar), riwayat tetap tersimpan.', 'Register surat masuk dan keluar: arah, nomor, tanggal, pihak, perihal.', 'Disposisi surat dan penomoran otomatis.', 'Arsip dokumen pegawai dan siswa.', 'Siswa lulus diteruskan ke Humas sebagai alumni.'] },
-  'b-kurikulum': { tahap: 'Tahap 2', c: 'c-blue', ringkas: 'Tugas mengajar, jadwal, jurnal, nilai, ujian', pakai: ['Siswa & rombel', 'Pegawai (guru)', 'Mapel'],
+  'b-kurikulum': { tahap: 'Tahap 2 · pembagian tugas & ABK sudah jalan', c: 'c-blue', ringkas: 'Tugas mengajar, jadwal, jurnal, nilai, ujian', pakai: ['Siswa & rombel', 'Pegawai (guru)', 'Mapel'],
     alur: ['Pembagian tugas: guru + rombel + mapel.', 'Jadwal pelajaran per hari dan JP, dengan cek bentrok guru/rombel.', 'Guru mengisi jurnal, presensi per pertemuan (H/S/I/A), dan nilai per penilaian.', 'Wali kelas melihat nilai semua mapel dan rekap presensi kelasnya.', 'Ujian: peserta per rombel, nomor ujian otomatis, ruang & kapasitas, kursi campur dua rombel.', 'Cetak perlengkapan ujian (UJN-03 s.d. UJN-23): jadwal, pengawas, daftar hadir, denah, kartu, nomor meja, label, serah terima, kejadian khusus, susulan.', 'Rapor, supervisi, kalender akademik.'] },
   'b-kesiswaan': { tahap: 'Tahap 3', c: 'c-pink', ringkas: 'Prestasi, pelanggaran, OSIS, ekskul, BK', pakai: ['Siswa & rombel', 'Wali kelas'],
     alur: ['Kesiswaan/OSIS mencatat pelanggaran atau prestasi (status Draft).', 'Kesiswaan memverifikasi catatan orang lain; pembuat tidak memverifikasi sendiri.', 'Kepala Sekolah melihat yang sudah terverifikasi; prestasi diteruskan ke Humas dan rapor.', 'BK mencatat konseling secara rahasia; hanya guru BK yang bersangkutan yang melihat.', 'Ekstrakurikuler, MPLS, pembinaan, komunikasi orang tua.', 'Sambungan ke aplikasi OSIS LIMATA yang sudah berjalan.'] },
@@ -369,10 +406,10 @@ const BIDANG = {
 Object.keys(BIDANG).forEach(k => VIEWS[k] = el => {
   const b = BIDANG[k], m = MENU.find(x => x.k === k);
   el.innerHTML = `<div class="sheet"><span class="pill">${esc(m.t)}</span>
-   <p><span class="tag ${b.tahap.startsWith('Tahap 1') ? 'ok' : 'wait'}">${esc(b.tahap)}</span></p>
+   <p><span class="tag ${/sudah jalan/.test(b.tahap) ? 'ok' : 'wait'}">${esc(b.tahap)}</span></p>
    <h3 style="margin:10px 0 4px">Alur bidang ini</h3>${b.alur.map((a, i) => `<div class="step"><b class="no">${i + 1}</b><span>${esc(a)}</span></div>`).join('')}
    <h3 style="margin:16px 0 6px">Data induk yang dipakai (sudah siap)</h3><div class="chips">${b.pakai.map(p => `<span class="tag ok">${esc(p)}</span>`).join('')}</div>
-   ${k === 'b-tu' ? '<div class="btns" style="margin-top:16px"><a class="btn pri" href="#siswa">Data siswa</a><a class="btn" href="#pegawai">Pegawai & Akun</a></div>' : '<p class="small mut" style="margin-top:14px">Menu isian bidang ini dibangun pada tahap berikutnya di atas data induk yang sama.</p>'}</div>`;
+   ${k === 'b-tu' ? '<div class="btns" style="margin-top:16px"><a class="btn pri" href="#siswa">Data siswa</a><a class="btn" href="#pegawai">Pegawai & Akun</a></div>' : k === 'b-kurikulum' ? '<div class="btns" style="margin-top:16px"><a class="btn pri" href="#tugas">Pembagian Tugas</a><a class="btn" href="#abk">Analisis Beban Kerja</a></div><p class="small mut" style="margin-top:10px">Jadwal, jurnal, nilai, dan ujian dibangun berikutnya.</p>' : '<p class="small mut" style="margin-top:14px">Menu isian bidang ini dibangun pada tahap berikutnya di atas data induk yang sama.</p>'}</div>`;
 });
 /* ===== Data induk: SISWA ===== */
 const STATUS = ['Aktif', 'Mutasi', 'Lulus', 'Keluar'];
@@ -525,19 +562,186 @@ VIEWS.rombel = el => {
 };
 
 /* ===== Data induk: MATA PELAJARAN ===== */
-const MAPEL_STD = [['PAI', 'Pendidikan Agama Islam dan Budi Pekerti', 'Umum'], ['PAK', 'Pendidikan Agama Kristen dan Budi Pekerti', 'Umum'], ['PKAT', 'Pendidikan Agama Katolik dan Budi Pekerti', 'Umum'], ['PP', 'Pendidikan Pancasila', 'Umum'], ['BIN', 'Bahasa Indonesia', 'Umum'], ['MTK', 'Matematika', 'Umum'], ['IPA', 'Ilmu Pengetahuan Alam', 'Umum'], ['IPS', 'Ilmu Pengetahuan Sosial', 'Umum'], ['BIG', 'Bahasa Inggris', 'Umum'], ['PJOK', 'Pendidikan Jasmani, Olahraga, dan Kesehatan', 'Umum'], ['TIK', 'Informatika', 'Umum'], ['SB', 'Seni Budaya', 'Umum'], ['PRK', 'Prakarya', 'Umum']];
+/* JP per minggu bawaan (struktur Kurikulum Merdeka SMP); periksa dan sesuaikan dengan struktur kurikulum sekolah */
+const MAPEL_STD = [['PAI', 'Pendidikan Agama Islam dan Budi Pekerti', 'Umum', 3], ['PAK', 'Pendidikan Agama Kristen dan Budi Pekerti', 'Umum', ''], ['PKAT', 'Pendidikan Agama Katolik dan Budi Pekerti', 'Umum', ''], ['PP', 'Pendidikan Pancasila', 'Umum', 3], ['BIN', 'Bahasa Indonesia', 'Umum', 6], ['MTK', 'Matematika', 'Umum', 5], ['IPA', 'Ilmu Pengetahuan Alam', 'Umum', 5], ['IPS', 'Ilmu Pengetahuan Sosial', 'Umum', 4], ['BIG', 'Bahasa Inggris', 'Umum', 4], ['PJOK', 'Pendidikan Jasmani, Olahraga, dan Kesehatan', 'Umum', 3], ['TIK', 'Informatika', 'Umum', 3], ['SB', 'Seni Budaya', 'Umum', ''], ['PRK', 'Prakarya', 'Umum', '']];
 VIEWS.mapel = el => {
   const w = can('mapel'), list = live('mapel').sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
   el.innerHTML = `<div class="sheet"><span class="pill">Mata pelajaran (${list.length})</span>${w ? '' : viewOnly('mapel')}
    ${w ? `<form id="mAdd" class="row" style="margin-bottom:12px"><label class="f">Kode<input id="mK" placeholder="TIK" style="width:90px"></label><label class="f">Nama mapel<input id="mN" placeholder="Informatika" style="width:260px"></label><label class="f">Kelompok<input id="mG" placeholder="Umum / Mulok" style="width:140px"></label><button class="btn pri sm">Tambah</button>${!list.length ? '<button type="button" class="btn sm" id="mStd">Isi mapel standar SMP</button>' : ''}</form>` : ''}
-   <div class="scroll"><table><thead><tr><th>Kode</th><th>Nama</th><th>Kelompok</th>${w ? '<th></th>' : ''}</tr></thead><tbody>${list.map(m => `<tr><td>${w ? `<input data-m="${esc(m.id)}" data-f="kode" value="${esc(m.kode)}" style="width:90px">` : esc(m.kode)}</td><td>${w ? `<input data-m="${esc(m.id)}" data-f="nama" value="${esc(m.nama)}" style="width:100%">` : esc(m.nama)}</td><td>${w ? `<input data-m="${esc(m.id)}" data-f="kelompok" value="${esc(m.kelompok)}" style="width:140px">` : esc(m.kelompok)}</td>${w ? `<td><button class="btn sm dan" data-mdel="${esc(m.id)}">Hapus</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="4" class="mut">Belum ada mapel.</td></tr>'}</tbody></table></div>
-   <p class="small mut">Kode Informatika ditulis <b>TIK</b>.</p></div>`;
+   <div class="scroll"><table><thead><tr><th>Kode</th><th>Nama</th><th>Kelompok</th><th class="c">JP/minggu kelas 7</th><th class="c">Kelas 8</th><th class="c">Kelas 9</th>${w ? '<th></th>' : ''}</tr></thead><tbody>${list.map(m => `<tr><td>${w ? `<input data-m="${esc(m.id)}" data-f="kode" value="${esc(m.kode)}" style="width:80px">` : esc(m.kode)}</td><td>${w ? `<input data-m="${esc(m.id)}" data-f="nama" value="${esc(m.nama)}" style="width:100%">` : esc(m.nama)}</td><td>${w ? `<input data-m="${esc(m.id)}" data-f="kelompok" value="${esc(m.kelompok)}" style="width:110px">` : esc(m.kelompok)}</td>${['jp7', 'jp8', 'jp9'].map(f => `<td class="c">${w ? `<input data-m="${esc(m.id)}" data-f="${f}" value="${esc(m[f])}" inputmode="numeric" style="width:60px;text-align:center">` : esc(m[f] || '–')}</td>`).join('')}${w ? `<td><button class="btn sm dan" data-mdel="${esc(m.id)}">Hapus</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="7" class="mut">Belum ada mapel.</td></tr>'}</tbody></table></div>
+   <p class="small mut">Kode Informatika ditulis <b>TIK</b>. JP per minggu dipakai sebagai JP bawaan saat membagi tugas dan untuk menghitung kebutuhan guru di Analisis Beban Kerja. Nilai bawaan mengikuti struktur Kurikulum Merdeka SMP; sesuaikan dengan struktur kurikulum sekolah. Mapel agama selain PAI bisa dikosongkan bila diajar lintas rombel.</p></div>`;
   if (!w) return;
   $('#mAdd').onsubmit = e => { e.preventDefault(); const k = $('#mK').value.trim().toUpperCase(), n = $('#mN').value.trim(); if (!n) return; if (list.some(m => m.kode && m.kode === k)) { toast('Kode ' + k + ' sudah dipakai'); return; } upsertLocal('mapel', [{ id: uid('m'), kode: k, nama: n, kelompok: $('#mG').value.trim() || 'Umum', hapus: '' }], { undoLabel: 'tambah mapel ' + n }); render(); toast('Mapel ditambahkan', true); };
-  $('#mStd') && ($('#mStd').onclick = () => { upsertLocal('mapel', MAPEL_STD.map(([k, n, g]) => ({ id: uid('m'), kode: k, nama: n, kelompok: g, hapus: '' })), { undoLabel: 'isi mapel standar' }); render(); toast(MAPEL_STD.length + ' mapel standar ditambahkan', true); });
-  el.querySelectorAll('[data-m]').forEach(i => i.onchange = () => { const m = list.find(x => x.id === i.dataset.m); upsertLocal('mapel', [Object.assign({}, m, { [i.dataset.f]: i.dataset.f === 'kode' ? i.value.trim().toUpperCase() : i.value.trim() })], { undoLabel: 'ubah mapel ' + m.nama }); toast('Tersimpan', true); });
+  $('#mStd') && ($('#mStd').onclick = () => { upsertLocal('mapel', MAPEL_STD.map(([k, n, g, jp]) => ({ id: uid('m'), kode: k, nama: n, kelompok: g, jp7: String(jp), jp8: String(jp), jp9: String(jp), hapus: '' })), { undoLabel: 'isi mapel standar' }); render(); toast(MAPEL_STD.length + ' mapel standar ditambahkan', true); });
+  el.querySelectorAll('[data-m]').forEach(i => i.onchange = () => { const m = list.find(x => x.id === i.dataset.m); const f = i.dataset.f, v = i.value.trim(); if (/^jp/.test(f) && v && !/^\d{1,2}$/.test(v)) { toast('JP harus angka'); i.value = m[f] || ''; return; } upsertLocal('mapel', [Object.assign({}, m, { [f]: f === 'kode' ? v.toUpperCase() : v })], { undoLabel: 'ubah mapel ' + m.nama }); toast('Tersimpan', true); });
   el.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => { const m = list.find(x => x.id === b.dataset.mdel); upsertLocal('mapel', [Object.assign({}, m, { hapus: '1' })], { undoLabel: 'hapus mapel ' + m.nama }); render(); toast('Mapel dihapus', true); });
 };
+/* ===== KURIKULUM: PEMBAGIAN TUGAS & ANALISIS BEBAN KERJA ===== */
+/* Ekuivalensi tugas tambahan bawaan: Permendikdasmen No. 11 Tahun 2025 (dari ringkasan sekunder; periksa teks resmi dan sesuaikan). */
+const EKUIV_STD = [
+  ['Wakil Kepala Sekolah', 12, 1], ['Kepala Perpustakaan', 12, 1], ['Kepala Laboratorium', 12, 1],
+  ['Guru BK (layanan, minimal 5 rombel)', 24, 1],
+  ['Wali Kelas', 2, 0], ['Guru Wali', 2, 0], ['Pembina OSIS', 2, 0], ['Pembina Ekstrakurikuler', 2, 0],
+  ['Koordinator Pengembangan Kompetensi', 2, 0], ['Koordinator Pengelolaan Kinerja Guru', 2, 0], ['Koordinator Pembelajaran Berbasis Projek (per rombel)', 2, 0],
+  ['Koordinator Pendidikan Inklusif', 2, 0], ['Koordinator TPPK', 2, 0], ['Anggota TPPK', 1, 0],
+  ['Guru Piket', 1, 0], ['Panitia Kegiatan Sekolah', 1, 0], ['Koordinator MGMP Sekolah', 1, 0]
+];
+const MIN_JTM = 24, MAX_JTM = 40;
+const nNum = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const jenjangOf = k => { const m = String(k || '').match(/^(7|8|9)/); return m ? m[1] : ''; };
+const semAktif = () => cfg('sem') || 'Ganjil';
+const guruList = () => (S.d.users || []).filter(u => u.aktif !== '0' && (u.jenis || 'Guru') === 'Guru').sort(urutNama);
+const rombelTP = () => live('rombel').filter(r => r.tp === tpAktif()).sort((a, b) => sortKelas(a.nama, b.nama));
+const tugasAktif = () => live('tugas').filter(t => t.tp === tpAktif() && t.sem === semAktif());
+const tambahanAktif = () => live('tambahan').filter(t => t.tp === tpAktif() && t.sem === semAktif());
+const mapelById = id => live('mapel').find(m => m.id === id) || {};
+const rombelById = id => live('rombel').find(r => r.id === id) || {};
+const jenisById = id => live('jenisTambahan').find(j => j.id === id) || {};
+const mapelLbl = m => m.kode ? `${m.kode} · ${m.nama}` : m.nama || '?';
+const jpBawaan = (m, r) => m['jp' + jenjangOf(r.nama)] || '';
+const ringkasKelas = arr => { const by = {}; arr.forEach(n => { const j = jenjangOf(n) || n; (by[j] = by[j] || []).push(n); }); return Object.values(by).map(g => g.sort(sortKelas).join(', ')).join('; '); };
+
+/** Beban kerja semua guru untuk TP & semester aktif. */
+function hitungBeban() {
+  const tg = tugasAktif(), tb = tambahanAktif(), rb = rombelTP(), jWali = live('jenisTambahan').find(j => normH(j.nama) === 'wali kelas');
+  const utamaSaja = cfg('abkUtama') !== '0';
+  return guruList().map(g => {
+    const ajar = tg.filter(t => t.guruId === g.id).map(t => ({ t, m: mapelById(t.mapelId), r: rombelById(t.rombelId), jp: nNum(t.jp) }));
+    const jtm = ajar.reduce((s, a) => s + a.jp, 0);
+    const tamb = tb.filter(t => t.guruId === g.id).map(t => { const j = jenisById(t.jenisId); return { t, nama: j.nama || '?', jp: nNum(j.jp), utama: j.utama === '1', auto: false }; });
+    rb.filter(r => r.waliId === g.id).forEach(r => tamb.push({ nama: 'Wali Kelas ' + r.nama, jp: jWali ? nNum(jWali.jp) : 2, utama: false, auto: true }));
+    const adaUtama = tamb.some(x => x.utama);
+    tamb.forEach(x => x.hitung = !(utamaSaja && adaUtama && !x.utama));
+    const ekuiv = tamb.filter(x => x.hitung).reduce((s, x) => s + x.jp, 0), total = jtm + ekuiv;
+    const status = total < MIN_JTM ? 'Kurang' : jtm > MAX_JTM ? 'Melebihi' : 'Memenuhi';
+    return { g, ajar, jtm, tamb, ekuiv, total, status };
+  });
+}
+
+/* ===== Pembagian Tugas ===== */
+VIEWS.tugas = el => {
+  const w = can('tugas'), tab = LS.get('tgTab', 'guru'), guru = guruList(), rb = rombelTP(), mp = live('mapel').sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+  const kosong = [!guru.length && 'pegawai berjenis Guru (menu Pegawai & Akun)', !rb.length && `rombel ${tpAktif()} (menu Rombel & Penempatan)`, !mp.length && 'mata pelajaran (menu Mata Pelajaran)'].filter(Boolean);
+  el.innerHTML = `<div class="sheet"><span class="pill">Pembagian tugas mengajar · TP ${esc(tpAktif())} · Semester ${esc(semAktif())}</span>
+   ${kosong.length ? `<div class="note warn">Isi dulu: ${kosong.join(', ')}.</div>` : ''}${w ? '' : viewOnly('tugas')}
+   <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="chips" id="tgT">${[['guru', 'Per guru'], ['kelas', 'Per kelas (matriks)']].map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-t="${k}">${t}</button>`).join('')}</div>
+   <div class="btns">${w ? '<label class="btn sm" style="cursor:pointer">Impor dari Excel<input type="file" id="tgImp" accept=".xlsx,.xls,.csv" hidden></label><button class="btn sm" id="tgTpl">Unduh format Excel</button>' : ''}<button class="btn sm" id="tgX">Unduh lampiran SK (Excel)</button></div></div>
+   <div id="tgB"></div></div>`;
+  $('#tgT').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { LS.set('tgTab', b.dataset.t); render(); } };
+  $('#tgX').onclick = unduhLampiran;
+  if (w) { $('#tgTpl').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Nama Guru', 'Mapel', 'Kelas', 'JP per kelas'], ['DEVY SYLVYA, S.Pd.', 'IPA', '9H, 9I, 9J', '5'], ['CONTOH GURU, S.Pd.', 'Matematika', '7A-7D', '5']]), 'Pembagian Tugas'); saveFile('Format Pembagian Tugas LIMATA.xlsx', xlsxBlob(wb)); }; $('#tgImp').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) imporTugas(f); }; }
+  if (!kosong.length) (tab === 'kelas' ? tugasMatriks : tugasGuru)($('#tgB'), w);
+};
+function tugasGuru(el, w) {
+  const guru = guruList(), beban = hitungBeban();
+  let gid = LS.get('tgG', ''); if (!S.peran.includes('Kurikulum') && !isAdmin() && !has('Kepala Sekolah', 'TU') && guru.some(g => g.id === S.id)) gid = S.id; if (!guru.some(g => g.id === gid)) gid = guru[0].id;
+  const g = guru.find(x => x.id === gid), b = beban.find(x => x.g.id === gid), rb = rombelTP(), mp = live('mapel').sort((a, c) => a.nama.localeCompare(c.nama, 'id'));
+  const taken = {}; tugasAktif().forEach(t => taken[t.mapelId + '|' + t.rombelId] = t.guruId);
+  const selM = LS.get('tgM', mp[0] && mp[0].id);
+  el.innerHTML = `<div class="row" style="margin-bottom:12px"><label class="f">Guru<select id="tgG">${guru.map(x => { const bx = beban.find(y => y.g.id === x.id); return `<option value="${esc(x.id)}" ${x.id === gid ? 'selected' : ''}>${esc(x.nama)} — ${bx.total} JP</option>`; }).join('')}</select></label>
+    <div class="cards" style="flex:1;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="card c-blue"><small>Mengajar (JTM)</small><b>${b.jtm}</b></div><div class="card c-peach"><small>Ekuivalensi tugas tambahan</small><b>${b.ekuiv}</b></div><div class="card ${b.status === 'Memenuhi' ? 'c-mint' : 'c-pink'}"><small>Jumlah · ${b.status}</small><b>${b.total}</b><small>minimal ${MIN_JTM}, mengajar maksimal ${MAX_JTM}</small></div></div></div>
+   <div class="grid2"><div><h3>Mengajar</h3><div class="scroll"><table><thead><tr><th>Mapel</th><th>Kelas</th><th class="c">JP</th>${w ? '<th></th>' : ''}</tr></thead><tbody>${b.ajar.sort((x, y) => (x.m.nama || '').localeCompare(y.m.nama || '') || sortKelas(x.r.nama, y.r.nama)).map(a => `<tr><td>${esc(mapelLbl(a.m))}</td><td>${esc(a.r.nama)}</td><td class="c">${w ? `<input data-jp="${esc(a.t.id)}" value="${esc(a.t.jp)}" inputmode="numeric" style="width:56px;text-align:center">` : esc(a.t.jp)}</td>${w ? `<td><button class="btn sm dan" data-tdel="${esc(a.t.id)}">Hapus</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="4" class="mut">Belum ada tugas mengajar.</td></tr>'}</tbody></table></div>
+    ${w ? `<h3 style="margin-top:14px">Tambah tugas mengajar</h3><label class="f" style="margin:6px 0">Mapel<select id="tgM">${mp.map(m => `<option value="${esc(m.id)}" ${m.id === selM ? 'selected' : ''}>${esc(mapelLbl(m))}</option>`).join('')}</select></label>
+     <div class="pick" id="tgR" style="max-height:30vh">${rb.map(r => { const o = taken[selM + '|' + r.id]; return `<label title="${o && o !== gid ? 'sudah diajar ' + esc(userName(o)) : ''}" ${o ? 'style="opacity:.55"' : ''}><input type="checkbox" value="${esc(r.id)}" ${o ? 'disabled' : ''}> <span>${esc(r.nama)}${o ? ` <span class="small mut">· ${o === gid ? 'sudah' : esc(userName(o).split(',')[0])}</span>` : ''}</span></label>`; }).join('')}</div>
+     <div class="row" style="margin-top:8px"><label class="f">JP per kelas<input id="tgJ" inputmode="numeric" style="width:90px" placeholder="otomatis"></label><button class="btn pri sm" id="tgAdd">Tambahkan</button></div><p class="small mut">Kosongkan JP untuk memakai JP per minggu dari menu Mata Pelajaran. Kelas yang sudah diajar guru lain untuk mapel ini tidak bisa dipilih.</p>` : ''}</div>
+   <div><h3>Tugas tambahan</h3><div class="scroll"><table><thead><tr><th>Tugas</th><th class="c">Ekuivalen JP</th>${w ? '<th></th>' : ''}</tr></thead><tbody>${b.tamb.map(x => `<tr ${x.hitung ? '' : 'style="opacity:.55"'}><td>${esc(x.nama)}${x.t && x.t.ket ? ` <span class="small mut">· ${esc(x.t.ket)}</span>` : ''}${x.auto ? ' <span class="small mut">(otomatis dari rombel)</span>' : ''}${x.hitung ? '' : '<br><span class="small mut">tidak dihitung karena ada tugas tambahan utama</span>'}</td><td class="c">${x.jp}</td>${w ? `<td>${x.t ? `<button class="btn sm dan" data-xdel="${esc(x.t.id)}">Hapus</button>` : ''}</td>` : ''}</tr>`).join('') || '<tr><td colspan="3" class="mut">Belum ada tugas tambahan.</td></tr>'}</tbody></table></div>
+    ${w ? (live('jenisTambahan').length ? `<div class="row" style="margin-top:10px"><label class="f">Jenis tugas tambahan<select id="tbJ">${live('jenisTambahan').filter(j => normH(j.nama) !== 'wali kelas').sort((a, c) => nNum(a.urut) - nNum(c.urut)).map(j => `<option value="${esc(j.id)}">${esc(j.nama)} (${esc(j.jp)} JP)</option>`).join('')}</select></label><label class="f">Keterangan<input id="tbK" placeholder="mis. Kurikulum / Pramuka" style="width:170px"></label><button class="btn pri sm" id="tbAdd">Tambahkan</button></div>` : `<div class="note warn" style="margin-top:10px">Daftar ekuivalensi tugas tambahan belum diisi. <button class="btn sm" id="tbStd">Isi daftar bawaan (Permendikdasmen 11/2025)</button></div>`) : ''}
+    <p class="small mut">Wali kelas terhitung otomatis dari menu Rombel. Daftar dan nilai ekuivalensi bisa diubah di menu Analisis Beban Kerja.</p></div></div>`;
+  $('#tgG').onchange = e => { LS.set('tgG', e.target.value); render(); };
+  if (!w) return;
+  $('#tgM').onchange = e => { LS.set('tgM', e.target.value); render(); };
+  $('#tgAdd').onclick = () => { const mId = $('#tgM').value, m = mapelById(mId), ids = $$('#tgR input:checked').map(i => i.value), jp = $('#tgJ').value.trim(); if (!ids.length) { toast('Centang kelasnya dulu'); return; } if (jp && !/^\d{1,2}$/.test(jp)) { toast('JP harus angka'); return; }
+    const rows = ids.map(rid => ({ id: uid('tg'), tp: tpAktif(), sem: semAktif(), guruId: gid, mapelId: mId, rombelId: rid, jp: jp || jpBawaan(m, rombelById(rid)) || '0', hapus: '' }));
+    upsertLocal('tugas', rows, { undoLabel: `tugas ${m.nama} ${g.nama}` }); render(); toast(`${rows.length} kelas ditambahkan untuk ${g.nama}`, true); };
+  el.querySelectorAll('[data-jp]').forEach(i => i.onchange = () => { const t = live('tugas').find(x => x.id === i.dataset.jp), v = i.value.trim(); if (!/^\d{1,2}$/.test(v)) { toast('JP harus angka'); i.value = t.jp; return; } upsertLocal('tugas', [Object.assign({}, t, { jp: v })], { undoLabel: 'ubah JP' }); render(); toast('Tersimpan', true); });
+  el.querySelectorAll('[data-tdel]').forEach(bt => bt.onclick = () => { const t = live('tugas').find(x => x.id === bt.dataset.tdel); upsertLocal('tugas', [Object.assign({}, t, { hapus: '1' })], { undoLabel: 'hapus tugas mengajar' }); render(); toast('Tugas dihapus', true); });
+  el.querySelectorAll('[data-xdel]').forEach(bt => bt.onclick = () => { const t = live('tambahan').find(x => x.id === bt.dataset.xdel); upsertLocal('tambahan', [Object.assign({}, t, { hapus: '1' })], { undoLabel: 'hapus tugas tambahan' }); render(); toast('Tugas tambahan dihapus', true); });
+  $('#tbAdd') && ($('#tbAdd').onclick = () => { const j = jenisById($('#tbJ').value); upsertLocal('tambahan', [{ id: uid('tb'), tp: tpAktif(), sem: semAktif(), guruId: gid, jenisId: j.id, ket: $('#tbK').value.trim(), hapus: '' }], { undoLabel: `tugas tambahan ${j.nama}` }); render(); toast(`${j.nama} ditambahkan`, true); });
+  $('#tbStd') && ($('#tbStd').onclick = isiEkuivStd);
+}
+function isiEkuivStd() { upsertLocal('jenisTambahan', EKUIV_STD.map(([n, jp, u], i) => ({ id: uid('jt'), nama: n, jp: String(jp), utama: u ? '1' : '', urut: String(i + 1), hapus: '' })), { undoLabel: 'isi daftar ekuivalensi' }); render(); toast('Daftar ekuivalensi bawaan diisi. Periksa nilainya di menu Analisis Beban Kerja.', true); }
+function tugasMatriks(el) {
+  const rb = rombelTP(), mp = live('mapel').filter(m => rb.some(r => nNum(jpBawaan(m, r)) > 0) || tugasAktif().some(t => t.mapelId === m.id)).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+  const cell = {}; tugasAktif().forEach(t => (cell[t.rombelId + '|' + t.mapelId] = cell[t.rombelId + '|' + t.mapelId] || []).push(t));
+  let kosong = 0;
+  const body = rb.map(r => `<tr><td><b>${esc(r.nama)}</b></td>${mp.map(m => { const c = cell[r.id + '|' + m.id] || [], need = nNum(jpBawaan(m, r)) > 0; if (!c.length && need) kosong++; return `<td class="small ${!c.length && need ? 'lo' : ''}" title="${esc(m.nama)}">${c.map(t => esc(userName(t.guruId).split(',')[0]) + ` <span class="mut">(${esc(t.jp)})</span>`).join('<br>') || (need ? 'belum' : '–')}</td>`; }).join('')}</tr>`).join('');
+  el.innerHTML = `<p class="small ${kosong ? '' : 'mut'}" style="margin-bottom:8px">${kosong ? `<b>${kosong}</b> kelas–mapel belum punya guru (merah).` : 'Semua kelas–mapel yang punya JP sudah punya guru.'} Angka dalam kurung = JP.</p>
+   <div class="scroll" style="max-height:70vh"><table><thead><tr><th>Kelas</th>${mp.map(m => `<th class="c" title="${esc(m.nama)}">${esc(m.kode || m.nama)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+async function imporTugas(files) {
+  let raw = []; try { for (const f of files) raw = raw.concat(await readSheet(f)); } catch (e) { toast('File tidak bisa dibaca: ' + e.message); return; }
+  if (!raw.length) { toast('Kolom "Nama Guru" tidak ditemukan. Gunakan format Excel dari tombol Unduh format.'); return; }
+  const guru = guruList(), mp = live('mapel'), rb = rombelTP(), taken = {}; tugasAktif().forEach(t => taken[t.mapelId + '|' + t.rombelId] = t.guruId);
+  const base = n => normH(String(n).split(',')[0]).replace(/^(drs?|dra|h|hj|ir)\.?\s+/g, '').replace(/[^a-z ]/g, '').trim();
+  const cariGuru = n => guru.find(u => normH(u.nama) === normH(n)) || guru.find(u => base(u.nama) === base(n));
+  const cariMapel = v => { const s = normH(v).replace(/^informatika$|^inf$/, 'tik'); return mp.find(m => normH(m.kode) === s) || mp.find(m => normH(m.nama) === normH(v)) || mp.find(m => normH(m.nama).includes(normH(v)) && normH(v).length > 3); };
+  const rows = [];
+  raw.forEach(o => { const gn = pickCol(o, /^nama/), mv = pickCol(o, /^mapel|^mata pelajaran/), kv = pickCol(o, /^kelas|^rombel/), jv = pickCol(o, /^jp|^jam/); const g = cariGuru(gn), m = cariMapel(mv);
+    expandKelas(kv).forEach(kn => { const r = rb.find(x => x.nama === kn); let err = ''; if (!g) err = 'Guru tidak ditemukan di Pegawai'; else if (!m) err = 'Mapel tidak ditemukan'; else if (!r) err = `Rombel ${kn} belum ada di ${tpAktif()}`; else if (jv && !/^\d{1,2}$/.test(jv)) err = 'JP bukan angka'; else if (taken[m.id + '|' + r.id]) err = taken[m.id + '|' + r.id] === g.id ? 'Sudah ada (dilewati)' : 'Sudah diajar ' + userName(taken[m.id + '|' + r.id]);
+      if (!err) taken[m.id + '|' + r.id] = g.id;
+      rows.push({ baris: o.__baris, gn, mv, kn, jp: jv || (m && r ? jpBawaan(m, r) : ''), g, m, r, err }); });
+    if (!expandKelas(kv).length) rows.push({ baris: o.__baris, gn, mv, kn: kv, jp: jv, err: 'Kelas kosong' }); });
+  const ok = rows.filter(r => !r.err);
+  dialog(`<h2>Preview impor pembagian tugas</h2><p><b>${ok.length}</b> tugas siap disimpan · <b>${rows.length - ok.length}</b> dilewati. TP ${esc(tpAktif())} semester ${esc(semAktif())}.</p>
+   <div class="scroll" style="max-height:52vh"><table><thead><tr><th>Baris</th><th>Guru</th><th>Mapel</th><th>Kelas</th><th class="c">JP</th><th>Keterangan</th></tr></thead><tbody>${rows.map(r => `<tr class="${r.err ? 'rowerr' : ''}"><td>${r.baris}</td><td class="small">${esc(r.g ? r.g.nama : r.gn)}</td><td class="small">${esc(r.m ? mapelLbl(r.m) : r.mv)}</td><td>${esc(r.kn)}</td><td class="c">${esc(r.jp)}</td><td class="small">${esc(r.err || 'Siap')}</td></tr>`).join('')}</tbody></table></div>
+   <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="ipNo">Batal</button>${ok.length ? `<button class="btn pri" id="ipOk">Simpan ${ok.length} tugas</button>` : ''}</div>`, close => {
+    $('#ipNo').onclick = close;
+    $('#ipOk') && ($('#ipOk').onclick = () => { close(); upsertLocal('tugas', ok.map(r => ({ id: uid('tg'), tp: tpAktif(), sem: semAktif(), guruId: r.g.id, mapelId: r.m.id, rombelId: r.r.id, jp: r.jp || '0', hapus: '' })), { undoLabel: `impor ${ok.length} tugas` }); render(); toast(`${ok.length} tugas mengajar tersimpan`, true); });
+  });
+}
+function unduhLampiran() {
+  const rows = hitungBeban().map((b, i) => { const per = {}; b.ajar.forEach(a => { const k = a.m.nama || '?'; (per[k] = per[k] || []).push(a); });
+    return { No: i + 1, Nama: b.g.nama, NIP: b.g.nip || '-', 'Mata pelajaran': Object.keys(per).join('; '), Kelas: Object.values(per).map(l => ringkasKelas(l.map(a => a.r.nama))).join(' | '), 'JP mengajar': b.jtm, 'Tugas tambahan': b.tamb.filter(x => x.hitung).map(x => `${x.nama} (${x.jp})`).join('; '), 'JP tugas tambahan': b.ekuiv, 'Jumlah JP': b.total, Keterangan: b.status }; });
+  const ws = XLSX.utils.json_to_sheet(rows); ws['!cols'] = [{ wch: 4 }, { wch: 32 }, { wch: 20 }, { wch: 26 }, { wch: 24 }, { wch: 10 }, { wch: 34 }, { wch: 10 }, { wch: 9 }, { wch: 11 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Lampiran SK'); saveFile(`Lampiran SK Pembagian Tugas ${tpAktif().replace('/', '-')} ${semAktif()}.xlsx`, xlsxBlob(wb));
+}
+
+/* ===== Analisis Beban Kerja ===== */
+VIEWS.abk = el => {
+  const tab = LS.get('abkTab', 'guru'), w = can('jenisTambahan');
+  const beban = hitungBeban(), n = s => beban.filter(b => b.status === s).length;
+  el.innerHTML = `<div class="sheet"><span class="pill">Analisis beban kerja · TP ${esc(tpAktif())} · Semester ${esc(semAktif())}</span>
+   <div class="cards" style="margin-bottom:14px"><div class="card c-mint"><small>Guru memenuhi (≥ ${MIN_JTM} JP)</small><b>${n('Memenuhi')}</b></div><div class="card c-pink"><small>Guru kurang dari ${MIN_JTM} JP</small><b>${n('Kurang')}</b></div><div class="card c-peach"><small>Mengajar lebih dari ${MAX_JTM} JTM</small><b>${n('Melebihi')}</b></div><div class="card c-blue"><small>Jumlah guru</small><b>${beban.length}</b></div></div>
+   <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="chips" id="abT">${[['guru', 'Per guru'], ['mapel', 'Per mapel (kebutuhan guru)'], ['ekuiv', 'Ekuivalensi tugas tambahan']].map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-t="${k}">${t}</button>`).join('')}</div><button class="btn sm" id="abX">Unduh ABK (Excel)</button></div>
+   <div id="abB"></div><p class="small mut" style="margin-top:12px">Dasar: Permendikdasmen No. 11 Tahun 2025 tentang Pemenuhan Beban Kerja Guru (minimal ${MIN_JTM}, maksimal ${MAX_JTM} jam tatap muka per minggu). Nilai ekuivalensi bisa disesuaikan di tab Ekuivalensi; untuk guru agama yang mengikuti ketentuan Kemenag, sesuaikan JP-nya.</p></div>`;
+  $('#abT').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { LS.set('abkTab', b.dataset.t); render(); } };
+  const perMapel = abkMapel();
+  $('#abX').onclick = () => { const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(beban.map((b, i) => ({ No: i + 1, Nama: b.g.nama, NIP: b.g.nip || '-', 'JP mengajar': b.jtm, 'Tugas tambahan': b.tamb.filter(x => x.hitung).map(x => `${x.nama} (${x.jp})`).join('; '), 'JP tugas tambahan': b.ekuiv, 'Jumlah JP': b.total, Status: b.status }))), 'ABK per guru');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(perMapel.map(x => ({ Mapel: x.m.nama, 'Kebutuhan JP': x.butuh, 'JP sudah dibagi': x.dibagi, 'JP belum dibagi': x.butuh - x.dibagi, 'Guru pengampu': x.guru.length, 'Kebutuhan guru (kebutuhan JP ÷ 24)': +(x.butuh / MIN_JTM).toFixed(2), 'Selisih guru': +(x.guru.length - x.butuh / MIN_JTM).toFixed(2) }))), 'ABK per mapel');
+    saveFile(`Analisis Beban Kerja ${tpAktif().replace('/', '-')} ${semAktif()}.xlsx`, xlsxBlob(wb)); };
+  const B = $('#abB');
+  if (tab === 'guru') {
+    const urut = beban.slice().sort((a, b) => a.total - b.total), mx = Math.max(MAX_JTM + 4, ...beban.map(b => b.total));
+    B.innerHTML = `<div class="scroll" style="max-height:68vh"><table><thead><tr><th>Nama</th><th class="n">Mengajar</th><th>Tugas tambahan</th><th class="n">Ekuiv.</th><th class="n">Jumlah</th><th style="min-width:180px">0 · ${MIN_JTM} · ${MAX_JTM}</th><th>Status</th></tr></thead><tbody>${urut.map(b => `<tr class="click" data-g="${esc(b.g.id)}"><td><b>${esc(b.g.nama)}</b></td><td class="n">${b.jtm}</td><td class="small">${b.tamb.map(x => `<span ${x.hitung ? '' : 'style="text-decoration:line-through" title="tidak dihitung"'}>${esc(x.nama)} (${x.jp})</span>`).join(', ') || '–'}</td><td class="n">${b.ekuiv}</td><td class="n"><b>${b.total}</b></td><td><div style="position:relative;height:14px;background:#eef2ee;border-radius:4px"><i style="position:absolute;left:0;top:0;bottom:0;width:${Math.min(100, b.total / mx * 100)}%;background:${b.status === 'Memenuhi' ? 'var(--deep)' : b.status === 'Kurang' ? 'var(--bad)' : 'var(--peachD)'};border-radius:4px"></i><i style="position:absolute;left:${MIN_JTM / mx * 100}%;top:-2px;bottom:-2px;border-left:2px dashed #1c2b22"></i><i style="position:absolute;left:${MAX_JTM / mx * 100}%;top:-2px;bottom:-2px;border-left:2px dashed #8a6100"></i></div></td><td><span class="tag ${b.status === 'Memenuhi' ? 'ok' : b.status === 'Kurang' ? 'no' : 'wait'}">${b.status}</span></td></tr>`).join('') || '<tr><td colspan="7" class="mut">Belum ada data guru.</td></tr>'}</tbody></table></div><p class="small mut">Garis putus hitam = ${MIN_JTM} JP, garis putus cokelat = ${MAX_JTM} JP. Klik nama guru untuk membuka pembagian tugasnya.</p>`;
+    B.querySelectorAll('tr[data-g]').forEach(tr => tr.onclick = () => { LS.set('tgG', tr.dataset.g); LS.set('tgTab', 'guru'); location.hash = 'tugas'; });
+  } else if (tab === 'mapel') {
+    B.innerHTML = `<div class="scroll"><table><thead><tr><th>Mapel</th><th class="n">Kebutuhan JP</th><th class="n">Sudah dibagi</th><th class="n">Belum dibagi</th><th>Guru pengampu</th><th class="n">Kebutuhan guru</th><th class="n">Selisih</th></tr></thead><tbody>${perMapel.map(x => { const ideal = x.butuh / MIN_JTM, sel = x.guru.length - ideal; return `<tr><td><b>${esc(mapelLbl(x.m))}</b><br><span class="small mut">${x.rinci}</span></td><td class="n">${x.butuh}</td><td class="n">${x.dibagi}</td><td class="n ${x.butuh - x.dibagi > 0 ? 'lo' : ''}">${x.butuh - x.dibagi}</td><td class="small">${x.guru.map(g => `${esc(g.nama.split(',')[0])} (${g.jp})`).join(', ') || '–'}</td><td class="n">${fmt1(ideal)}</td><td class="n"><span class="tag ${Math.abs(sel) < 0.5 ? 'ok' : sel < 0 ? 'no' : 'wait'}">${sel > 0 ? '+' : ''}${fmt1(sel)}</span></td></tr>`; }).join('') || '<tr><td colspan="7" class="mut">Isi JP per minggu di menu Mata Pelajaran dan buat rombel dulu.</td></tr>'}</tbody></table></div>
+     <p class="small mut">Kebutuhan JP = JP per minggu (menu Mata Pelajaran) × jumlah rombel per jenjang. Kebutuhan guru = kebutuhan JP ÷ ${MIN_JTM}. Selisih negatif (merah) berarti kekurangan guru; positif berarti kelebihan, yang bisa dipenuhi lewat tugas tambahan.</p>`;
+  } else {
+    const js = live('jenisTambahan').sort((a, b) => nNum(a.urut) - nNum(b.urut));
+    B.innerHTML = `${!js.length ? (w ? '<div class="note warn">Belum ada daftar. <button class="btn sm" id="tbStd2">Isi daftar bawaan (Permendikdasmen 11/2025)</button></div>' : '<p class="mut">Belum ada daftar.</p>') : ''}
+     <div class="row" style="margin-bottom:10px"><label class="chk"><input type="checkbox" id="abU" ${cfg('abkUtama') !== '0' ? 'checked' : ''} ${w ? '' : 'disabled'}> Bila guru punya tugas tambahan utama (12 JP), tugas tambahan lain tidak dihitung</label></div>
+     <div class="scroll"><table><thead><tr><th>Tugas tambahan</th><th class="c">Ekuivalen JP</th><th class="c">Utama</th>${w ? '<th></th>' : ''}</tr></thead><tbody>${js.map(j => `<tr><td>${w ? `<input data-j="${esc(j.id)}" data-f="nama" value="${esc(j.nama)}" style="width:100%">` : esc(j.nama)}</td><td class="c">${w ? `<input data-j="${esc(j.id)}" data-f="jp" value="${esc(j.jp)}" inputmode="numeric" style="width:60px;text-align:center">` : esc(j.jp)}</td><td class="c"><input type="checkbox" data-j="${esc(j.id)}" data-f="utama" ${j.utama === '1' ? 'checked' : ''} ${w ? '' : 'disabled'} style="min-height:0;width:18px;height:18px"></td>${w ? `<td><button class="btn sm dan" data-jdel="${esc(j.id)}">Hapus</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
+     ${w && js.length ? '<form id="jAdd" class="row" style="margin-top:10px"><input id="jN" placeholder="Tugas tambahan lain" style="width:260px"><input id="jP" placeholder="JP" inputmode="numeric" style="width:70px"><button class="btn sm pri">Tambah</button></form>' : ''}
+     <p class="small mut">Bawaan diambil dari ringkasan Permendikdasmen No. 11 Tahun 2025 (bukan teks resmi). Cocokkan dengan teks peraturan atau juknis Info GTK sebelum dipakai untuk SK. Aturan "tugas utama" mengikuti penjelasan Info GTK; matikan bila tidak berlaku.</p>`;
+    if (!w) return;
+    $('#tbStd2') && ($('#tbStd2').onclick = isiEkuivStd);
+    $('#abU').onchange = e => { upsertLocal('config', [{ id: 'abkUtama', value: e.target.checked ? '1' : '0' }], { undoLabel: 'aturan tugas utama' }); render(); toast('Tersimpan', true); };
+    B.querySelectorAll('[data-j]').forEach(i => i.onchange = () => { const j = live('jenisTambahan').find(x => x.id === i.dataset.j), f = i.dataset.f; let v = f === 'utama' ? (i.checked ? '1' : '') : i.value.trim(); if (f === 'jp' && !/^\d{1,2}$/.test(v)) { toast('JP harus angka'); i.value = j.jp; return; } upsertLocal('jenisTambahan', [Object.assign({}, j, { [f]: v })], { undoLabel: 'ubah ekuivalensi ' + j.nama }); render(); toast('Tersimpan', true); });
+    B.querySelectorAll('[data-jdel]').forEach(b => b.onclick = () => { const j = live('jenisTambahan').find(x => x.id === b.dataset.jdel); upsertLocal('jenisTambahan', [Object.assign({}, j, { hapus: '1' })], { undoLabel: 'hapus ' + j.nama }); render(); toast('Dihapus', true); });
+    $('#jAdd') && ($('#jAdd').onsubmit = e => { e.preventDefault(); const nm = $('#jN').value.trim(), jp = $('#jP').value.trim(); if (!nm || !/^\d{1,2}$/.test(jp)) { toast('Isi nama dan JP (angka)'); return; } upsertLocal('jenisTambahan', [{ id: uid('jt'), nama: nm, jp, utama: '', urut: String(js.length + 1), hapus: '' }], { undoLabel: 'tambah ' + nm }); render(); toast('Ditambahkan', true); });
+  }
+};
+const fmt1 = x => (Math.round(x * 10) / 10).toLocaleString('id-ID');
+function abkMapel() {
+  const rb = rombelTP(), tg = tugasAktif();
+  return live('mapel').map(m => { const per = {}; rb.forEach(r => { const j = jenjangOf(r.nama); per[j] = (per[j] || 0) + 1; });
+    const butuh = rb.reduce((s, r) => s + nNum(jpBawaan(m, r)), 0), mine = tg.filter(t => t.mapelId === m.id), dibagi = mine.reduce((s, t) => s + nNum(t.jp), 0);
+    const gm = {}; mine.forEach(t => gm[t.guruId] = (gm[t.guruId] || 0) + nNum(t.jp));
+    const rinci = ['7', '8', '9'].filter(j => per[j]).map(j => `kelas ${j}: ${nNum(m['jp' + j])} JP × ${per[j]} rombel`).join(' · ');
+    return { m, butuh, dibagi, rinci, guru: Object.keys(gm).map(id => ({ nama: userName(id), jp: gm[id] })) }; }).filter(x => x.butuh || x.dibagi).sort((a, b) => a.m.nama.localeCompare(b.m.nama, 'id'));
+}
 /* ===== PEGAWAI & AKUN ===== */
 const JENIS = ['Guru', 'Tendik'];
 VIEWS.pegawai = el => {
@@ -626,8 +830,8 @@ VIEWS.log = el => {
 
 /* ===== PENGATURAN SEKOLAH ===== */
 VIEWS.atur = el => {
-  const F = [['tp', 'Tahun pelajaran aktif', '2026/2027'], ['sem', 'Semester aktif', ''], ['sekolah', 'Nama sekolah', 'SMP Negeri 5 Tangerang'], ['npsn', 'NPSN', ''], ['alamat', 'Alamat sekolah', ''], ['kota', 'Kota (tempat tanda tangan)', 'Tangerang'], ['kepsek', 'Nama kepala sekolah', ''], ['nipKepsek', 'NIP kepala sekolah', ''], ['kop1', 'Kop surat baris 1', 'PEMERINTAH KOTA TANGERANG'], ['kop2', 'Kop surat baris 2', 'DINAS PENDIDIKAN']];
-  el.innerHTML = `<div class="sheet"><span class="pill">Pengaturan sekolah</span><p class="small mut">Tersimpan otomatis dan dipakai semua bidang (dokumen cetak, rombel, dan tahun pelajaran).</p>
+  const F = [['tp', 'Tahun pelajaran aktif', '2026/2027'], ['sem', 'Semester aktif', ''], ['sekolah', 'Nama sekolah', ''], ['npsn', 'NPSN', ''], ['nss', 'NSS', ''], ['alamat', 'Alamat sekolah', ''], ['telepon', 'Telepon', ''], ['email', 'Pos-el', ''], ['kota', 'Kota (tempat tanda tangan)', ''], ['kepsek', 'Nama kepala sekolah', ''], ['nipKepsek', 'NIP kepala sekolah', ''], ['kop1', 'Kop baris 1', ''], ['kop2', 'Kop baris 2', '']];
+  el.innerHTML = `<div class="sheet"><span class="pill">Pengaturan sekolah</span><img class="kop" src="assets/kop.png" alt="Kop SMP Negeri 5 Tangerang"><p class="small mut">Tersimpan otomatis dan dipakai semua bidang (dokumen cetak, rombel, dan tahun pelajaran). Isian bawaan diambil dari kop sekolah; ubah bila ada yang berganti.</p>
    <div class="grid2">${F.map(([k, l, ph]) => k === 'sem' ? `<label class="f">${l}<select data-c="sem"><option value="">— pilih —</option>${['Ganjil', 'Genap'].map(s => `<option ${cfg('sem') === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>` : `<label class="f">${l}<input data-c="${k}" value="${esc(cfg(k))}" placeholder="${esc(ph)}"></label>`).join('')}</div></div>`;
   el.querySelectorAll('[data-c]').forEach(i => i.onchange = () => { const k = i.dataset.c; let v = i.value.trim(); if (k === 'tp') v = v.replace(/\s/g, '').replace('-', '/'); upsertLocal('config', [{ id: k, value: v }], { undoLabel: 'ubah pengaturan' }); if (k === 'tp' || k === 'sem') startApp(); toast('Tersimpan', true); });
 };

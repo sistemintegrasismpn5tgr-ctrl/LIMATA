@@ -21,12 +21,16 @@ Cara kerjanya sama dengan Buku Nilai Guru dan OSIS LIMATA:
 - Setiap peran hanya bisa mengubah data sesuai tugasnya. Contoh: siswa diubah oleh TU/Kesiswaan, rombel oleh Kurikulum/Kesiswaan, mapel oleh Kurikulum. Peran lain hanya melihat.
 - **Log Aktivitas** mencatat siapa melakukan apa (untuk Kepala Sekolah dan Admin Sistem).
 
-**Bidang lain** (Kurikulum, Kesiswaan & BK, Sarpras-Lab-Perpus, Humas, BOS) sudah punya halaman yang menjelaskan alurnya. Menu isiannya dibangun bertahap di atas data induk yang sama.
+**Kurikulum (tahap 2, sebagian sudah jalan)**
+- **Pembagian Tugas**: per guru (centang kelas, JP otomatis dari Mata Pelajaran) atau impor Excel; matriks per kelas menandai kelas–mapel yang belum punya guru; tugas tambahan; unduh lampiran SK (Excel).
+- **Analisis Beban Kerja**: per guru (mengajar + ekuivalensi tugas tambahan; Kurang/Memenuhi/Melebihi), per mapel (kebutuhan JP, kebutuhan guru, kelebihan/kekurangan), dan daftar ekuivalensi yang bisa diubah. Dasar bawaan: Permendikdasmen No. 11 Tahun 2025; wali kelas terhitung otomatis dari rombel.
+
+**Bidang lain** (Kurikulum lanjutan, Kesiswaan & BK, Sarpras-Lab-Perpus, Humas, BOS) sudah punya halaman yang menjelaskan alurnya. Menu isiannya dibangun bertahap di atas data induk yang sama.
 
 | Tahap | Isi |
 |---|---|
 | 1 ✓ | Data induk (TU) + akun per bidang |
-| 2 | Kurikulum: pembagian tugas, jadwal, jurnal, presensi, nilai, ujian (UJN-03 s.d. UJN-23) |
+| 2 | Kurikulum: pembagian tugas ✓, analisis beban kerja ✓, jadwal, jurnal, presensi, nilai, ujian (UJN-03 s.d. UJN-23) |
 | 3 | Kesiswaan, OSIS, BK |
 | 4 | Sarpras, Lab IPA, Lab Komputer, Perpustakaan |
 | 5 | Humas: 4 dana, buku kas, impor historis, register |

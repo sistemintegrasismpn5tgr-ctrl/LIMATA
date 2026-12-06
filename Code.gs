@@ -16,7 +16,10 @@ const TABLES = {
   siswa:     ['id', 'nis', 'nisn', 'nama', 'jk', 'agama', 'tempatLahir', 'tglLahir', 'ortu', 'hpOrtu', 'alamat', 'kelas', 'status', 'batch', 'hapus'],
   rombel:    ['id', 'nama', 'tp', 'waliId', 'hapus'],
   anggota:   ['id', 'siswaId', 'rombelId', 'tp', 'hapus'],
-  mapel:     ['id', 'kode', 'nama', 'kelompok', 'hapus'],
+  mapel:     ['id', 'kode', 'nama', 'kelompok', 'hapus', 'jp7', 'jp8', 'jp9'],
+  tugas:     ['id', 'tp', 'sem', 'guruId', 'mapelId', 'rombelId', 'jp', 'hapus'],
+  tambahan:  ['id', 'tp', 'sem', 'guruId', 'jenisId', 'ket', 'hapus'],
+  jenisTambahan: ['id', 'nama', 'jp', 'utama', 'urut', 'hapus'],
   pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
   config:    ['id', 'value'],
   log:       ['id', 'waktu', 'oleh', 'aksi', 'ket']
@@ -35,6 +38,9 @@ const TULIS = {
   rombel: ['Kurikulum', 'Kesiswaan'],
   anggota: ['Kurikulum', 'Kesiswaan'],
   mapel: ['Kurikulum'],
+  tugas: ['Kurikulum'],
+  tambahan: ['Kurikulum'],
+  jenisTambahan: ['Kurikulum'],
   config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
 };
 
@@ -226,6 +232,9 @@ function ambil_(siapa) {
     rombel: baca_('rombel'),
     anggota: baca_('anggota'),
     mapel: baca_('mapel'),
+    tugas: baca_('tugas'),
+    tambahan: baca_('tambahan'),
+    jenisTambahan: baca_('jenisTambahan'),
     users: baca_('users').map(function (u) { return { id: u.id, nama: u.nama, nip: u.nip, jabatan: u.jabatan, jenis: u.jenis, peran: u.peran, aktif: u.aktif, adaPin: u.pinHash ? '1' : '', batch: u.batch, inputPada: u.inputPada }; }),
     pengajuan: baca_('pengajuan').filter(function (q) { return punya('Admin Sistem') || punya('Kepala Sekolah') || q.userId === siapa.id; })
   };
