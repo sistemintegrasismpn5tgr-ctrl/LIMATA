@@ -1,5 +1,5 @@
 /* ===== Pengaturan pemasangan ===== */
-const API_URL = ""; // tempel URL Apps Script (berakhiran /exec) di sini setelah server dipasang
+const API_URL = "https://script.google.com/macros/s/AKfycbyjDbKtLZWbWlflTFFSPLelkoUSbEcvv1mQwvFEJSvf83aPF9E-ECyJLUW-c7sxfddxMQ/exec"; // tempel URL Apps Script (berakhiran /exec) di sini setelah server dipasang
 
 /* ===== Utilitas ===== */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
