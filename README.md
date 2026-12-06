@@ -17,8 +17,8 @@ Cara kerjanya sama dengan Buku Nilai Guru dan OSIS LIMATA:
 - **Mata Pelajaran**: ada tombol isi mapel standar SMP. Informatika ditulis **TIK**.
 
 **Akses dan keamanan**
-- Peran **BK, Bendahara, Petugas Kas, dan Pemeriksa Kas**, serta peran yang diberikan Admin Sistem untuk akunnya sendiri, baru aktif setelah **disetujui Kepala Sekolah** (menu Persetujuan Peran). Admin Sistem tidak otomatis bisa membuka data BK atau keuangan.
-- Setiap peran hanya bisa mengubah data sesuai tugasnya. Contoh: siswa diubah oleh TU/Kesiswaan, rombel oleh Kurikulum/Kesiswaan, mapel oleh Kurikulum. Peran lain hanya melihat.
+- **Admin Sistem bisa mengakses dan mengubah semua data**, termasuk memberi semua peran secara langsung. Semua tindakan tercatat di Log Aktivitas.
+- Peran lain hanya bisa mengubah data sesuai tugasnya. Contoh: siswa diubah oleh TU/Kesiswaan, rombel oleh Kurikulum/Kesiswaan, mapel oleh Kurikulum. Peran lain hanya melihat.
 - **Log Aktivitas** mencatat siapa melakukan apa (untuk Kepala Sekolah dan Admin Sistem).
 
 **Kurikulum (tahap 2, sebagian sudah jalan)**
@@ -54,9 +54,8 @@ Setelah `Code.gs` diubah: **Terapkan → Kelola penerapan → Edit → Versi bar
 
 1. Buka aplikasinya, pilih **Admin Sistem (PIN utama)**, lalu masuk dengan PIN awal **123456**. Segera ganti PIN di menu **Akun Saya**.
 2. **Pengaturan Sekolah**: isi tahun pelajaran, semester, kepala sekolah, dan kop.
-3. **Pegawai & Akun**: impor pegawai dari Excel, lalu klik nama untuk memberi peran. PIN muncul sekali; unduh atau salin untuk dibagikan secara pribadi. Beri peran **Kepala Sekolah** lebih dulu supaya pengajuan peran sensitif bisa disetujui.
-4. Masuk dengan akun TU/Kesiswaan, lalu **Siswa → Impor dari Excel**.
-5. Masuk dengan akun Kurikulum/Kesiswaan, lalu **Rombel & Penempatan**: buat rombel dan tempatkan siswa.
+3. **Siswa → Impor dari Excel**, **Mata Pelajaran**, **Rombel & Penempatan**, **Pembagian Tugas** (Admin Sistem bisa mengisi semuanya).
+4. **Pegawai & Akun**: impor pegawai dari Excel, lalu klik nama untuk memberi peran. PIN muncul sekali; unduh atau salin untuk dibagikan secara pribadi.
 
 ## Catatan penting
 

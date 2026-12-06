@@ -17,18 +17,18 @@ const MENU = [
   { k: 'b-humas', t: 'Humas', r: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'b-bos', t: 'BOS', r: ['Bendahara', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Pimpinan & sistem' },
-  { k: 'setuju', t: 'Persetujuan Peran', r: ['Kepala Sekolah'] },
+  { k: 'setuju', t: 'Persetujuan Peran', r: ['Kepala Sekolah', 'Admin Sistem'] },
   { k: 'log', t: 'Log Aktivitas', r: ['Kepala Sekolah', 'Admin Sistem'] },
   { k: 'atur', t: 'Pengaturan Sekolah', r: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] },
   { k: 'akun', t: 'Akun Saya', r: SEMUA }
 ];
 const VIEWS = {};
 let cur = 'beranda';
-const boleh = k => k === 'beranda' || MENU.some(m => m.k === k && has(...m.r));
+const boleh = k => k === 'beranda' || isAdmin() || MENU.some(m => m.k === k && has(...m.r));
 function startApp() {
   $('#login').hidden = true; $('#app').hidden = false;
   let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
-  MENU.forEach(m => { if (m.sep) { sep = m.sep; return; } if (!has(...m.r)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${m.t}</a>`; });
+  MENU.forEach(m => { if (m.sep) { sep = m.sep; return; } if (!isAdmin() && !has(...m.r)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${m.t}</a>`; });
   $('#nav').innerHTML = html;
   $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>`;
   setSync(); updUndo(); render(); if (pending()) scheduleFlush(500);
@@ -47,7 +47,7 @@ function render() {
   } finally { RENDERING = false; }
 }
 window.addEventListener('hashchange', () => S.d && render());
-const viewOnly = t => `<div class="note small" style="margin-bottom:12px">Peran Anda dapat melihat data ini. Penambahan, impor, dan perubahan dilakukan oleh <b>${esc((TULIS[t] || []).join(' / '))}</b>.${isAdmin() && S.id === 'admin' ? ` Admin Sistem hanya mengurus akun: buat akun untuk diri Anda di <a href="#pegawai">Pegawai &amp; Akun</a> dengan peran ${esc((TULIS[t] || []).join(' / '))}, lalu keluar dan masuk dengan akun itu.` : ''}</div>`;
+const viewOnly = t => `<div class="note small" style="margin-bottom:12px">Peran Anda dapat melihat data ini. Penambahan, impor, dan perubahan dilakukan oleh <b>${esc((TULIS[t] || []).join(' / '))}</b>.</div>`;
 
 /* ===== Beranda ===== */
 const anggotaTP = (tp = tpAktif()) => live('anggota').filter(a => a.tp === tp);
@@ -57,7 +57,7 @@ VIEWS.beranda = el => {
   const peg = (S.d.users || []).filter(u => u.aktif !== '0'), akun = peg.filter(u => peranOf(u).length);
   const rb = live('rombel').filter(r => r.tp === tpAktif());
   const tunggu = live('pengajuan').filter(q => q.status === 'Menunggu');
-  const tiles = MENU.filter(m => m.k && m.k.startsWith('b-') && has(...m.r)).map(m => { const b = BIDANG[m.k]; return `<a class="card tile ${b.c}" href="#${m.k}"><small>${esc(b.tahap)}</small><b style="font-size:1.25rem">${esc(m.t)}</b><span class="small">${esc(b.ringkas)}</span></a>`; }).join('');
+  const tiles = MENU.filter(m => m.k && m.k.startsWith('b-') && (isAdmin() || has(...m.r))).map(m => { const b = BIDANG[m.k]; return `<a class="card tile ${b.c}" href="#${m.k}"><small>${esc(b.tahap)}</small><b style="font-size:1.25rem">${esc(m.t)}</b><span class="small">${esc(b.ringkas)}</span></a>`; }).join('');
   el.innerHTML = `<div class="sheet"><span class="pill">Data induk · TP ${esc(tpAktif())}</span>
    <div class="cards" style="margin-bottom:12px"><a class="card tile c-lilac" href="#siswa"><small>Siswa aktif</small><b>${sa.length.toLocaleString('id-ID')}</b><small>${live('siswa').length - sa.length} mutasi/lulus/keluar</small></a>
    <a class="card tile c-blue" href="#rombel"><small>Rombel ${esc(tpAktif())}</small><b>${rb.length}</b><small>${belum ? belum + ' siswa belum punya rombel' : 'semua siswa sudah ditempatkan'}</small></a>

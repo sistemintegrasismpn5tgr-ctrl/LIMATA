@@ -1,6 +1,8 @@
 /**
  * BACKEND LIMATA — Sistem Informasi Terintegrasi SMP Negeri 5 Tangerang
  * Tahap 1: data induk (siswa, pegawai, rombel, mapel) + akun & peran per bidang.
+ * Tahap 2 (sebagian): pembagian tugas + analisis beban kerja.
+ * Admin Sistem dapat mengakses dan mengubah semua data; semua tindakan tercatat di log.
  *
  * Pemasangan (sekali):
  * 1. Buat Google Sheet baru "Database LIMATA SMPN 5 Tangerang".
@@ -76,7 +78,7 @@ function handle_(p) {
       case 'upsert': {
         const t = p.table, rows = p.rows || [];
         if (!TULIS[t]) throw new Error('Tabel tidak boleh diubah dari aplikasi');
-        if (!TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
+        if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
         const n = withLock_(function () { return upsert_(t, rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
@@ -110,8 +112,8 @@ function handle_(p) {
         return out_({ ok: true });
       }
       case 'putusPengajuan': {
-        if (!punya('Kepala Sekolah')) throw new Error('Hanya Kepala Sekolah');
-        const r = withLock_(function () { return putus_(p.id, p.setuju === true, siapa); });
+        if (!punya('Kepala Sekolah') && !admin) throw new Error('Hanya Kepala Sekolah atau Admin Sistem');
+        const r = withLock_(function () { return putus_(p.id, p.setuju === true, siapa, admin); });
         return out_({ ok: true, status: r });
       }
       case 'batalPengajuan': {
@@ -176,7 +178,7 @@ function simpanPegawai_(list, siapa, admin, batch) {
       const lama = peranOf_(u), langsung = [];
       mau.forEach(function (r) {
         if (lama.indexOf(r) >= 0) { langsung.push(r); return; }
-        if (SENSITIF.indexOf(r) >= 0 || u.id === siapa.id) {
+        if (!admin && (SENSITIF.indexOf(r) >= 0 || u.id === siapa.id)) {
           if (!antre.some(function (q) { return q.userId === u.id && q.peran === r; })) {
             const q = { id: 'q' + Utilities.getUuid().slice(0, 8), userId: u.id, peran: r, alasan: String(g.alasan || ''), status: 'Menunggu', pengaju: siapa.nama, pemutus: '' };
             upsert_('pengajuan', [q], siapa.nama); antre.push(q); diajukan.push(u.nama + ' → ' + r);
@@ -207,10 +209,10 @@ function resetPin_(id, oleh) {
   const pin = pinAcak_(); u.pinHash = hash_(u.id, pin); upsert_('users', [u], oleh);
   return pin;
 }
-function putus_(id, setuju, siapa) {
+function putus_(id, setuju, siapa, admin) {
   const q = baca_('pengajuan').filter(function (x) { return x.id === id && x.status === 'Menunggu'; })[0];
   if (!q) throw new Error('Pengajuan tidak ditemukan atau sudah diputuskan');
-  if (q.userId === siapa.id || norm_(q.pengaju) === norm_(siapa.nama)) throw new Error('Pengajuan ini harus diputuskan Kepala Sekolah lain (Anda pengaju atau pemilik akun)');
+  if (!admin && (q.userId === siapa.id || norm_(q.pengaju) === norm_(siapa.nama))) throw new Error('Pengajuan ini harus diputuskan Kepala Sekolah lain (Anda pengaju atau pemilik akun)');
   q.status = setuju ? 'Disetujui' : 'Ditolak'; q.pemutus = siapa.nama;
   upsert_('pengajuan', [q], siapa.nama);
   if (setuju) {
