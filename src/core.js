@@ -23,8 +23,10 @@ const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
 const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
 
 /* ===== Keadaan ===== */
-const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: '', peran: [], d: null };
-const has = (...r) => r.some(x => S.peran.includes(x));
+const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: '', peran: [], d: null, as: '' };
+const peranAktif = () => S.as ? [S.as] : S.peran;
+const has = (...r) => r.some(x => peranAktif().includes(x));
+const adminAsli = () => S.peran.includes('Admin Sistem');
 const can = t => isAdmin() || has(...(TULIS[t] || []));
 const isAdmin = () => has('Admin Sistem');
 const CFG_DEF = { sekolah: 'UPT Satuan Pendidikan SMP Negeri 5 Tangerang', kop1: 'PEMERINTAH KOTA TANGERANG', kop2: 'DINAS PENDIDIKAN', alamat: 'Jalan Daan Mogot Nomor 82, Tanah Tinggi, Tangerang 15111', npsn: '20606754', nss: '201026403020', telepon: '(021) 5523230', email: 'smp5kotatangerang@gmail.com', kota: 'Tangerang' };
