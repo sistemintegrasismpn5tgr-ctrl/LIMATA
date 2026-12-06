@@ -10,6 +10,7 @@ const MENU = [
   { sep: 'Kurikulum' },
   { k: 'tugas', t: 'Pembagian Tugas', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru', 'TU'] },
   { k: 'tt', t: 'Tugas Tambahan', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'TU', 'Guru'] },
+  { k: 'sk', t: 'SK Pembagian Tugas', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'TU'] },
   { k: 'abk', t: 'Analisis Beban Kerja', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'TU'] },
   { sep: 'Bidang' },
   { k: 'b-tu', t: 'Tata Usaha', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
