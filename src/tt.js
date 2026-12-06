@@ -38,13 +38,13 @@ const ttBaru = o => Object.assign({ id: uid('tt'), tp: tpAktif(), sem: semAktif(
 const optHtml = (list, v) => list.map(x => { const [a, b] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`; }).join('');
 
 VIEWS.tt = el => {
-  const w = can('tt'), tab = LS.get('ttTab', 'input');
-  const T = [['input', 'Input Tugas'], ['kelola', 'Kepanitiaan, POKJA & Tim'], ['rekap', 'Rekap per Guru'], ['tu', 'Tugas TU'], ['piket', 'Jadwal Piket'], ['ref', 'Referensi']];
+  const w = can('tt'), T0 = ['input', 'kelola', 'rekap', 'kinerja', 'grafik', 'tu', 'piket', 'ref'], tab = T0.includes(LS.get('ttTab', 'input')) ? LS.get('ttTab', 'input') : 'input';
+  const T = [['input', 'Input Tugas'], ['kelola', 'Kepanitiaan, POKJA & Tim'], ['rekap', 'Rekap per Guru'], ['kinerja', 'Penilaian Kinerja'], ['grafik', 'Grafik & Efektivitas'], ['tu', 'Tugas TU'], ['piket', 'Jadwal Piket'], ['ref', 'Referensi']];
   el.innerHTML = `<div class="sheet"><span class="pill">Tugas tambahan · TP ${esc(tpAktif())} · Semester ${esc(semAktif())}</span>${w ? '' : viewOnly('tt')}
    <div class="chips" id="ttT" style="margin-bottom:14px">${T.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-t="${k}">${t}</button>`).join('')}</div><div id="ttB"></div></div>`;
   $('#ttT').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { LS.set('ttTab', b.dataset.t); render(); } };
   if (!pegawaiAll().length && tab !== 'ref') { $('#ttB').innerHTML = '<p class="mut">Tambahkan data pegawai dulu di menu Pegawai & Akun.</p>'; return; }
-  ({ input: ttInput, kelola: ttKelola, rekap: ttRekap, tu: ttTU, piket: ttPiket, ref: ttRef })[tab]($('#ttB'), w);
+  ({ input: ttInput, kelola: ttKelola, rekap: ttRekap, kinerja: ttKinerja, grafik: ttGrafik, tu: ttTU, piket: ttPiket, ref: ttRef })[tab]($('#ttB'), w);
 };
 function ttForm(rec, preset) {
   const R = REF(), baru = !rec; rec = rec ? Object.assign({}, rec) : ttBaru(preset || {});

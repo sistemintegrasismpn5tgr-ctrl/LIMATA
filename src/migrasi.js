@@ -61,7 +61,7 @@ async function jalankanMigrasi(j, info) {
   const uBaru = V(D.tu).map(u => ({ id: uid('tu'), urut: String(u.urut ?? ''), nama: u.nama || '', nip: u.nip || '', jabatan: u.jabatan || '', tugas: u.tugas || '', fungsi: u.fungsi || '', ket: u.ket || '', hapus: '' }));
   if (uBaru.length) upsertLocal('tu', uBaru); hasil.push(uBaru.length + ' baris tugas TU');
   /* 9. penilaian kinerja */
-  const kBaru = V(D.pk).map(k => { const g = P['g:' + k.id]; return g ? { id: g + '|' + tp + '|' + sem, tp, sem, guruId: g, skor: JSON.stringify(k.skor || []), hapus: '' } : null; }).filter(Boolean);
+  const kBaru = V(D.pk).map(k => { const g = P['g:' + k.id]; return g ? { id: g + '|' + tp + '|' + sem, tp, sem, guruId: g, skor: JSON.stringify(k.catatan ? { s: k.skor || [], c: k.catatan } : (k.skor || [])), hapus: '' } : null; }).filter(Boolean);
   if (kBaru.length) upsertLocal('pk', kBaru);
   /* 10. referensi & pengaturan */
   const C = j.cfg || {}, conf = [];
