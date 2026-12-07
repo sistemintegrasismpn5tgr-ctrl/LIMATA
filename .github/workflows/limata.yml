@@ -49,13 +49,37 @@ jobs:
           cd "$work"
           node -e 'require("fs").writeFileSync(".clasp.json", JSON.stringify({scriptId:process.env.SCRIPT_ID}))'
           export clasp_config_auth="$work/.clasprc.json"
+          echo "Memeriksa project Apps Script"
           clasp pull
-          test -f appsscript.json
+          test -f appsscript.json || { echo "::error::Manifest project tidak ditemukan"; exit 1; }
+          echo "Memeriksa deployment aplikasi yang sedang digunakan"
           clasp list-deployments > "$work/.deployments"
-          grep -Fq -- "$DEPLOYMENT_ID" "$work/.deployments"
-          if [ -f Code.js ] && [ ! -f Code.gs ]; then target=Code.js
-          elif [ -f Code.gs ] && [ ! -f Code.js ]; then target=Code.gs
-          else echo "File Code ambigu atau tidak ditemukan"; exit 1; fi
+          active_id="$(node -e 'const s=require("fs").readFileSync(process.env.GITHUB_WORKSPACE+"/src/core.js","utf8");const m=s.match(/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)\/exec/);if(!m)process.exit(1);process.stdout.write(m[1])')"
+          echo "::add-mask::$active_id"
+          if ! grep -Fq -- "$active_id" "$work/.deployments"; then
+            echo "::error::Project terhubung tidak memiliki deployment yang dipakai frontend LIMATA. Tidak ada kode yang diubah."
+            exit 1
+          fi
+          if [ "$DEPLOYMENT_ID" != "$active_id" ]; then
+            echo "::warning::Secret DEPLOYMENT_ID berbeda dari deployment frontend yang sudah diverifikasi. Menggunakan deployment frontend yang ada."
+          fi
+          targets=()
+          for candidate in Code.js Code.gs Kode.js Kode.gs; do
+            if [ -f "$candidate" ]; then targets+=("$candidate"); fi
+          done
+          if [ "${#targets[@]}" -ne 1 ]; then
+            echo "::error::File backend ambigu atau tidak ditemukan. Tidak ada kode yang diubah."
+            exit 1
+          fi
+          target="${targets[0]}"
+          echo "File backend ditemukan: $target"
+          if ! grep -q 'function handle_' "$target" || ! grep -q 'function ambil_' "$target"; then
+            echo "::error::File backend tidak cocok dengan struktur LIMATA. Tidak ada kode yang diubah."
+            exit 1
+          fi
           cp "$GITHUB_WORKSPACE/Code.gs" "$target"
+          echo "Mengirim kode backend"
           clasp push --force
-          clasp update-deployment "$DEPLOYMENT_ID" --description "LIMATA $GITHUB_SHA"
+          echo "Memperbarui versi deployment yang sama"
+          clasp update-deployment "$active_id" --description "LIMATA $GITHUB_SHA"
+          echo "Deployment selesai"
