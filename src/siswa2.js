@@ -76,13 +76,14 @@ function gDaftarNama(k) {
 }
 /* Dua kelas per halaman (hemat kertas) */
 function gNama2(kls) {
-  const blok = (k, rows) => { if (!k) return '<div></div>'; const ss = kelasMap()[k] || [], x = hitung(ss), w = waliOf(k);
+  const data = kelasMap();
+  const blok = (k, rows) => { if (!k) return '<div></div>'; const ss = data[k] || [], x = hitung(ss), w = waliOf(k);
     return `<div><p class="jd" style="font-size:11pt">DAFTAR NAMA SISWA</p><p class="jd" style="font-size:10pt">${judulTP()}</p><p class="jd" style="font-size:11pt;margin-bottom:4px">KELAS ${esc(kelasTeks(k))}</p>
-    <table class="t kc"><colgroup><col style="width:6mm"><col style="width:11mm"><col style="width:16mm"><col><col style="width:6mm"><col style="width:13mm"></colgroup><thead><tr><th>No</th><th>NIS</th><th>NISN</th><th>NAMA SISWA</th><th>L/P</th><th>Agama</th></tr></thead><tbody>
-    ${Array.from({ length: rows }, (_, i) => { const s = ss[i]; return s ? `<tr><td class="c">${i + 1}</td><td class="c">${esc(s.nis)}</td><td class="c">${esc(s.nisn)}</td><td class="nm">${fitNm(s.nama, 19, 8.5)}</td><td class="c">${esc(s.jk)}</td><td class="c">${esc(AGM(s.agama))}</td></tr>` : '<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>'; }).join('')}</tbody></table>
-    <p style="font-size:9.5pt;margin:5px 0 2px">Wali kelas: ${esc(w ? w.nama : '……………………')}</p>
-    <p style="font-size:9.5pt;margin:0">L: ${x.L} · P: ${x.P} · Jumlah: <b>${x.n}</b><br>${agamaKol(ss).filter(a => x.ag[a]).map(a => `${esc(a)}: ${x.ag[a]}`).join(' · ')}</p></div>`; };
-  const out = []; for (let i = 0; i < kls.length; i += 2) { const a = kls[i], b = kls[i + 1], rows = Math.max(36, (kelasMap()[a] || []).length, b ? (kelasMap()[b] || []).length : 0); out.push(halaman(`<div class="dn2">${blok(a, rows)}${blok(b, rows)}</div>`)); }
+    <table class="t kc"><colgroup><col style="width:6%"><col style="width:17%"><col style="width:20%"><col style="width:37%"><col style="width:6%"><col style="width:14%"></colgroup><thead><tr><th>No</th><th>NIS</th><th>NISN</th><th>NAMA SISWA</th><th>L/P</th><th>Agama</th></tr></thead><tbody>
+    ${Array.from({ length: rows }, (_, i) => { const s = ss[i]; return s ? `<tr><td class="c">${i + 1}</td><td class="c">${esc(s.nis)}</td><td class="c">${esc(s.nisn)}</td><td class="nm">${esc(String(s.nama || '').toUpperCase())}</td><td class="c">${esc(s.jk)}</td><td class="c">${esc(AGM(s.agama))}</td></tr>` : '<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>'; }).join('')}</tbody></table>
+    <p class="dn2-wali">Wali kelas: ${esc(w ? w.nama : '……………………')}</p>
+    <p class="dn2-rekap">L: ${x.L} · P: ${x.P} · Jumlah: <b>${x.n}</b><br>${agamaKol(ss).filter(a => x.ag[a]).map(a => `${esc(a)}: ${x.ag[a]}`).join(' · ')}</p></div>`; };
+  const out = []; for (let i = 0; i < kls.length; i += 2) { const a = kls[i], b = kls[i + 1], rows = Math.max(36, (data[a] || []).length, b ? (data[b] || []).length : 0); out.push(halaman(`<div class="dn2 dn2-rapi">${blok(a, rows)}${blok(b, rows)}</div>`)); }
   return out;
 }
 /* Daftar hadir (wali / mapel) dan daftar nilai, F4 mendatar */

@@ -136,6 +136,18 @@ details summary{cursor:pointer;font-weight:600}
 .dk .ttd1{display:flex;justify-content:flex-end;margin-top:16px;page-break-inside:avoid;break-inside:avoid}.dk .ttd1>div{width:80mm}
 .dk .sp{height:18mm}.dk .sec{font-weight:bold;margin:10px 0 4px}
 .dk .dn2{display:flex;gap:6mm}.dk .dn2>div{flex:1;min-width:0}
+/* Daftar nama dua kelas: F4 tegak, margin cetak 9 mm, identitas utuh. */
+.rp-page.dk:has(> .dn2-rapi){padding:10mm 9mm}
+.dk .dn2-rapi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5mm;align-items:start}
+.dk .dn2-rapi table.kc{table-layout:fixed;width:100%}
+.dk .dn2-rapi table.kc th,.dk .dn2-rapi table.kc td{font-size:8pt;line-height:1.2;padding:1mm .5mm;white-space:normal;overflow-wrap:anywhere;overflow:visible;vertical-align:middle;border:.5pt solid #333}
+.dk .dn2-rapi table.kc th{font-weight:bold;height:7mm;text-align:center}
+.dk .dn2-rapi table.kc td{height:5.6mm}
+.dk .dn2-rapi table.kc td:nth-child(2),.dk .dn2-rapi table.kc td:nth-child(3){font-variant-numeric:tabular-nums;font-size:7.8pt}
+.dk .dn2-rapi table.kc td.nm{white-space:normal;overflow:visible;overflow-wrap:anywhere;font-size:8.2pt;text-align:left}
+.dk .dn2-rapi .dn2-wali,.dk .dn2-rapi .dn2-rekap{font-size:9pt;line-height:1.3;margin:2mm 0 0;overflow-wrap:anywhere}
+.dk .dn2-rapi tr{break-inside:avoid;page-break-inside:avoid}
+
 .dk table.kc th,.dk table.kc td{font-size:8.5pt;height:auto;padding:0 2px;line-height:1.2}.dk table.kc th{height:.7cm}
 .dk table.dh th,.dk table.dh td{font-size:8pt;height:.45cm;padding:0 2px;line-height:1}.dk table.dh th{height:.6cm}.dk table.dh th.w2{width:9mm}
 .dk .hdr{display:flex;justify-content:space-between;font-size:10.5pt;font-weight:bold;margin:6px 0 3px}
@@ -823,13 +835,14 @@ function gDaftarNama(k) {
 }
 /* Dua kelas per halaman (hemat kertas) */
 function gNama2(kls) {
-  const blok = (k, rows) => { if (!k) return '<div></div>'; const ss = kelasMap()[k] || [], x = hitung(ss), w = waliOf(k);
+  const data = kelasMap();
+  const blok = (k, rows) => { if (!k) return '<div></div>'; const ss = data[k] || [], x = hitung(ss), w = waliOf(k);
     return `<div><p class="jd" style="font-size:11pt">DAFTAR NAMA SISWA</p><p class="jd" style="font-size:10pt">${judulTP()}</p><p class="jd" style="font-size:11pt;margin-bottom:4px">KELAS ${esc(kelasTeks(k))}</p>
-    <table class="t kc"><colgroup><col style="width:6mm"><col style="width:11mm"><col style="width:16mm"><col><col style="width:6mm"><col style="width:13mm"></colgroup><thead><tr><th>No</th><th>NIS</th><th>NISN</th><th>NAMA SISWA</th><th>L/P</th><th>Agama</th></tr></thead><tbody>
-    ${Array.from({ length: rows }, (_, i) => { const s = ss[i]; return s ? `<tr><td class="c">${i + 1}</td><td class="c">${esc(s.nis)}</td><td class="c">${esc(s.nisn)}</td><td class="nm">${fitNm(s.nama, 19, 8.5)}</td><td class="c">${esc(s.jk)}</td><td class="c">${esc(AGM(s.agama))}</td></tr>` : '<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>'; }).join('')}</tbody></table>
-    <p style="font-size:9.5pt;margin:5px 0 2px">Wali kelas: ${esc(w ? w.nama : '……………………')}</p>
-    <p style="font-size:9.5pt;margin:0">L: ${x.L} · P: ${x.P} · Jumlah: <b>${x.n}</b><br>${agamaKol(ss).filter(a => x.ag[a]).map(a => `${esc(a)}: ${x.ag[a]}`).join(' · ')}</p></div>`; };
-  const out = []; for (let i = 0; i < kls.length; i += 2) { const a = kls[i], b = kls[i + 1], rows = Math.max(36, (kelasMap()[a] || []).length, b ? (kelasMap()[b] || []).length : 0); out.push(halaman(`<div class="dn2">${blok(a, rows)}${blok(b, rows)}</div>`)); }
+    <table class="t kc"><colgroup><col style="width:6%"><col style="width:17%"><col style="width:20%"><col style="width:37%"><col style="width:6%"><col style="width:14%"></colgroup><thead><tr><th>No</th><th>NIS</th><th>NISN</th><th>NAMA SISWA</th><th>L/P</th><th>Agama</th></tr></thead><tbody>
+    ${Array.from({ length: rows }, (_, i) => { const s = ss[i]; return s ? `<tr><td class="c">${i + 1}</td><td class="c">${esc(s.nis)}</td><td class="c">${esc(s.nisn)}</td><td class="nm">${esc(String(s.nama || '').toUpperCase())}</td><td class="c">${esc(s.jk)}</td><td class="c">${esc(AGM(s.agama))}</td></tr>` : '<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>'; }).join('')}</tbody></table>
+    <p class="dn2-wali">Wali kelas: ${esc(w ? w.nama : '……………………')}</p>
+    <p class="dn2-rekap">L: ${x.L} · P: ${x.P} · Jumlah: <b>${x.n}</b><br>${agamaKol(ss).filter(a => x.ag[a]).map(a => `${esc(a)}: ${x.ag[a]}`).join(' · ')}</p></div>`; };
+  const out = []; for (let i = 0; i < kls.length; i += 2) { const a = kls[i], b = kls[i + 1], rows = Math.max(36, (data[a] || []).length, b ? (data[b] || []).length : 0); out.push(halaman(`<div class="dn2 dn2-rapi">${blok(a, rows)}${blok(b, rows)}</div>`)); }
   return out;
 }
 /* Daftar hadir (wali / mapel) dan daftar nilai, F4 mendatar */
