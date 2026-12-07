@@ -35,6 +35,7 @@ const MENU = [
   { sep: 'Bidang' },
   { k: 'surat-tu', t: 'Register Surat TU', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'tu', t: 'Layanan TU (nomor, disposisi, mutasi)', r: SEMUA },
+  { k: 'rapat', t: 'Rapat & Daftar Hadir', r: SEMUA },
   { k: 'b-tu', t: 'Tata Usaha', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'b-kurikulum', t: 'Kurikulum', r: ['Kurikulum', 'Guru', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'b-kesiswaan', t: 'Kesiswaan & BK', r: ['Kesiswaan', 'OSIS', 'BK', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
@@ -95,6 +96,7 @@ function berandaHariIni() {
   if (S.pinAwal) bag.push('<div class="note warn">PIN Admin Sistem masih <b>123456</b>. Segera ganti di menu Akun Saya.</div>');
   if ('kalender' in S.d) { const sp = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), ag = live('kalender').filter(k => (k.selesai || k.mulai) >= t && k.mulai <= sp).sort((a, b) => a.mulai.localeCompare(b.mulai)); if (ag.length) bag.push(`<p class="small">Agenda 7 hari ke depan: ${ag.map(k => `<b>${esc(tgl2(k.mulai))}</b> ${esc(k.nama)}`).join(' · ')} <a href="#kalender">Kalender</a></p>`); }
   if ('jurnal' in S.d && ajar.length) { const isi = live('jurnal').filter(j => j.tanggal === t && j.guruId === S.id).length; if (isi < ajar.length) bag.push(`<p class="small">Jurnal mengajar hari ini: ${isi}/${ajar.length} terisi. <a href="#jurnal">Isi jurnal & presensi</a></p>`); }
+  if ('rapat' in S.d) live('rapat').filter(r => r.tanggal === t).forEach(r => { const ikut = pesertaRapat(r).some(g => g.id === S.id), h = hadirRapat(r.id)[S.id]; if (ikut && !(h && h.status)) bag.push(`<div class="note">Hari ini ada rapat <b>${esc(r.acara)}</b> pukul ${esc(r.mulai)} di ${esc(r.tempat)}. <a href="#rapat">Isi kehadiran</a></div>`); });
   if (ajar.length) bag.push(`<p class="small">Jadwal mengajar Anda hari ini (${esc(h)}): ${ajar.map(x => `<b>${x.jam}</b> ${esc(rbN[x.rombelId] || '')} ${esc(kodeMapel(x.mapelId))}`).join(' · ')}</p>`);
   if (lihatSemua && (P.length || G.length)) bag.push(`<p class="small">Hari ini: ${G.length} guru tidak hadir · ${ST_SIS.map(([k, l]) => `${P.filter(x => x.status === k).length} ${l.toLowerCase()}`).join(', ')}. <a href="#piket">Rincian</a></p>`);
   return bag.join('');

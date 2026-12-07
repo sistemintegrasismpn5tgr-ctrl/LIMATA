@@ -57,6 +57,8 @@ const TABLES = {
   kokTema:   ['id', 'tp', 'sem', 'tema', 'judul', 'jenjang', 'fasilitator', 'mulai', 'selesai', 'dimensi', 'hapus'],
   kokNilai:  ['id', 'temaId', 'siswaId', 'data', 'catatan', 'hapus'],
   nilai:     ['id', 'tp', 'sem', 'rombelId', 'mapelId', 'guruId', 'data', 'hapus'],
+  rapat:     ['id', 'tanggal', 'mulai', 'selesai', 'tempat', 'acara', 'pimpinan', 'peserta', 'notulen', 'hapus'],
+  hadirRapat: ['id', 'rapatId', 'userId', 'status', 'waktu', 'oleh', 'hapus'],
   rpel:      ['id', 'status', 'anakKe', 'alamatSiswa', 'telp', 'asal', 'ayah', 'ibu', 'alamatOrtu', 'telpOrtu', 'kerjaAyah', 'kerjaIbu', 'wali', 'alamatWali', 'telpWali', 'kerjaWali', 'hapus'],
   pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
   config:    ['id', 'value'],
@@ -112,6 +114,8 @@ const TULIS = {
   kokTema: ['Kurikulum'],
   kokNilai: ['Kurikulum', 'Guru', 'Wali Kelas'],
   nilai: ['Guru', 'Kurikulum', 'Wali Kelas'],
+  rapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'],
+  hadirRapat: PERAN,
   rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'],
   config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
 };
@@ -379,6 +383,7 @@ function ambil_(siapa) {
     supervisi: punya('Admin Sistem') || punya('Kurikulum') || punya('Kepala Sekolah') ? baca_('supervisi') : baca_('supervisi').filter(function (x) { return x.guruId === siapa.id; }),
     kalender: baca_('kalender'), ujian: baca_('ujian'), ekskul: baca_('ekskul'), anggotaEks: baca_('anggotaEks'), presEks: baca_('presEks'), proker: baca_('proker'),
     kokTema: baca_('kokTema'), kokNilai: baca_('kokNilai'), nilai: baca_('nilai'),
+    rapat: baca_('rapat'), hadirRapat: baca_('hadirRapat'),
     kas: punya('Humas') || punya('Petugas Kas') || punya('Pemeriksa Kas') || punya('Kepala Sekolah') ? baca_('kas') : [],
     /* catatan BK rahasia: isi hanya untuk BK & Kepala Sekolah; Admin hanya melihat data pokok untuk membantu mencari/merapikan */
     bk: punya('BK') || punya('Kepala Sekolah') ? baca_('bk') : punya('Admin Sistem') ? baca_('bk').map(function (r) { return { id: r.id, tp: r.tp, tanggal: r.tanggal, siswaId: r.siswaId, kelas: r.kelas, layanan: r.layanan, status: r.status, konselor: r.konselor, hapus: r.hapus, rahasia: '1' }; }) : [],

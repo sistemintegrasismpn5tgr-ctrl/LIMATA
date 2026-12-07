@@ -2,6 +2,9 @@
 
 Daftar fitur dari aplikasi dan dokumen lain milik Ibu Devy yang **belum ada** di LIMATA (dicek 8 Desember 2026). Centang bila sudah dikerjakan.
 
+## Sudah dikerjakan
+- [x] **Daftar hadir rapat** (8 Des 2026): blanko kosong, berisi nama urut DUK, dan centang langsung di aplikasi (petugas atau peserta sendiri) + notulen.
+
 ## Dari Sistem Wakasek Kurikulum
 - [ ] **Surat Tugas**: buat surat tugas (dinas luar, pengawas, korektor, pendamping lomba) dengan nomor otomatis, plus arsip surat tugas.
 - [ ] **SK Tim & Kepanitiaan** (umum): isi SK + Lampiran I susunan tim + Lampiran II uraian tugas, untuk tim selain SK pembagian tugas (mis. SSK, GSS/UKS, panitia LCC).

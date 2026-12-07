@@ -1,0 +1,77 @@
+/* ===== RAPAT: daftar hadir (blanko kosong, terisi urut DUK, centang di aplikasi) & notulen ===== */
+const ST_RAPAT = ['Hadir', 'Izin', 'Sakit', 'Dinas Luar', 'Tanpa Keterangan'];
+const bisaRapat = () => isAdmin() || has('Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras');
+/* peserta urut DUK: kepala sekolah, guru (DUK), lalu tendik (DUK) */
+function pesertaDUK(lingkup) { const D = dukData(); return lingkup === 'guru' ? D.pend : lingkup === 'tendik' ? D.tend : [...D.pend, ...D.tend]; }
+function pesertaRapat(r) { let p = r.peserta || 'semua'; if (['semua', 'guru', 'tendik'].includes(p)) return pesertaDUK(p); let ids = []; try { ids = JSON.parse(p); } catch (e) { } const all = pesertaDUK('semua'); return all.filter(g => ids.includes(g.id)); }
+const hadirRapat = rid => { const m = {}; live('hadirRapat').filter(h => h.rapatId === rid).forEach(h => m[h.userId] = h); return m; };
+VIEWS.rapat = el => {
+  if (perluGS(el, 'rapat')) return;
+  const w = bisaRapat(), R = live('rapat').sort((a, b) => String(b.tanggal).localeCompare(a.tanggal) || String(b.mulai).localeCompare(a.mulai)); let id = LS.get('rpSel', ''); const r = R.find(x => x.id === id) || R[0];
+  el.innerHTML = `<div class="sheet"><span class="pill">Rapat & daftar hadir</span>
+   <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn" id="raK">Cetak blanko daftar hadir kosong</button><button class="btn" id="raD">Cetak daftar hadir berisi nama (urut DUK)</button>${w ? '<button class="btn pri" id="raN">+ Rapat baru (centang di aplikasi)</button>' : ''}</div>
+   ${R.length ? `<div class="chips" id="raL" style="margin-bottom:10px">${R.slice(0, 30).map(x => `<button class="chip ${r && x.id === r.id ? 'on' : ''}" data-k="${x.id}">${tgl2(x.tanggal)} · ${esc(x.acara)}</button>`).join('')}</div><div id="raB"></div>` : '<p class="mut">Belum ada rapat yang dicatat di aplikasi.</p>'}</div>`;
+  $('#raK').onclick = () => rapatCetakDialog('kosong'); $('#raD').onclick = () => rapatCetakDialog('nama');
+  $('#raN') && ($('#raN').onclick = () => rapatForm(null));
+  $('#raL') && ($('#raL').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('rpSel', b.dataset.k); render(); } });
+  if (r) rapatDetail($('#raB'), r, w);
+};
+function rapatForm(r) { const o = r || { tanggal: todayISO(), mulai: '13.00', selesai: '', tempat: 'Ruang Rapat', acara: '', pimpinan: cfg('kepsek'), peserta: 'semua' };
+  const lingkup = ['semua', 'guru', 'tendik'].includes(o.peserta) ? o.peserta : 'pilih'; let ids = []; try { ids = JSON.parse(o.peserta); } catch (e) { }
+  dialog(`<h2 data-wide>${r ? 'Ubah' : 'Rapat baru'}</h2><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+    <label class="f" style="grid-column:1/-1">Acara / agenda rapat<input id="rfA" value="${esc(o.acara)}" placeholder="mis. Rapat dinas awal semester"></label><label class="f">Tanggal<input type="date" id="rfT" value="${esc(o.tanggal)}"></label><label class="f">Mulai<input id="rfM" value="${esc(o.mulai)}"></label><label class="f">Selesai<input id="rfS" value="${esc(o.selesai)}"></label><label class="f">Tempat<input id="rfP" value="${esc(o.tempat)}"></label><label class="f">Pimpinan rapat<input id="rfK" value="${esc(o.pimpinan)}"></label>
+    <label class="f">Peserta<select id="rfL">${optHtml([['semua', 'Semua guru & tendik'], ['guru', 'Guru saja'], ['tendik', 'Tendik saja'], ['pilih', 'Pilih sendiri']], lingkup)}</select></label></div>
+   <div id="rfPilih" class="pick" style="max-height:30vh;display:${lingkup === 'pilih' ? 'grid' : 'none'};grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin-top:8px">${pesertaDUK('semua').map(g => `<label><input type="checkbox" data-rp="${g.id}" ${ids.includes(g.id) ? 'checked' : ''}> <span>${esc(g.nama)}</span></label>`).join('')}</div>
+   <div class="btns" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="rfX">Batal</button><button class="btn pri" id="rfOk">Simpan</button></div>`, close => {
+    $('#rfL').onchange = e => { $('#rfPilih').style.display = e.target.value === 'pilih' ? 'grid' : 'none'; }; $('#rfX').onclick = close;
+    $('#rfOk').onclick = () => { const a = $('#rfA').value.trim(); if (!a) { toast('Isi acara rapat'); return; } const L = $('#rfL').value, p = L === 'pilih' ? JSON.stringify([...document.querySelectorAll('[data-rp]:checked')].map(c => c.dataset.rp)) : L; close();
+      const id = r ? r.id : uid('ra'); upsertLocal('rapat', [Object.assign({ id, notulen: '', hapus: '' }, r || {}, { acara: a, tanggal: $('#rfT').value || todayISO(), mulai: $('#rfM').value.trim(), selesai: $('#rfS').value.trim(), tempat: $('#rfP').value.trim(), pimpinan: $('#rfK').value.trim(), peserta: p })], { undoLabel: r ? 'ubah rapat' : 'rapat baru' }); LS.set('rpSel', id); render(); }; }); }
+function rapatDetail(el, r, w) {
+  const P = pesertaRapat(r), H = hadirRapat(r.id), n = s => P.filter(g => (H[g.id] || {}).status === s).length, belum = P.filter(g => !(H[g.id] || {}).status).length, saya = P.find(g => g.id === S.id);
+  el.innerHTML = `<div class="card" style="--c:#fff;--cd:var(--line)"><div class="row" style="justify-content:space-between"><div><b style="font-size:1.05rem">${esc(r.acara)}</b><div class="small mut">${esc(tglID(r.tanggal))} · ${esc(r.mulai)}${r.selesai ? '–' + esc(r.selesai) : ''} · ${esc(r.tempat)} · pimpinan ${esc(r.pimpinan || '-')}</div></div>
+    <div class="btns">${w ? '<button class="btn sm" id="rdU">Ubah</button><button class="btn sm" id="rdH">Hapus</button>' : ''}<button class="btn sm pri" id="rdC">Cetak daftar hadir</button><button class="btn sm" id="rdX">Excel</button></div></div>
+    ${saya && !w ? `<div class="note" style="margin-top:8px">Kehadiran Anda: <b>${esc((H[S.id] || {}).status || 'belum diisi')}</b> ${r.tanggal === todayISO() && !(H[S.id] || {}).status ? '<button class="btn sm pri" id="rdSaya">Saya hadir</button>' : ''}</div>` : ''}
+    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:10px 0">${ST_RAPAT.map(s => `<div class="stat"><b>${n(s)}</b><span>${s.toLowerCase()}</span></div>`).join('')}<div class="stat"><b${belum ? ' style="color:var(--bad)"' : ''}>${belum}</b><span>belum diisi</span></div></div>
+    ${w ? '<div class="btns" style="margin-bottom:6px"><button class="btn sm" id="rdAll">Tandai semua yang belum diisi: Hadir</button></div>' : ''}
+    <div class="scroll" style="max-height:52vh"><table><thead><tr><th>No</th><th>Nama / NIP</th><th>Jabatan</th><th>Kehadiran</th><th>Waktu</th></tr></thead><tbody>
+    ${P.map((g, i) => { const h = H[g.id] || {}; return `<tr><td>${i + 1}</td><td><b>${esc(g.nama)}</b><div class="small mut">${esc(g.nip || '-')}</div></td><td class="small">${esc(g.jabatan || g.jabatanAkun || '')}</td><td style="white-space:nowrap">${w ? ST_RAPAT.map(s => `<button class="chip ${h.status === s ? 'on' : ''}" data-rh="${g.id}" data-s="${s}" style="padding:4px 8px;font-size:.75rem">${s === 'Tanpa Keterangan' ? 'TK' : s === 'Dinas Luar' ? 'DL' : s}</button>`).join(' ') : `<span class="tag ${h.status === 'Hadir' ? 'ok' : h.status ? 'wait' : ''}">${esc(h.status || '–')}</span>`}</td><td class="small mut">${esc(h.waktu || '')}</td></tr>`; }).join('')}</tbody></table></div>
+    <label class="f" style="margin-top:10px">Notulen / hasil rapat<textarea id="rdN" rows="6" ${w ? '' : 'disabled'} placeholder="Pokok bahasan, keputusan, tindak lanjut…">${esc(r.notulen || '')}</textarea></label>${r.notulen || w ? '<button class="btn sm" id="rdNc" style="margin-top:6px">Cetak notulen (F4)</button>' : ''}</div>`;
+  const waktu = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  $('#rdC').onclick = () => pratinjau('Daftar hadir rapat', [gDaftarHadir({ judul: r.acara, tanggal: r.tanggal, waktu: `${r.mulai}${r.selesai ? ' – ' + r.selesai : ''} WIB`, tempat: r.tempat, pimpinan: r.pimpinan, peserta: P, hadir: H })], { xlsx: () => rapatExcel(r, P, H) });
+  $('#rdX').onclick = () => rapatExcel(r, P, H);
+  $('#rdNc') && ($('#rdNc').onclick = () => pratinjau('Notulen rapat', [gNotulen(r, P, H)]));
+  $('#rdSaya') && ($('#rdSaya').onclick = () => { upsertLocal('hadirRapat', [{ id: r.id + '|' + S.id, rapatId: r.id, userId: S.id, status: 'Hadir', waktu: waktu(), oleh: S.nama, hapus: '' }], { undoLabel: 'isi kehadiran rapat' }); render(); toast('Kehadiran tercatat', true); });
+  if (!w) return;
+  $('#rdU').onclick = () => rapatForm(r); $('#rdH').onclick = () => { upsertLocal('rapat', [Object.assign({}, r, { hapus: '1' })], { undoLabel: 'hapus rapat' }); LS.set('rpSel', ''); render(); };
+  el.querySelectorAll('[data-rh]').forEach(b => b.onclick = () => { const uidG = b.dataset.rh, s = b.dataset.s, lama = H[uidG], batal = lama && lama.status === s;
+    upsertLocal('hadirRapat', [{ id: r.id + '|' + uidG, rapatId: r.id, userId: uidG, status: batal ? '' : s, waktu: batal ? '' : waktu(), oleh: S.nama, hapus: batal ? '1' : '' }], { undoLabel: 'kehadiran ' + userName(uidG) }); render(); });
+  $('#rdAll').onclick = () => { const rows = P.filter(g => !(H[g.id] || {}).status).map(g => ({ id: r.id + '|' + g.id, rapatId: r.id, userId: g.id, status: 'Hadir', waktu: waktu(), oleh: S.nama, hapus: '' })); if (!rows.length) return; upsertLocal('hadirRapat', rows, { undoLabel: `tandai ${rows.length} hadir` }); render(); };
+  $('#rdN').onchange = e => { upsertLocal('rapat', [Object.assign({}, r, { notulen: e.target.value })], { undoLabel: 'ubah notulen' }); toast('Tersimpan', true); };
+}
+function rapatExcel(r, P, H) { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[`DAFTAR HADIR ${r.acara}`], [tglID(r.tanggal) + ' · ' + r.tempat], [], ['No', 'Nama', 'NIP', 'Jabatan', 'Kehadiran', 'Waktu'], ...P.map((g, i) => [i + 1, g.nama, g.nip || '', g.jabatan || g.jabatanAkun || '', (H[g.id] || {}).status || '', (H[g.id] || {}).waktu || ''])]), 'Daftar hadir'); saveFile(`Daftar Hadir ${r.acara} ${r.tanggal}.xlsx`, xlsxBlob(wb)); }
+/* blanko: kosong (baris kosong), nama (urut DUK, tanda tangan zig-zag), atau hasil centang aplikasi */
+function gDaftarHadir(o) {
+  const P = o.peserta || [], kosong = !P.length, n = kosong ? (o.baris || 40) : P.length, H = o.hadir;
+  const rows = Array.from({ length: n }, (_, i) => { const g = P[i] || {}, st = H ? (H[g.id] || {}).status : '', ttd = `<td style="padding-left:${i % 2 ? '24mm' : '2mm'}">${i + 1}.${H && st && st !== 'Hadir' ? ` <i style="font-size:9pt">(${esc(st)})</i>` : ''}</td>`;
+    return `<tr><td class="c">${i + 1}</td><td class="nm">${kosong ? '' : `${fitNama(g.nama, 36, 11)}<br><span class="np">NIP. ${esc(g.nip || '-')}</span>`}</td><td>${kosong ? '' : esc(g.jabatan || g.jabatanAkun || '')}</td>${ttd}</tr>`; }).join('');
+  const info = [['Hari, tanggal', o.tanggal ? tglID(o.tanggal) : ''], ['Waktu', o.waktu || ''], ['Tempat', o.tempat || ''], ['Acara', o.judul || '']];
+  const nH = H ? P.filter(g => (H[g.id] || {}).status === 'Hadir').length : null;
+  return halaman(`${kopImg()}<p class="jd">DAFTAR HADIR RAPAT</p><div style="height:6px"></div>
+   <table class="lmp" style="font-size:12pt">${info.map(([a, b]) => `<tr><td style="width:35mm">${a}</td><td>:</td><td>${esc(b) || '…………………………………………………………'}</td></tr>`).join('')}</table>
+   <table class="t dh" style="margin-top:8px"><colgroup><col style="width:10mm"><col style="width:${kosong ? 70 : 78}mm"><col style="width:${kosong ? 45 : 37}mm"><col></colgroup><thead><tr><th>NO</th><th>NAMA${kosong ? '' : ' / NIP'}</th><th>JABATAN</th><th>TANDA TANGAN</th></tr></thead><tbody>${rows}</tbody></table>
+   ${nH != null ? `<p style="font-size:11pt;margin-top:4px">Hadir ${nH} dari ${P.length} orang (${ST_RAPAT.slice(1).map(s => `${s.toLowerCase()} ${P.filter(g => (H[g.id] || {}).status === s).length}`).join(', ')}).</p>` : ''}
+   <div class="ttd1"><div>${esc(cfg('kota') || 'Tangerang')}, ${o.tanggal ? esc(new Date(o.tanggal + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })) : '……………………'}<br>${o.pimpinan && o.pimpinan !== cfg('kepsek') ? 'Pimpinan Rapat,' : 'Kepala Sekolah,'}<div class="sp"></div>${esc(o.pimpinan || cfg('kepsek') || '……………………………………')}${!o.pimpinan || o.pimpinan === cfg('kepsek') ? `<br>NIP. ${esc(cfg('nipKepsek') || '')}` : ''}</div></div>`);
+}
+function rapatCetakDialog(jenis) {
+  dialog(`<h2>${jenis === 'kosong' ? 'Blanko daftar hadir kosong' : 'Daftar hadir berisi nama (urut DUK)'}</h2><p class="small mut">Isian di bawah boleh dikosongkan; akan tercetak titik-titik untuk ditulis tangan.</p>
+   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px"><label class="f" style="grid-column:1/-1">Acara<input id="cdA"></label><label class="f">Tanggal<input type="date" id="cdT"></label><label class="f">Waktu<input id="cdW" placeholder="mis. 13.00 WIB – selesai"></label><label class="f">Tempat<input id="cdP"></label>
+    ${jenis === 'kosong' ? '<label class="f">Jumlah baris<input id="cdN" type="number" value="40" min="5" max="150"></label>' : `<label class="f">Peserta<select id="cdL">${optHtml([['semua', 'Semua guru & tendik'], ['guru', 'Guru saja'], ['tendik', 'Tendik saja']], 'semua')}</select></label>`}</div>
+   <div class="btns" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="cdX">Batal</button><button class="btn pri" id="cdOk">Lihat & cetak</button></div>`, close => {
+    $('#cdX').onclick = close; $('#cdOk').onclick = () => { const o = { judul: $('#cdA').value.trim(), tanggal: $('#cdT').value, waktu: $('#cdW').value.trim(), tempat: $('#cdP').value.trim(), pimpinan: cfg('kepsek') }; if (jenis === 'kosong') o.baris = Math.min(150, Math.max(5, nNum($('#cdN').value) || 40)); else o.peserta = pesertaDUK($('#cdL').value); close();
+      pratinjau('Daftar hadir rapat', [gDaftarHadir(o)]); }; });
+}
+function gNotulen(r, P, H) { const nH = P.filter(g => (H[g.id] || {}).status === 'Hadir').length;
+  return halaman(`${kopImg()}<p class="jd">NOTULEN RAPAT</p><div style="height:6px"></div><table class="lmp" style="font-size:12pt">${[['Acara', r.acara], ['Hari, tanggal', tglID(r.tanggal)], ['Waktu', `${r.mulai}${r.selesai ? ' – ' + r.selesai : ''} WIB`], ['Tempat', r.tempat], ['Pimpinan rapat', r.pimpinan], ['Peserta', `${nH} orang hadir dari ${P.length} undangan`]].map(([a, b]) => `<tr><td style="width:38mm">${a}</td><td>:</td><td>${esc(b || '')}</td></tr>`).join('')}</table>
+   <p style="font-size:12pt;margin-top:10px"><b>Hasil rapat:</b></p><div style="font-size:12pt;white-space:pre-line;text-align:justify;min-height:120mm">${esc(r.notulen || '')}</div>`
+   + ttdDua('Notulis,', '', '', `${esc(cfg('kota') || 'Tangerang')}, ${esc(new Date(r.tanggal + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }))}<br>Pimpinan Rapat,`, r.pimpinan, r.pimpinan === cfg('kepsek') ? cfg('nipKepsek') : ''));
+}
