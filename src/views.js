@@ -21,6 +21,9 @@ const MENU = [
   { k: 'bk', t: 'Layanan BK (rahasia)', r: ['BK', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Sarana & layanan' },
   { k: 'sarpras', t: 'Sarpras, Lab & Perpustakaan', r: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
+  { sep: 'Humas' },
+  { k: 'kas', t: 'Kas Humas (input)', r: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah'], kunci: 1 },
+  { k: 'kaslap', t: 'Laporan & Grafik Kas', r: ['Kepala Sekolah'], kunci: 1 },
   { sep: 'Bidang' },
   { k: 'surat-tu', t: 'Register Surat TU', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'b-tu', t: 'Tata Usaha', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
@@ -38,11 +41,12 @@ const MENU = [
 ];
 const VIEWS = {};
 let cur = 'beranda';
-const boleh = k => k === 'beranda' || isAdmin() || MENU.some(m => m.k === k && has(...m.r));
+const lihatMenu = m => m.kunci ? has(...m.r) : isAdmin() || has(...m.r);
+const boleh = k => k === 'beranda' || MENU.some(m => m.k === k && lihatMenu(m));
 function startApp() {
   $('#login').hidden = true; $('#app').hidden = false;
   let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
-  MENU.forEach(m => { if (m.sep) { sep = m.sep; return; } if (!isAdmin() && !has(...m.r)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${m.t}</a>`; });
+  MENU.forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${m.t}</a>`; });
   $('#nav').innerHTML = html;
   $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Lihat sebagai<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
   $('#asSel') && ($('#asSel').onchange = e => { S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });

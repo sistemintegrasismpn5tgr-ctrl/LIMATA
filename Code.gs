@@ -41,6 +41,7 @@ const TABLES = {
   presensi:  ['id', 'tanggal', 'siswaId', 'kelas', 'status', 'jam', 'ket', 'pencatat', 'hapus'],
   absenGuru: ['id', 'tanggal', 'guruId', 'status', 'ket', 'pencatat', 'hapus'],
   pengganti: ['id', 'tanggal', 'hari', 'jam', 'rombelId', 'mapelId', 'guruId', 'tugas', 'penggantiId', 'ket', 'hapus'],
+  kas:       ['id', 'tanggal', 'dana', 'arah', 'kategori', 'uraian', 'kelas', 'jumlah', 'bukti', 'pencatat', 'status', 'pemeriksa', 'batch', 'hapus'],
   rpel:      ['id', 'status', 'anakKe', 'alamatSiswa', 'telp', 'asal', 'ayah', 'ibu', 'alamatOrtu', 'telpOrtu', 'kerjaAyah', 'kerjaIbu', 'wali', 'alamatWali', 'telpWali', 'kerjaWali', 'hapus'],
   pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
   config:    ['id', 'value'],
@@ -80,6 +81,7 @@ const TULIS = {
   presensi: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'],
   absenGuru: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'],
   pengganti: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'],
+  kas: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah'],
   rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'],
   config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
 };
@@ -127,6 +129,7 @@ function handle_(p) {
       case 'upsert': {
         const t = p.table, rows = p.rows || [];
         if (!TULIS[t]) throw new Error('Tabel tidak boleh diubah dari aplikasi');
+        if (t === 'kas' && !TULIS.kas.some(punya)) throw new Error('Kas Humas hanya diubah oleh Humas, Petugas Kas, Pemeriksa Kas, atau Kepala Sekolah');
         if (t === 'bk' && !punya('BK')) throw new Error('Catatan BK hanya bisa diubah oleh Guru BK');
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
@@ -323,6 +326,8 @@ function ambil_(siapa) {
     presensi: baca_('presensi'),
     absenGuru: baca_('absenGuru'),
     pengganti: baca_('pengganti'),
+    /* keuangan Humas: hanya peran kas & Kepala Sekolah (Admin Sistem tidak otomatis bisa membaca) */
+    kas: punya('Humas') || punya('Petugas Kas') || punya('Pemeriksa Kas') || punya('Kepala Sekolah') ? baca_('kas') : [],
     /* catatan BK rahasia: isi hanya untuk BK & Kepala Sekolah; Admin hanya melihat data pokok untuk membantu mencari/merapikan */
     bk: punya('BK') || punya('Kepala Sekolah') ? baca_('bk') : punya('Admin Sistem') ? baca_('bk').map(function (r) { return { id: r.id, tp: r.tp, tanggal: r.tanggal, siswaId: r.siswaId, kelas: r.kelas, layanan: r.layanan, status: r.status, konselor: r.konselor, hapus: r.hapus, rahasia: '1' }; }) : [],
     rpel: baca_('rpel'),
