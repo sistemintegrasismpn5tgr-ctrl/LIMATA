@@ -38,6 +38,7 @@ const userName = id => ((S.d.users || []).find(u => u.id === id) || {}).nama || 
 
 /* ===== Server ===== */
 async function api(action, body = {}) {
+  if (S.as) return {ok:false,error:'Mode pratinjau: tindakan server diblokir.'};
   if (!S.url) throw new Error('Alamat server belum diisi');
   const r = await fetch(S.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, user: S.user, pin: S.pin }, body)), redirect: 'follow' });
   if (!r.ok) throw new Error('Server menjawab ' + r.status);
@@ -48,6 +49,7 @@ async function api(action, body = {}) {
 let Q = {}, flushing = false, flushT = null;
 const qKey = () => 'queue_' + (S.id || 'x');
 function upsertLocal(t, rows, { undoLabel } = {}) {
+  if (S.as) { toast('Mode pratinjau: perubahan tidak disimpan.'); return; }
   const list = S.d[t] = S.d[t] || [], prev = [];
   rows.forEach(r => { const i = list.findIndex(x => x.id === r.id); if (i >= 0) { prev.push(JSON.parse(JSON.stringify(list[i]))); list[i] = r; } else { prev.push({ id: r.id, __new: true }); list.push(r); } });
   if (undoLabel) pushUndo(undoLabel, () => { const back = prev.map(p => p.__new ? Object.assign({}, rows.find(r => r.id === p.id), { hapus: '1' }) : p); upsertLocal(t, back); });
@@ -56,7 +58,7 @@ function upsertLocal(t, rows, { undoLabel } = {}) {
 function scheduleFlush(ms) { clearTimeout(flushT); flushT = setTimeout(flush, ms); }
 const pending = () => Object.values(Q).reduce((s, o) => s + Object.keys(o).length, 0);
 async function flush() {
-  if (flushing) return; const ts = Object.keys(Q).filter(t => Object.keys(Q[t]).length); if (!ts.length) { setSync(); return; }
+  if (S.as || flushing) return; const ts = Object.keys(Q).filter(t => Object.keys(Q[t]).length); if (!ts.length) { setSync(); return; }
   flushing = true; setSync('busy');
   try {
     for (const t of ts) {
@@ -78,7 +80,7 @@ window.addEventListener('beforeunload', e => { if (pending()) { e.preventDefault
 const UNDO = [];
 function pushUndo(label, fn) { UNDO.push({ label, fn }); if (UNDO.length > 50) UNDO.shift(); updUndo(); }
 function updUndo() { const b = $('#undoBtn'), u = UNDO[UNDO.length - 1]; if (!b) return; b.disabled = !u; b.title = u ? 'Urungkan: ' + u.label : ''; }
-function doUndo() { const u = UNDO.pop(); updUndo(); if (!u) return; u.fn(); render(); toast('Dibatalkan: ' + u.label); }
+function doUndo() { if (S.as) { toast('Keluar dari pratinjau untuk mengurungkan perubahan.'); return; } const u = UNDO.pop(); updUndo(); if (!u) return; u.fn(); render(); toast('Dibatalkan: ' + u.label); }
 let toastT;
 function toast(msg, undo) { $('#toastMsg').textContent = msg; $('#toastBtn').hidden = !undo || !UNDO.length; $('#toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('show'), undo ? 7000 : 4200); }
 function dialog(html, bind) { $('#dlgBody').innerHTML = html; $('#dlgBody').style.maxWidth = html.includes('data-wide') ? '920px' : ''; $('#dlg').classList.add('show'); const close = () => { $('#dlg').classList.remove('show'); }; bind && bind(close); return close; }
