@@ -1920,6 +1920,7 @@ function skTeks() {
       upsertLocal('config', [{ id: 'skTeks', value: JSON.stringify(o) }], { undoLabel: 'ubah teks SK' }); toast('Tersimpan', true); });
   });
 }
+const perluGS = (el, t) => { if (S.d && t in S.d) return false; el.innerHTML = `<div class="sheet"><p class="note">Menu ini butuh <b>Code.gs versi terbaru</b> di Apps Script. Isian belum bisa disimpan sampai Code.gs diperbarui (Terapkan → Kelola penerapan → Edit → Versi baru), lalu buka ulang LIMATA dengan Ctrl+F5.</p></div>`; return true; };
 /* ===== KURIKULUM: JADWAL PELAJARAN (anti-bentrok, susun otomatis, cetak F4) ===== */
 const HARI_ALL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const JW_DEF = { hari: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'], durasi: 40,
@@ -1954,6 +1955,7 @@ function jdTarget() { const T = {}; tugasAktif().forEach(t => { const k = t.romb
 function jdTerpasang() { const P = {}; jadwalAktif().forEach(x => { const k = x.rombelId + '|' + x.guruId + '|' + x.mapelId; P[k] = (P[k] || 0) + 1; }); return P; }
 
 VIEWS.jadwal = el => {
+  if (perluGS(el, 'jadwal')) return;
   const rb = rombelTP(), w = can('jadwal');
   if (!rb.length || !tugasAktif().length) { el.innerHTML = '<div class="sheet"><p class="mut">Jadwal disusun dari <a href="#tugas">Pembagian Tugas</a>. Lengkapi rombel dan pembagian tugas semester ini dulu.</p></div>'; return; }
   const TAB = [['kelas', 'Per kelas'], ['guru', 'Per guru'], ['harian', 'Rekap harian'], ['cek', 'Bentrok & kekurangan'], ['susun', 'Susun otomatis'], ['waktu', 'Waktu pelajaran'], ['cetak', 'Cetak & Excel']];
@@ -2122,6 +2124,7 @@ const paPct = gid => { const I = paItems(), { it } = paGet(gid); return I.length
 function paSimpan(gid, ubah, label) { const P = paGet(gid), it = Object.assign({}, P.it), o = { it, cat: P.cat }; ubah(o);
   upsertLocal('perangkat', [Object.assign({ id: paId(gid), tp: tpAktif(), sem: semAktif(), guruId: gid }, P.r || {}, { items: JSON.stringify(o.it), catatan: o.cat, hapus: '' })], { undoLabel: label }); toast('Tersimpan', true); }
 VIEWS.perangkat = el => {
+  if (perluGS(el, 'perangkat')) return;
   const I = paItems(), w = can('perangkat'), semua = w || has('Kepala Sekolah', 'Kurikulum'), gs = guruList().filter(g => semua || g.id === S.id);
   const avg = gs.length ? Math.round(gs.reduce((a, g) => a + paPct(g.id), 0) / gs.length) : 0, lengkap = gs.filter(g => paPct(g.id) === 100).length;
   el.innerHTML = `<div class="sheet"><span class="pill">Perangkat pembelajaran · TP ${esc(tpAktif())} · Semester ${esc(semAktif())}</span>
@@ -2158,6 +2161,7 @@ function sknBuatRows(nama, ket) { const sid = 'k' + Date.now().toString(36), s =
   return Array.from({ length: n }, (_, i) => ({ id: sid + '#' + i, sid, tp: tpAktif(), sem: semAktif(), nama: i ? '' : nama, ket: i ? '' : ket, urut: String(i), data: s.slice(i * SK_CH, (i + 1) * SK_CH), hapus: '' })); }
 function sknRingkas(d) { if (!d) return '–'; const jp = (d.tugas || []).reduce((a, r) => a + nNum(r[4]), 0); return `${(d.tugas || []).length} tugas mengajar · ${jp} JP · ${(d.tt || []).length} tugas tambahan · ${(d.jadwal || []).length} JP jadwal`; }
 VIEWS.skenario = el => {
+  if (perluGS(el, 'skenario')) return;
   const L = sknList(), w = can('skenario') && can('tugas');
   el.innerHTML = `<div class="sheet"><span class="pill">Cadangan &amp; skenario · TP ${esc(tpAktif())} · Semester ${esc(semAktif())}</span>
    <p class="small" style="margin-top:10px">Cadangan menyimpan salinan <b>Pembagian Tugas, Tugas Tambahan, dan Jadwal Pelajaran</b> semester ini. Pakai untuk menyiapkan rencana lain (mis. "Januari 2027 – guru IPA bertambah"), membandingkannya, lalu membuka yang dipilih. Data siswa, guru, nilai, dan SK tidak ikut berubah.</p>
