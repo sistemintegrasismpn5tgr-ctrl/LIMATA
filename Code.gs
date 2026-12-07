@@ -1,6 +1,7 @@
 /**
  * BACKEND LIMATA — Sistem Informasi Terintegrasi SMP Negeri 5 Tangerang
  * Tahap 1: data induk (siswa, pegawai, rombel, mapel) + akun & peran per bidang.
+ * Tahap 3–4: kesiswaan (tata tertib, prestasi), BK rahasia, sarpras/lab/perpustakaan.
  * Tahap 2 (sebagian): pembagian tugas, analisis beban kerja, jadwal pelajaran, perangkat pembelajaran, cadangan/skenario.
  * Admin Sistem dapat mengakses dan mengubah semua data; semua tindakan tercatat di log.
  *
@@ -33,6 +34,10 @@ const TABLES = {
   tatib:     ['id', 'tp', 'tanggal', 'jam', 'siswaId', 'kelas', 'jenis', 'poin', 'ket', 'pencatat', 'status', 'verifikator', 'hapus'],
   prestasi:  ['id', 'tp', 'tanggal', 'siswaId', 'kelas', 'lomba', 'bidang', 'tingkat', 'juara', 'penyelenggara', 'ket', 'pencatat', 'status', 'verifikator', 'hapus'],
   bk:        ['id', 'tp', 'tanggal', 'siswaId', 'kelas', 'layanan', 'masalah', 'tindak', 'status', 'konselor', 'hapus'],
+  aset:      ['id', 'unit', 'kode', 'nama', 'kategori', 'lokasi', 'jumlah', 'baik', 'rusakRingan', 'rusakBerat', 'tahun', 'sumber', 'ket', 'hapus'],
+  pinjam:    ['id', 'unit', 'asetId', 'peminjamJenis', 'peminjamId', 'peminjamNama', 'kelas', 'jumlah', 'tglPinjam', 'tglKembali', 'tglDikembalikan', 'status', 'ket', 'hapus'],
+  kerusakan: ['id', 'unit', 'asetId', 'tanggal', 'pelapor', 'uraian', 'tingkat', 'status', 'tindak', 'hapus'],
+  kunjungan: ['id', 'tanggal', 'siswaId', 'kelas', 'keperluan', 'hapus'],
   rpel:      ['id', 'status', 'anakKe', 'alamatSiswa', 'telp', 'asal', 'ayah', 'ibu', 'alamatOrtu', 'telpOrtu', 'kerjaAyah', 'kerjaIbu', 'wali', 'alamatWali', 'telpWali', 'kerjaWali', 'hapus'],
   pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
   config:    ['id', 'value'],
@@ -65,6 +70,10 @@ const TULIS = {
   tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'],
   prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'],
   bk: ['BK'],
+  aset: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'],
+  pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'],
+  kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'],
+  kunjungan: ['Perpustakaan'],
   rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'],
   config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
 };
@@ -301,6 +310,10 @@ function ambil_(siapa) {
     perangkat: baca_('perangkat'),
     tatib: baca_('tatib'),
     prestasi: baca_('prestasi'),
+    aset: baca_('aset'),
+    pinjam: baca_('pinjam'),
+    kerusakan: baca_('kerusakan'),
+    kunjungan: baca_('kunjungan'),
     /* catatan BK rahasia: isi hanya untuk BK & Kepala Sekolah; Admin hanya melihat data pokok untuk membantu mencari/merapikan */
     bk: punya('BK') || punya('Kepala Sekolah') ? baca_('bk') : punya('Admin Sistem') ? baca_('bk').map(function (r) { return { id: r.id, tp: r.tp, tanggal: r.tanggal, siswaId: r.siswaId, kelas: r.kelas, layanan: r.layanan, status: r.status, konselor: r.konselor, hapus: r.hapus, rahasia: '1' }; }) : [],
     rpel: baca_('rpel'),

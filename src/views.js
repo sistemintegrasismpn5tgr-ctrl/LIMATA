@@ -18,6 +18,8 @@ const MENU = [
   { sep: 'Kesiswaan & BK' },
   { k: 'kesiswaan', t: 'Tata Tertib & Prestasi', r: ['Kesiswaan', 'OSIS', 'BK', 'Wali Kelas', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'bk', t: 'Layanan BK (rahasia)', r: ['BK', 'Kepala Sekolah', 'Admin Sistem'] },
+  { sep: 'Sarana & layanan' },
+  { k: 'sarpras', t: 'Sarpras, Lab & Perpustakaan', r: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Bidang' },
   { k: 'surat-tu', t: 'Register Surat TU', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'b-tu', t: 'Tata Usaha', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },

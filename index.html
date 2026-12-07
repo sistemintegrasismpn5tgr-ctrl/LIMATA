@@ -267,7 +267,7 @@ function normTgl(v) { const s = String(v ?? '').trim(); if (!s) return ''; let y
 /* ===== Peran ===== */
 const PERAN = ['Admin Sistem', 'Kepala Sekolah', 'TU', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas', 'Guru', 'Wali Kelas', 'BK', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer'];
 const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
-const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], profil: ['TU', 'Kurikulum'], tt: ['Kurikulum'], tu: ['TU', 'Kurikulum'], jadwal: ['Kurikulum'], tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'], prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'], bk: ['BK'], skenario: ['Kurikulum'], perangkat: ['Kurikulum', 'Kepala Sekolah'], pk: ['Kurikulum', 'Kepala Sekolah'], rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
+const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], profil: ['TU', 'Kurikulum'], tt: ['Kurikulum'], tu: ['TU', 'Kurikulum'], jadwal: ['Kurikulum'], tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'], prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'], bk: ['BK'], aset: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'], kunjungan: ['Perpustakaan'], skenario: ['Kurikulum'], perangkat: ['Kurikulum', 'Kepala Sekolah'], pk: ['Kurikulum', 'Kepala Sekolah'], rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
 
 /* ===== Keadaan ===== */
 const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: '', peran: [], d: null, as: '' };
@@ -390,6 +390,8 @@ const MENU = [
   { sep: 'Kesiswaan & BK' },
   { k: 'kesiswaan', t: 'Tata Tertib & Prestasi', r: ['Kesiswaan', 'OSIS', 'BK', 'Wali Kelas', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'bk', t: 'Layanan BK (rahasia)', r: ['BK', 'Kepala Sekolah', 'Admin Sistem'] },
+  { sep: 'Sarana & layanan' },
+  { k: 'sarpras', t: 'Sarpras, Lab & Perpustakaan', r: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Bidang' },
   { k: 'surat-tu', t: 'Register Surat TU', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'b-tu', t: 'Tata Usaha', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
@@ -2372,6 +2374,106 @@ function bkRekap() {
   pratinjau('Rekap layanan BK', [halaman(`${kopImg()}<p class="jd">REKAP LAYANAN BIMBINGAN DAN KONSELING</p><p class="jd">${judulTP()}</p><p style="font-size:10pt;text-align:center">(jumlah layanan; isi catatan konseling tidak dicantumkan)</p><div style="height:6px"></div>
    <table class="t kn"><thead><tr><th>KELAS</th>${J.map(j => `<th style="font-weight:normal">${esc(j)}</th>`).join('')}<th>SISWA</th><th>TOTAL</th></tr></thead><tbody>${kls.map(k => { const a = L.filter(x => x.kelas === k); return `<tr><td class="c"><b>${esc(k)}</b></td>${J.map(j => `<td class="c">${a.filter(x => x.layanan === j).length || ''}</td>`).join('')}<td class="c">${uniq(a.map(x => x.siswaId)).length}</td><td class="c"><b>${a.length}</b></td></tr>`; }).join('') || '<tr><td class="c">Belum ada layanan</td></tr>'}</tbody></table>`
    + ttdDua('Mengetahui,<br>Kepala Sekolah,', cfg('kepsek'), cfg('nipKepsek'), `${esc(cfg('kota') || 'Tangerang')}, ${tglHariIni()}<br>Guru BK,`, has('BK') ? S.nama : '', ''), true)]);
+}
+/* ===== SARPRAS, LAB IPA, LAB KOMPUTER, PERPUSTAKAAN ===== */
+const UNIT = [['Sarpras', 'Sarana prasarana'], ['Lab IPA', 'Laboratorium IPA'], ['Lab Komputer', 'Laboratorium Komputer'], ['Perpustakaan', 'Perpustakaan']];
+const UNIT_KAT = { Sarpras: ['Meja & kursi', 'Lemari', 'Elektronik', 'Ruang/bangunan', 'Kebersihan', 'Olahraga', 'Lainnya'], 'Lab IPA': ['Alat gelas', 'Alat ukur', 'Bahan kimia', 'Model/peraga', 'Mikroskop', 'K3', 'Lainnya'],
+  'Lab Komputer': ['PC/laptop', 'Monitor', 'Jaringan', 'Printer', 'Proyektor', 'Perangkat lunak', 'Lainnya'], Perpustakaan: ['Buku teks', 'Buku nonteks/fiksi', 'Referensi', 'Majalah', 'Lainnya'] };
+const unitSaya = () => isAdmin() || has('Kepala Sekolah') ? UNIT.map(u => u[0]) : UNIT.map(u => u[0]).filter(u => has(u));
+const bisaUnit = u => isAdmin() || has(u);
+const KOND = [['baik', 'Baik'], ['rusakRingan', 'Rusak ringan'], ['rusakBerat', 'Rusak berat']];
+VIEWS.sarpras = el => {
+  if (perluGS(el, 'aset')) return;
+  const US = unitSaya(), semua = UNIT.map(u => u[0]); let u = LS.get('spU', US[0] || 'Sarpras'); if (!semua.includes(u)) u = semua[0];
+  const TAB = [['aset', u === 'Perpustakaan' ? 'Koleksi' : 'Inventaris'], ['pinjam', 'Peminjaman'], ['rusak', 'Laporan kerusakan'], ...(u === 'Perpustakaan' ? [['kunjung', 'Kunjungan']] : [])];
+  let tab = LS.get('spT', 'aset'); if (!TAB.some(t => t[0] === tab)) tab = 'aset';
+  const A = live('aset').filter(x => x.unit === u), P = live('pinjam').filter(x => x.unit === u && x.status !== 'Kembali'), R = live('kerusakan').filter(x => x.unit === u && x.status !== 'Selesai');
+  const tot = k => A.reduce((s, x) => s + nNum(x[k]), 0), telat = P.filter(x => x.tglKembali && x.tglKembali < todayISO()).length;
+  el.innerHTML = `<div class="sheet"><div class="chips" id="spU" style="margin-bottom:10px">${UNIT.map(([k, n]) => `<button class="chip ${u === k ? 'on' : ''}" data-k="${k}">${n}</button>`).join('')}</div>
+   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:6px 0 10px"><div class="stat"><b>${A.length}</b><span>jenis barang${u === 'Perpustakaan' ? '/judul' : ''}</span></div><div class="stat"><b>${tot('jumlah')}</b><span>jumlah ${u === 'Perpustakaan' ? 'eksemplar' : 'unit'}</span></div>
+    <div class="stat"><b${tot('rusakRingan') + tot('rusakBerat') ? ' style="color:var(--bad)"' : ''}>${tot('rusakRingan') + tot('rusakBerat')}</b><span>rusak</span></div><div class="stat"><b>${P.length}</b><span>sedang dipinjam${telat ? ` · <b style="color:var(--bad)">${telat} terlambat</b>` : ''}</span></div><div class="stat"><b>${R.length}</b><span>laporan kerusakan terbuka</span></div></div>
+   <div class="chips" id="spT" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="spB"></div></div>`;
+  $('#spU').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('spU', b.dataset.k); render(); } };
+  $('#spT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('spT', b.dataset.k); render(); } };
+  ({ aset: spAset, pinjam: spPinjam, rusak: spRusak, kunjung: spKunjung })[tab]($('#spB'), u, bisaUnit(u));
+};
+function spAset(el, u, w) {
+  const q = LS.get('spQ', ''), A = live('aset').filter(x => x.unit === u && (!q || normH(x.nama + ' ' + x.kode + ' ' + x.lokasi + ' ' + x.kategori).includes(normH(q)))).sort((a, b) => String(a.kode || a.nama).localeCompare(b.kode || b.nama, 'id', { numeric: true }));
+  const pus = u === 'Perpustakaan';
+  el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Cari<input id="spQ" value="${esc(q)}"></label>${w ? `<button class="btn pri" id="saN" style="align-self:end">+ ${pus ? 'Judul' : 'Barang'}</button><label class="btn" style="align-self:end;cursor:pointer">Impor Excel<input type="file" id="saI" accept=".xlsx,.xls" hidden></label>` : ''}<button class="btn" id="saX" style="align-self:end">Unduh Excel / template</button><button class="btn" id="saP" style="align-self:end">Cetak daftar (F4)</button></div>
+   <div class="scroll" style="max-height:60vh"><table><thead><tr><th>Kode</th><th>${pus ? 'Judul / pengarang' : 'Nama barang'}</th><th>Kategori</th><th>${pus ? 'Rak' : 'Lokasi'}</th><th class="c">Jumlah</th><th class="c">Baik</th><th class="c">R. ringan</th><th class="c">R. berat</th><th class="c">Tahun</th><th></th></tr></thead><tbody>
+   ${A.map(x => `<tr><td class="small">${esc(x.kode)}</td><td><b>${esc(x.nama)}</b><div class="small mut">${esc(x.ket)}</div></td><td class="small">${esc(x.kategori)}</td><td class="small">${esc(x.lokasi)}</td><td class="c">${esc(x.jumlah)}</td><td class="c">${esc(x.baik)}</td><td class="c">${esc(x.rusakRingan || '')}</td><td class="c">${esc(x.rusakBerat || '')}</td><td class="c small">${esc(x.tahun)}</td><td>${w ? `<button class="btn sm" data-e="${x.id}">Ubah</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="10" class="mut">Belum ada data. ${w ? 'Tambah satu per satu atau impor dari Excel (unduh template dulu).' : ''}</td></tr>`}</tbody></table></div>`;
+  $('#spQ').onchange = e => { LS.set('spQ', e.target.value.trim()); render(); };
+  $('#saX').onclick = () => asetExcel(u); $('#saP').onclick = () => pratinjau(`Daftar inventaris ${u}`, [gAset(u)], { xlsx: () => asetExcel(u) });
+  if (!w) return;
+  $('#saN').onclick = () => asetForm(u, null); el.querySelectorAll('[data-e]').forEach(b => b.onclick = () => asetForm(u, live('aset').find(x => x.id === b.dataset.e)));
+  $('#saI').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await asetImpor(u, f); } catch (er) { toast('Gagal membaca file: ' + er.message); } };
+}
+const ASET_H = [['kode', 'Kode'], ['nama', 'Nama'], ['kategori', 'Kategori'], ['lokasi', 'Lokasi/Rak'], ['jumlah', 'Jumlah'], ['baik', 'Baik'], ['rusakRingan', 'Rusak ringan'], ['rusakBerat', 'Rusak berat'], ['tahun', 'Tahun'], ['sumber', 'Sumber dana'], ['ket', 'Keterangan']];
+function asetForm(u, x) { const o = x || { kategori: UNIT_KAT[u][0], jumlah: '1', baik: '1', tahun: String(new Date().getFullYear()) };
+  dialog(`<h2 data-wide>${x ? 'Ubah' : 'Tambah'} ${u === 'Perpustakaan' ? 'judul' : 'barang'} · ${esc(u)}</h2><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+   ${ASET_H.map(([k, l]) => k === 'kategori' ? `<label class="f">${l}<select data-a="${k}">${optHtml(uniq([...UNIT_KAT[u], o.kategori || '']).filter(Boolean), o.kategori)}</select></label>` : `<label class="f"${k === 'nama' || k === 'ket' ? ' style="grid-column:span 2"' : ''}>${l}${u === 'Perpustakaan' && k === 'nama' ? ' (judul – pengarang)' : ''}<input data-a="${k}" value="${esc(o[k] || '')}" ${['jumlah', 'baik', 'rusakRingan', 'rusakBerat'].includes(k) ? 'type="number" min="0"' : ''}></label>`).join('')}</div>
+   <p class="small mut" id="afI"></p><div class="btns" style="justify-content:space-between;margin-top:10px">${x ? '<button class="btn" id="afH">Hapus</button>' : '<span></span>'}<span><button class="btn" id="afX">Batal</button> <button class="btn pri" id="afOk">Simpan</button></span></div>`, close => {
+    $('#afX').onclick = close; $('#afH') && ($('#afH').onclick = () => { close(); upsertLocal('aset', [Object.assign({}, x, { hapus: '1' })], { undoLabel: 'hapus ' + x.nama }); render(); });
+    $('#afOk').onclick = () => { const v = {}; $('#dlgBody').querySelectorAll('[data-a]').forEach(i => v[i.dataset.a] = i.value.trim()); if (!v.nama) { toast('Isi nama'); return; }
+      if (nNum(v.baik) + nNum(v.rusakRingan) + nNum(v.rusakBerat) > nNum(v.jumlah)) { $('#afI').textContent = 'Jumlah baik + rusak melebihi jumlah.'; $('#afI').style.color = 'var(--bad)'; return; }
+      close(); upsertLocal('aset', [Object.assign({ id: uid('as'), unit: u }, x || {}, v, { hapus: '' })], { undoLabel: (x ? 'ubah ' : 'tambah ') + v.nama }); render(); toast('Tersimpan', true); }; }); }
+function asetExcel(u) { const wb = XLSX.utils.book_new(), A = live('aset').filter(x => x.unit === u); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([ASET_H.map(h => h[1]), ...A.map(x => ASET_H.map(([k]) => x[k] || ''))]), shName(u)); saveFile(`Inventaris ${u}.xlsx`, xlsxBlob(wb)); }
+async function asetImpor(u, f) {
+  const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), a = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' }), hi = a.findIndex(r => r.some(c => normH(c) === 'nama')); if (hi < 0) { toast('Kolom "Nama" tidak ditemukan'); return; }
+  const H = a[hi].map(normH), col = l => H.indexOf(normH(l)), ada = live('aset').filter(x => x.unit === u), rows = [];
+  a.slice(hi + 1).forEach(r => { const v = {}; ASET_H.forEach(([k, l]) => { const i = col(l); if (i >= 0) v[k] = String(r[i] ?? '').trim(); }); if (!v.nama) return; if (!v.baik && v.jumlah) v.baik = String(Math.max(0, nNum(v.jumlah) - nNum(v.rusakRingan) - nNum(v.rusakBerat)));
+    const lama = ada.find(x => (v.kode && x.kode === v.kode) || (!v.kode && normH(x.nama) === normH(v.nama))); rows.push(Object.assign({ id: uid('as'), unit: u }, lama || {}, v, { hapus: '' })); });
+  dialog(`<h2>Impor inventaris ${esc(u)}</h2><p><b>${rows.length}</b> baris dibaca (${rows.filter(r => ada.some(x => x.id === r.id)).length} memperbarui data lama, dicocokkan lewat kode atau nama).</p><div class="btns" style="justify-content:flex-end"><button class="btn" id="aiX">Batal</button><button class="btn pri" id="aiOk" ${rows.length ? '' : 'disabled'}>Impor</button></div>`, close => {
+    $('#aiX').onclick = close; $('#aiOk').onclick = () => { close(); upsertLocal('aset', rows, { undoLabel: `impor ${rows.length} inventaris ${u}` }); render(); toast(`${rows.length} baris diimpor`, true); }; });
+}
+function penanggung(u) { const r = { Sarpras: /sarana|sarpras/i, 'Lab IPA': /lab.*ipa|laboratorium ipa/i, 'Lab Komputer': /lab.*komputer/i, Perpustakaan: /perpustakaan/i }[u], t = ttAktif().find(x => r.test(x.jenis) || r.test(x.kategori)); return t ? (S.d.users || []).find(z => z.id === t.guruId) || {} : {}; }
+function gAset(u) { const A = live('aset').filter(x => x.unit === u).sort((a, b) => String(a.kode || a.nama).localeCompare(b.kode || b.nama, 'id', { numeric: true })), pj = penanggung(u);
+  return halaman(`${kopImg()}<p class="jd">DAFTAR INVENTARIS ${esc((UNIT.find(x => x[0] === u) || [, u])[1].toUpperCase())}</p><p class="jd">${judulTP()}</p><div style="height:6px"></div>
+   <table class="t kn"><thead><tr><th>NO</th><th>KODE</th><th>NAMA BARANG</th><th>KATEGORI</th><th>LOKASI</th><th>JML</th><th>BAIK</th><th>R. RINGAN</th><th>R. BERAT</th><th>TAHUN</th><th>SUMBER</th><th>KET</th></tr></thead><tbody>
+   ${A.map((x, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(x.kode)}</td><td>${esc(x.nama)}</td><td>${esc(x.kategori)}</td><td>${esc(x.lokasi)}</td><td class="c">${esc(x.jumlah)}</td><td class="c">${esc(x.baik)}</td><td class="c">${esc(x.rusakRingan)}</td><td class="c">${esc(x.rusakBerat)}</td><td class="c">${esc(x.tahun)}</td><td>${esc(x.sumber)}</td><td>${esc(x.ket)}</td></tr>`).join('') || '<tr><td colspan="12" class="c">Belum ada data</td></tr>'}</tbody></table>`
+   + ttdDua('Mengetahui,<br>Kepala Sekolah,', cfg('kepsek'), cfg('nipKepsek'), `${esc(cfg('kota') || 'Tangerang')}, ${tglHariIni()}<br>Penanggung jawab ${esc(u)},`, pj.nama, pj.nip), true); }
+function spPinjam(el, u, w) {
+  const all = live('pinjam').filter(x => x.unit === u), lihat = LS.get('spPj', 'aktif'), L = all.filter(x => lihat === 'semua' || x.status !== 'Kembali').sort((a, b) => String(b.tglPinjam).localeCompare(a.tglPinjam)), A = live('aset').filter(x => x.unit === u);
+  const sedang = id => all.filter(x => x.asetId === id && x.status !== 'Kembali').reduce((s, x) => s + nNum(x.jumlah), 0);
+  el.innerHTML = `${w ? `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><label class="f">${u === 'Perpustakaan' ? 'Buku' : 'Barang'}<select id="pjA" style="max-width:280px">${optHtml(A.map(x => [x.id, `${x.nama} (tersedia ${nNum(x.baik) - sedang(x.id)})`]), '')}</select></label>
+    <label class="f">Peminjam<select id="pjJ">${optHtml([['siswa', 'Siswa'], ['pegawai', 'Guru/pegawai']], LS.get('pjJ', 'siswa'))}</select></label><span id="pjW" style="display:contents"></span>
+    <label class="f">Jumlah<input id="pjN" type="number" min="1" value="1" style="width:70px"></label><label class="f">Tgl pinjam<input type="date" id="pjD" value="${todayISO()}"></label><label class="f">Batas kembali<input type="date" id="pjK" value="${new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)}"></label><button class="btn pri" id="pjGo" style="align-self:end">Catat pinjam</button></div>` : ''}
+   <div class="row" style="gap:10px;margin-bottom:6px"><label class="f">Tampilkan<select id="spPj">${optHtml([['aktif', 'Belum kembali'], ['semua', 'Semua']], lihat)}</select></label><button class="btn sm" id="pjX" style="align-self:end">Unduh Excel</button></div>
+   <div class="scroll" style="max-height:56vh"><table><thead><tr><th>Tgl pinjam</th><th>Barang</th><th>Peminjam</th><th class="c">Jml</th><th>Batas</th><th>Status</th><th></th></tr></thead><tbody>
+   ${L.map(x => { const tl = x.status !== 'Kembali' && x.tglKembali && x.tglKembali < todayISO(); return `<tr><td class="small">${tgl2(x.tglPinjam)}</td><td>${esc((A.find(a => a.id === x.asetId) || {}).nama || '?')}</td><td><b>${esc(x.peminjamNama)}</b>${x.kelas ? ` <span class="small mut">${esc(x.kelas)}</span>` : ''}</td><td class="c">${esc(x.jumlah)}</td><td class="small">${tgl2(x.tglKembali)}</td>
+    <td>${x.status === 'Kembali' ? `<span class="tag ok">Kembali ${tgl2(x.tglDikembalikan)}</span>` : tl ? '<span class="tag no">Terlambat</span>' : '<span class="tag wait">Dipinjam</span>'}</td><td>${w && x.status !== 'Kembali' ? `<button class="btn sm" data-k="${x.id}">Dikembalikan</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="mut">Tidak ada.</td></tr>'}</tbody></table></div>`;
+  $('#spPj').onchange = e => { LS.set('spPj', e.target.value); render(); };
+  $('#pjX').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Tgl pinjam', 'Barang', 'Peminjam', 'Kelas', 'Jumlah', 'Batas kembali', 'Dikembalikan', 'Status'], ...all.map(x => [x.tglPinjam, (A.find(a => a.id === x.asetId) || {}).nama, x.peminjamNama, x.kelas, +x.jumlah, x.tglKembali, x.tglDikembalikan, x.status])]), 'Peminjaman'); saveFile(`Peminjaman ${u}.xlsx`, xlsxBlob(wb)); };
+  el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const x = all.find(y => y.id === b.dataset.k); upsertLocal('pinjam', [Object.assign({}, x, { status: 'Kembali', tglDikembalikan: todayISO() })], { undoLabel: 'catat pengembalian' }); render(); });
+  if (!w) return;
+  const isiW = () => { const j = $('#pjJ').value; LS.set('pjJ', j); $('#pjW').innerHTML = j === 'siswa' ? `<label class="f">Kelas<select id="pjC">${optHtml(kelasAll(), LS.get('pjC', kelasAll()[0]))}</select></label><label class="f">Siswa<select id="pjS"></select></label>` : `<label class="f">Nama<select id="pjS">${optHtml(pegawaiAll().map(g => [g.id, g.nama]), '')}</select></label>`;
+    if (j === 'siswa') { const s = () => { LS.set('pjC', $('#pjC').value); $('#pjS').innerHTML = optHtml((kelasMap()[$('#pjC').value] || []).map(z => [z.id, z.nama]), ''); }; s(); $('#pjC').onchange = s; } };
+  isiW(); $('#pjJ').onchange = isiW;
+  $('#pjGo').onclick = () => { const a = A.find(x => x.id === $('#pjA').value), sid = $('#pjS').value, n = nNum($('#pjN').value) || 1; if (!a || !sid) { toast('Pilih barang dan peminjam'); return; }
+    if (n > nNum(a.baik) - sedang(a.id)) { toast('Jumlah melebihi yang tersedia'); return; } const sis = $('#pjJ').value === 'siswa', nm = sis ? sNama(sid) : userName(sid);
+    upsertLocal('pinjam', [{ id: uid('pj'), unit: u, asetId: a.id, peminjamJenis: $('#pjJ').value, peminjamId: sid, peminjamNama: nm, kelas: sis ? $('#pjC').value : '', jumlah: String(n), tglPinjam: $('#pjD').value || todayISO(), tglKembali: $('#pjK').value, tglDikembalikan: '', status: 'Dipinjam', ket: '', hapus: '' }], { undoLabel: 'catat peminjaman' }); render(); toast('Peminjaman dicatat', true); };
+}
+function spRusak(el, u, w) {
+  const A = live('aset').filter(x => x.unit === u), L = live('kerusakan').filter(x => x.unit === u).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal)), lapor = can('kerusakan');
+  el.innerHTML = `${lapor ? `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><label class="f">Barang / ruang<select id="krA" style="max-width:260px"><option value="">(lainnya, tulis di uraian)</option>${optHtml(A.map(x => [x.id, x.nama + (x.lokasi ? ' · ' + x.lokasi : '')]), '')}</select></label><label class="f">Tingkat<select id="krT">${optHtml(['Rusak ringan', 'Rusak berat'], 'Rusak ringan')}</select></label><label class="f">Uraian<input id="krU" style="min-width:260px"></label><button class="btn pri" id="krGo" style="align-self:end">Laporkan</button></div>` : ''}
+   <div class="scroll" style="max-height:58vh"><table><thead><tr><th>Tanggal</th><th>Barang</th><th>Uraian</th><th>Tingkat</th><th>Pelapor</th><th>Status</th><th>Tindak lanjut</th><th></th></tr></thead><tbody>
+   ${L.map(x => `<tr><td class="small">${tgl2(x.tanggal)}</td><td>${esc((A.find(a => a.id === x.asetId) || {}).nama || '–')}</td><td class="small">${esc(x.uraian)}</td><td>${esc(x.tingkat)}</td><td class="small">${esc(x.pelapor)}</td><td><span class="tag ${x.status === 'Selesai' ? 'ok' : x.status === 'Diproses' ? 'wait' : 'no'}">${esc(x.status || 'Dilaporkan')}</span></td>
+    <td>${w ? `<input data-tl="${x.id}" value="${esc(x.tindak)}" style="width:170px;min-height:30px">` : esc(x.tindak)}</td><td>${w ? `<select data-st="${x.id}" style="min-height:30px">${optHtml(['Dilaporkan', 'Diproses', 'Selesai'], x.status || 'Dilaporkan')}</select>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">Belum ada laporan.</td></tr>'}</tbody></table></div>`;
+  const set = (id, o, l) => { upsertLocal('kerusakan', [Object.assign({}, L.find(x => x.id === id), o)], { undoLabel: l }); toast('Tersimpan', true); };
+  el.querySelectorAll('[data-tl]').forEach(i => i.onchange = () => set(i.dataset.tl, { tindak: i.value.trim() }, 'ubah tindak lanjut'));
+  el.querySelectorAll('[data-st]').forEach(i => i.onchange = () => { set(i.dataset.st, { status: i.value }, 'ubah status kerusakan'); render(); });
+  $('#krGo') && ($('#krGo').onclick = () => { const ur = $('#krU').value.trim(); if (!ur && !$('#krA').value) { toast('Isi uraian'); return; }
+    upsertLocal('kerusakan', [{ id: uid('kr'), unit: u, asetId: $('#krA').value, tanggal: todayISO(), pelapor: S.nama, uraian: ur, tingkat: $('#krT').value, status: 'Dilaporkan', tindak: '', hapus: '' }], { undoLabel: 'laporan kerusakan' }); render(); toast('Laporan dikirim', true); });
+}
+function spKunjung(el, u, w) {
+  const L = live('kunjungan').sort((a, b) => String(b.tanggal).localeCompare(a.tanggal)), hari = L.filter(x => x.tanggal === todayISO()), bln = L.filter(x => periodeOk(x.tanggal, 'bln'));
+  el.innerHTML = `${w ? `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><label class="f">Kelas<select id="kjC">${optHtml(kelasAll(), LS.get('kjC', kelasAll()[0]))}</select></label><label class="f">Siswa<select id="kjS"></select></label><label class="f">Keperluan<select id="kjK">${optHtml(['Membaca', 'Meminjam/mengembalikan buku', 'Mengerjakan tugas', 'Literasi kelas', 'Lainnya'], 'Membaca')}</select></label><button class="btn pri" id="kjGo" style="align-self:end">Catat</button></div>` : ''}
+   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px"><div class="stat"><b>${hari.length}</b><span>kunjungan hari ini</span></div><div class="stat"><b>${bln.length}</b><span>bulan ini</span></div><div class="stat"><b>${uniq(bln.map(x => x.kelas)).length}</b><span>kelas berkunjung bulan ini</span></div></div>
+   <div class="scroll" style="max-height:50vh"><table><thead><tr><th>Tanggal</th><th>Siswa</th><th>Kelas</th><th>Keperluan</th></tr></thead><tbody>${L.slice(0, 300).map(x => `<tr><td class="small">${tgl2(x.tanggal)}</td><td>${esc(sNama(x.siswaId))}</td><td>${esc(x.kelas)}</td><td>${esc(x.keperluan)}</td></tr>`).join('') || '<tr><td colspan="4" class="mut">Belum ada.</td></tr>'}</tbody></table></div>`;
+  if (!w) return;
+  const s = () => { LS.set('kjC', $('#kjC').value); $('#kjS').innerHTML = optHtml((kelasMap()[$('#kjC').value] || []).map(z => [z.id, z.nama]), ''); }; s(); $('#kjC').onchange = s;
+  $('#kjGo').onclick = () => { if (!$('#kjS').value) return; upsertLocal('kunjungan', [{ id: uid('kj'), tanggal: todayISO(), siswaId: $('#kjS').value, kelas: $('#kjC').value, keperluan: $('#kjK').value, hapus: '' }], { undoLabel: 'catat kunjungan' }); render(); toast('Tercatat', true); };
 }
 /* ===== PINDAH DATA DARI SISTEM WAKASEK (file cadangan JSON) ===== */
 function bukaMigrasi() {

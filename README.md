@@ -32,6 +32,7 @@ Cara kerjanya sama dengan Buku Nilai Guru dan OSIS LIMATA:
 - **Cadangan & Skenario**: simpan salinan Pembagian Tugas + Tugas Tambahan + Jadwal, bandingkan per guru, buka kembali (yang sekarang otomatis dicadangkan).
 - **Tata Tertib & Prestasi** (Kesiswaan): catat pelanggaran/keterlambatan banyak siswa sekaligus, poin & ambang tindak lanjut (bisa diubah), verifikasi Kesiswaan (pembuat tidak memverifikasi sendiri), rekap per siswa/kelas, cetak F4, prestasi siswa.
 - **Layanan BK (rahasia)**: isi catatan hanya dikirim server ke Guru BK & Kepala Sekolah; Admin hanya menerima data pokok dan tidak bisa mengubah. Surat panggilan orang tua (F4) dan rekap layanan tanpa isi.
+- **Sarpras, Lab IPA, Lab Komputer & Perpustakaan**: inventaris/koleksi per unit (impor Excel, kondisi baik/rusak), peminjaman & pengembalian (tanda terlambat), laporan kerusakan dari semua guru, kunjungan perpustakaan, cetak daftar inventaris F4.
 - **Pindah data dari Sistem Wakasek**: Pengaturan Sekolah → pilih file cadangan JSON (guru, tendik, mapel, kelas, siswa, pembagian tugas, tugas tambahan, tugas TU, penilaian kinerja, referensi).
 - **Analisis Beban Kerja**: per guru (mengajar + ekuivalensi tugas tambahan; Kurang/Memenuhi/Melebihi), per mapel (kebutuhan JP, kebutuhan guru, kelebihan/kekurangan), dan daftar ekuivalensi yang bisa diubah. Dasar bawaan: Permendikdasmen No. 11 Tahun 2025; wali kelas terhitung otomatis dari rombel.
 
