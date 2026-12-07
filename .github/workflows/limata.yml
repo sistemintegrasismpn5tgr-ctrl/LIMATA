@@ -1,0 +1,61 @@
+name: LIMATA CI dan Apps Script
+on:
+  push:
+    branches: [main]
+    paths: ['Code.gs', 'src/**', 'index.html', 'build.sh', '.github/workflows/limata.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: limata-production
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validasi dan build
+        run: |
+          node -e "new Function(require('fs').readFileSync('Code.gs','utf8'))"
+          sh build.sh
+          git diff --exit-code -- index.html
+  deploy:
+    needs: validate
+    if: ${{ vars.LIMATA_AUTO_DEPLOY == 'true' }}
+    runs-on: ubuntu-latest
+    environment: limata-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --global @google/clasp@3.5.0
+      - name: Perbarui deployment yang ada
+        env:
+          CLASP_AUTH: ${{ secrets.CLASP_AUTH }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLASP_AUTH" && test -n "$SCRIPT_ID" && test -n "$DEPLOYMENT_ID"
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          printf '%s' "$CLASP_AUTH" > "$work/.clasprc.json"
+          cd "$work"
+          node -e 'require("fs").writeFileSync(".clasp.json", JSON.stringify({scriptId:process.env.SCRIPT_ID}))'
+          export clasp_config_auth="$work/.clasprc.json"
+          clasp pull
+          test -f appsscript.json
+          clasp list-deployments > "$work/.deployments"
+          grep -Fq -- "$DEPLOYMENT_ID" "$work/.deployments"
+          if [ -f Code.js ] && [ ! -f Code.gs ]; then target=Code.js
+          elif [ -f Code.gs ] && [ ! -f Code.js ]; then target=Code.gs
+          else echo "File Code ambigu atau tidak ditemukan"; exit 1; fi
+          cp "$GITHUB_WORKSPACE/Code.gs" "$target"
+          clasp push --force
+          clasp update-deployment "$DEPLOYMENT_ID" --description "LIMATA $GITHUB_SHA"
