@@ -30,6 +30,9 @@ const TABLES = {
   jadwal:    ['id', 'tp', 'sem', 'hari', 'jam', 'rombelId', 'guruId', 'mapelId', 'hapus'],
   skenario:  ['id', 'sid', 'tp', 'sem', 'nama', 'ket', 'urut', 'data', 'hapus'],
   perangkat: ['id', 'tp', 'sem', 'guruId', 'items', 'catatan', 'hapus'],
+  tatib:     ['id', 'tp', 'tanggal', 'jam', 'siswaId', 'kelas', 'jenis', 'poin', 'ket', 'pencatat', 'status', 'verifikator', 'hapus'],
+  prestasi:  ['id', 'tp', 'tanggal', 'siswaId', 'kelas', 'lomba', 'bidang', 'tingkat', 'juara', 'penyelenggara', 'ket', 'pencatat', 'status', 'verifikator', 'hapus'],
+  bk:        ['id', 'tp', 'tanggal', 'siswaId', 'kelas', 'layanan', 'masalah', 'tindak', 'status', 'konselor', 'hapus'],
   rpel:      ['id', 'status', 'anakKe', 'alamatSiswa', 'telp', 'asal', 'ayah', 'ibu', 'alamatOrtu', 'telpOrtu', 'kerjaAyah', 'kerjaIbu', 'wali', 'alamatWali', 'telpWali', 'kerjaWali', 'hapus'],
   pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
   config:    ['id', 'value'],
@@ -59,6 +62,9 @@ const TULIS = {
   jadwal: ['Kurikulum'],
   skenario: ['Kurikulum'],
   perangkat: ['Kurikulum', 'Kepala Sekolah'],
+  tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'],
+  prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'],
+  bk: ['BK'],
   rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'],
   config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
 };
@@ -106,6 +112,7 @@ function handle_(p) {
       case 'upsert': {
         const t = p.table, rows = p.rows || [];
         if (!TULIS[t]) throw new Error('Tabel tidak boleh diubah dari aplikasi');
+        if (t === 'bk' && !punya('BK')) throw new Error('Catatan BK hanya bisa diubah oleh Guru BK');
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
         const n = withLock_(function () { return upsert_(t, rows.map(bersih_), siapa.nama); });
@@ -292,6 +299,10 @@ function ambil_(siapa) {
     jadwal: baca_('jadwal'),
     skenario: punya('Admin Sistem') || punya('Kurikulum') || punya('Kepala Sekolah') ? baca_('skenario') : [],
     perangkat: baca_('perangkat'),
+    tatib: baca_('tatib'),
+    prestasi: baca_('prestasi'),
+    /* catatan BK rahasia: isi hanya untuk BK & Kepala Sekolah; Admin hanya melihat data pokok untuk membantu mencari/merapikan */
+    bk: punya('BK') || punya('Kepala Sekolah') ? baca_('bk') : punya('Admin Sistem') ? baca_('bk').map(function (r) { return { id: r.id, tp: r.tp, tanggal: r.tanggal, siswaId: r.siswaId, kelas: r.kelas, layanan: r.layanan, status: r.status, konselor: r.konselor, hapus: r.hapus, rahasia: '1' }; }) : [],
     rpel: baca_('rpel'),
     users: baca_('users').map(function (u) { return { id: u.id, nama: u.nama, nip: u.nip, jabatan: u.jabatan, jenis: u.jenis, peran: u.peran, aktif: u.aktif, adaPin: u.pinHash ? '1' : '', batch: u.batch, inputPada: u.inputPada }; }),
     pengajuan: baca_('pengajuan').filter(function (q) { return punya('Admin Sistem') || punya('Kepala Sekolah') || q.userId === siapa.id; })
