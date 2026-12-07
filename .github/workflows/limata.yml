@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --global @google/clasp@3.5.0
+      - run: npm install --global @google/clasp@latest
       - name: Perbarui deployment yang ada
         env:
           CLASP_AUTH: ${{ secrets.CLASP_AUTH }}
