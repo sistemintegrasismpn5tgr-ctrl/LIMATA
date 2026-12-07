@@ -42,6 +42,9 @@ const TABLES = {
   absenGuru: ['id', 'tanggal', 'guruId', 'status', 'ket', 'pencatat', 'hapus'],
   pengganti: ['id', 'tanggal', 'hari', 'jam', 'rombelId', 'mapelId', 'guruId', 'tugas', 'penggantiId', 'ket', 'hapus'],
   kas:       ['id', 'tanggal', 'dana', 'arah', 'kategori', 'uraian', 'kelas', 'jumlah', 'bukti', 'pencatat', 'status', 'pemeriksa', 'batch', 'hapus'],
+  disposisi: ['id', 'suratId', 'ringkas', 'tanggal', 'kepada', 'instruksi', 'batas', 'status', 'oleh', 'catatan', 'hapus'],
+  mutasi:    ['id', 'siswaId', 'jenis', 'tanggal', 'kelas', 'sekolah', 'alasan', 'nomorSurat', 'hapus'],
+  jurnalLab: ['id', 'unit', 'tanggal', 'jam', 'kelas', 'guruId', 'kegiatan', 'alat', 'catatan', 'hapus'],
   rpel:      ['id', 'status', 'anakKe', 'alamatSiswa', 'telp', 'asal', 'ayah', 'ibu', 'alamatOrtu', 'telpOrtu', 'kerjaAyah', 'kerjaIbu', 'wali', 'alamatWali', 'telpWali', 'kerjaWali', 'hapus'],
   pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
   config:    ['id', 'value'],
@@ -82,6 +85,9 @@ const TULIS = {
   absenGuru: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'],
   pengganti: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'],
   kas: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah'],
+  disposisi: ['Kepala Sekolah', 'TU', 'Guru', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'BK', 'Wali Kelas', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer', 'Bendahara'],
+  mutasi: ['TU', 'Kesiswaan'],
+  jurnalLab: ['Lab IPA', 'Lab Komputer', 'Guru'],
   rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'],
   config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
 };
@@ -327,6 +333,9 @@ function ambil_(siapa) {
     absenGuru: baca_('absenGuru'),
     pengganti: baca_('pengganti'),
     /* keuangan Humas: hanya peran kas & Kepala Sekolah (Admin Sistem tidak otomatis bisa membaca) */
+    disposisi: baca_('disposisi').filter(function (d) { return punya('Admin Sistem') || punya('Kepala Sekolah') || punya('TU') || String(d.kepada).split(',').indexOf(siapa.id) >= 0; }),
+    mutasi: baca_('mutasi'),
+    jurnalLab: baca_('jurnalLab'),
     kas: punya('Humas') || punya('Petugas Kas') || punya('Pemeriksa Kas') || punya('Kepala Sekolah') ? baca_('kas') : [],
     /* catatan BK rahasia: isi hanya untuk BK & Kepala Sekolah; Admin hanya melihat data pokok untuk membantu mencari/merapikan */
     bk: punya('BK') || punya('Kepala Sekolah') ? baca_('bk') : punya('Admin Sistem') ? baca_('bk').map(function (r) { return { id: r.id, tp: r.tp, tanggal: r.tanggal, siswaId: r.siswaId, kelas: r.kelas, layanan: r.layanan, status: r.status, konselor: r.konselor, hapus: r.hapus, rahasia: '1' }; }) : [],

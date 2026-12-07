@@ -1,0 +1,29 @@
+/* ===== DASBOR KEPALA SEKOLAH: ringkasan semua bidang ===== */
+function kartu(judul, isi, href, warna) { return `<a class="card" href="${href || '#'}" style="--c:#fff;--cd:${warna || 'var(--line)'};text-decoration:none;color:inherit;display:block"><div class="small mut" style="text-transform:uppercase;letter-spacing:.04em">${judul}</div>${isi}</a>`; }
+const angka = (n, l, bad) => `<div style="display:flex;align-items:baseline;gap:6px;margin-top:4px"><b style="font-size:1.6rem${bad ? ';color:var(--bad)' : ''}">${n}</b><span class="small">${l}</span></div>`;
+VIEWS.kepsek = el => {
+  const ada = t => S.d && t in S.d, t = todayISO(), h = hariDari(t), K = [];
+  const sa = live('siswa').filter(s => (s.status || 'Aktif') === 'Aktif'), guru = guruList();
+  K.push(kartu('Data induk', angka(sa.length.toLocaleString('id-ID'), 'siswa aktif') + angka(guru.length, 'guru') + angka(rombelTP().length, 'rombel'), '#siswa'));
+  if (ada('presensi')) { const P = presHari(t), G = agHari(t);
+    K.push(kartu(`Kehadiran hari ini · ${h}`, angka(G.length, 'guru tidak hadir', G.length) + `<div class="small">${G.map(x => `${esc(userName(x.guruId))} (${esc(x.status)})`).join(', ')}</div>` + angka(P.filter(x => x.status !== 'T').length, 'siswa tidak hadir') + `<div class="small">${ST_SIS.map(([k, l]) => `${l} ${P.filter(x => x.status === k).length}`).join(' · ')}</div>` + (jamKosong(t) ? angka(jamKosong(t), 'jam kosong tanpa tugas/pengganti', 1) : ''), '#piket')); }
+  if (ada('tatib')) { const L = tbTP().filter(x => x.status === 'Terverifikasi'), mg = L.filter(x => periodeOk(x.tanggal, '7')), R = rekapSiswa(L).filter(o => tbLevel(o.poin)), ps = psTP().filter(x => x.status === 'Terverifikasi').sort((a, b) => String(b.tanggal).localeCompare(a.tanggal));
+    K.push(kartu('Kesiswaan', angka(mg.length, 'pelanggaran 7 hari terakhir') + angka(R.length, 'siswa perlu tindak lanjut', R.length) + `<div class="small">${R.slice(0, 4).map(o => `${esc(sNama(o.id))} (${esc(o.kelas)}, ${o.poin} poin)`).join('; ')}</div>` + angka(ps.length, 'prestasi terverifikasi') + `<div class="small">${ps.slice(0, 3).map(x => `${esc(sNama(x.siswaId))}: ${esc(x.juara)} ${esc(x.lomba)}`).join('; ')}</div>`, '#kesiswaan')); }
+  if (ada('bk') && has('Kepala Sekolah')) { const B = bkTP(); K.push(kartu('Layanan BK', angka(B.length, 'layanan tahun ini') + angka(B.filter(x => x.status !== 'Selesai').length, 'belum selesai'), '#bk')); }
+  if (ada('jadwal')) { const B = jdBentrok(), T = jdTarget(), P = jdTerpasang(), kr = Object.keys(T).reduce((a, k) => a + Math.max(0, T[k] - (P[k] || 0)), 0), pa = guru.length ? Math.round(guru.reduce((a, g) => a + paPct(g.id), 0) / guru.length) : 0;
+    K.push(kartu('Kurikulum', angka(jadwalAktif().length, 'JP terjadwal') + (kr ? angka(kr, 'JP belum terjadwal', 1) : '') + (B.length ? angka(B.length, 'bentrok guru', 1) : '') + angka(pa + '%', 'kelengkapan perangkat ajar'), '#jadwal')); }
+  { const KI = pkOrang().map(g => kinerja(g.id).akhir).filter(v => v != null); K.push(kartu('Kinerja tugas tambahan', angka(KI.length ? r1(KI.reduce((a, b) => a + b, 0) / KI.length) : '–', 'rata-rata nilai akhir') + angka(KI.length, `dari ${pkOrang().length} sudah dinilai`), '#tt')); }
+  { const B = hitungBeban(), kurang = B.filter(b => b.total < MIN_JTM).length; K.push(kartu('Beban kerja guru', angka(kurang, `guru di bawah ${MIN_JTM} JTM`, kurang), '#abk')); }
+  if (ada('aset')) { const R = live('kerusakan').filter(x => x.status !== 'Selesai'), P = live('pinjam').filter(x => x.status !== 'Kembali'), tl = P.filter(x => x.tglKembali && x.tglKembali < t);
+    K.push(kartu('Sarpras, lab & perpustakaan', angka(R.length, 'laporan kerusakan terbuka', R.filter(x => x.tingkat === 'Rusak berat').length) + angka(P.length, 'barang/buku dipinjam') + (tl.length ? angka(tl.length, 'terlambat kembali', 1) : '') + angka(live('kunjungan').filter(x => periodeOk(x.tanggal, 'bln')).length, 'kunjungan perpustakaan bulan ini'), '#sarpras')); }
+  if (ada('disposisi') && Array.isArray(S.d.suratTU)) { const M = live('suratTU').filter(x => x.arah === 'Masuk'), D = live('disposisi'), belum = M.filter(x => !D.some(d => d.suratId === x.id)), buka = D.filter(d => d.status !== 'Selesai');
+    K.push(kartu('Surat & disposisi', angka(belum.length, 'surat masuk belum didisposisi', belum.length) + angka(buka.length, 'disposisi belum selesai') + angka(live('mutasi').filter(m => periodeOk(m.tanggal, 'bln')).length, 'mutasi siswa bulan ini'), '#tu')); }
+  if (ada('kas') && has('Kepala Sekolah')) { const [a, b, lbl] = (() => { const y = new Date().getFullYear(), m = new Date().getMonth(); return [`${y}-${pad(m + 1)}-01`, t, 'bulan ini']; })(), R = kasHitung(a, b), tot = R.reduce((s, r) => ({ m: s.m + r.tm, k: s.k + r.tk, s: s.s + r.akhir }), { m: 0, k: 0, s: 0 }), d = kasLive().filter(x => (x.status || 'Draft') === 'Draft').length;
+    K.push(kartu('Kas Humas · ' + lbl, angka(rp(tot.s), 'saldo semua dana') + angka(rp(tot.m), 'masuk') + angka(rp(tot.k), 'keluar') + (d ? angka(d, 'transaksi belum diverifikasi', 1) : ''), '#kaslap')); }
+  const tunggu = live('pengajuan').filter(q => q.status === 'Menunggu');
+  el.innerHTML = `<div class="sheet"><span class="pill">Dasbor Kepala Sekolah · ${esc(tglID(t))}</span>
+   ${tunggu.length && has('Kepala Sekolah') ? `<div class="note warn" style="margin-top:10px">Ada <b>${tunggu.length}</b> pengajuan peran menunggu persetujuan. <a href="#setuju">Buka</a></div>` : ''}
+   ${ada('presensi') ? '' : '<p class="note small" style="margin-top:10px">Sebagian ringkasan baru muncul setelah Code.gs terbaru dipasang.</p>'}
+   <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:12px">${K.join('')}</div>
+   <p class="small mut" style="margin-top:10px">Klik kartu untuk membuka rinciannya. Isi catatan BK dan laporan kas hanya tampil untuk akun Kepala Sekolah.</p></div>`;
+};

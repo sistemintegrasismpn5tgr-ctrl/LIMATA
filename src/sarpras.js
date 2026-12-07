@@ -8,7 +8,7 @@ const KOND = [['baik', 'Baik'], ['rusakRingan', 'Rusak ringan'], ['rusakBerat', 
 VIEWS.sarpras = el => {
   if (perluGS(el, 'aset')) return;
   const US = unitSaya(), semua = UNIT.map(u => u[0]); let u = LS.get('spU', US[0] || 'Sarpras'); if (!semua.includes(u)) u = semua[0];
-  const TAB = [['aset', u === 'Perpustakaan' ? 'Koleksi' : 'Inventaris'], ['pinjam', 'Peminjaman'], ['rusak', 'Laporan kerusakan'], ...(u === 'Perpustakaan' ? [['kunjung', 'Kunjungan']] : [])];
+  const TAB = [['aset', u === 'Perpustakaan' ? 'Koleksi' : 'Inventaris'], ['pinjam', 'Peminjaman'], ['rusak', 'Laporan kerusakan'], ...(u === 'Perpustakaan' ? [['kunjung', 'Kunjungan'], ['prekap', 'Rekap & laporan']] : /^Lab/.test(u) ? [['jurnal', 'Jurnal penggunaan lab']] : [])];
   let tab = LS.get('spT', 'aset'); if (!TAB.some(t => t[0] === tab)) tab = 'aset';
   const A = live('aset').filter(x => x.unit === u), P = live('pinjam').filter(x => x.unit === u && x.status !== 'Kembali'), R = live('kerusakan').filter(x => x.unit === u && x.status !== 'Selesai');
   const tot = k => A.reduce((s, x) => s + nNum(x[k]), 0), telat = P.filter(x => x.tglKembali && x.tglKembali < todayISO()).length;
@@ -18,7 +18,7 @@ VIEWS.sarpras = el => {
    <div class="chips" id="spT" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="spB"></div></div>`;
   $('#spU').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('spU', b.dataset.k); render(); } };
   $('#spT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('spT', b.dataset.k); render(); } };
-  ({ aset: spAset, pinjam: spPinjam, rusak: spRusak, kunjung: spKunjung })[tab]($('#spB'), u, bisaUnit(u));
+  ({ aset: spAset, pinjam: spPinjam, rusak: spRusak, kunjung: spKunjung, jurnal: spJurnal, prekap: spPRekap })[tab]($('#spB'), u, bisaUnit(u));
 };
 function spAset(el, u, w) {
   const q = LS.get('spQ', ''), A = live('aset').filter(x => x.unit === u && (!q || normH(x.nama + ' ' + x.kode + ' ' + x.lokasi + ' ' + x.kategori).includes(normH(q)))).sort((a, b) => String(a.kode || a.nama).localeCompare(b.kode || b.nama, 'id', { numeric: true }));
@@ -97,4 +97,42 @@ function spKunjung(el, u, w) {
   if (!w) return;
   const s = () => { LS.set('kjC', $('#kjC').value); $('#kjS').innerHTML = optHtml((kelasMap()[$('#kjC').value] || []).map(z => [z.id, z.nama]), ''); }; s(); $('#kjC').onchange = s;
   $('#kjGo').onclick = () => { if (!$('#kjS').value) return; upsertLocal('kunjungan', [{ id: uid('kj'), tanggal: todayISO(), siswaId: $('#kjS').value, kelas: $('#kjC').value, keperluan: $('#kjK').value, hapus: '' }], { undoLabel: 'catat kunjungan' }); render(); toast('Tercatat', true); };
+}
+
+/* ---------- jurnal penggunaan lab (Lab IPA & Lab Komputer) ---------- */
+function spJurnal(el, u, w) {
+  const L = live('jurnalLab').filter(x => x.unit === u).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal) || String(b.jam).localeCompare(a.jam)), isi = w || has('Guru');
+  const bln = L.filter(x => periodeOk(x.tanggal, 'bln')), rbN = Object.fromEntries(rombelTP().map(r => [r.nama, 1]));
+  /* usulan dari jadwal: mapel IPA/TIK hari ini */
+  const h = hariDari(todayISO()), kode = u === 'Lab IPA' ? /IPA/i : /TIK|INFORMATIKA/i, usul = jadwalAktif().filter(x => x.hari === h && kode.test(kodeMapel(x.mapelId) + ' ' + (mapelOf(x.mapelId).nama || ''))).sort((a, b) => a.jam - b.jam);
+  el.innerHTML = `${isi ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><label class="f">Tanggal<input type="date" id="jlD" value="${todayISO()}"></label><label class="f">Jam ke-<input id="jlJ" placeholder="mis. 3-4" style="width:80px"></label><label class="f">Kelas<select id="jlK">${optHtml(kelasAll(), '')}</select></label>
+    <label class="f">Guru<select id="jlG">${optHtml(guruList().map(g => [g.id, g.nama]), S.id)}</select></label><label class="f">Kegiatan / judul praktikum<input id="jlT" style="min-width:220px"></label><label class="f">Alat & bahan dipakai<input id="jlA" style="min-width:200px"></label><label class="f">Catatan (kerusakan, kebersihan)<input id="jlC" style="min-width:180px"></label><button class="btn pri" id="jlGo" style="align-self:end">Catat</button></div>` : ''}
+   ${usul.length ? `<p class="small mut">Menurut jadwal hari ini (${esc(h)}): ${usul.map(x => `jam ${x.jam} ${esc((rombelTP().find(r => r.id === x.rombelId) || {}).nama || '')} – ${esc(userName(x.guruId))}`).join(' · ')}</p>` : ''}
+   <div class="row" style="gap:10px;margin:6px 0"><span class="small">${bln.length} penggunaan bulan ini · ${uniq(bln.map(x => x.kelas)).length} kelas</span><button class="btn sm" id="jlP">Cetak jurnal bulan ini (F4)</button><button class="btn sm" id="jlX">Unduh Excel</button></div>
+   <div class="scroll" style="max-height:54vh"><table><thead><tr><th>Tanggal</th><th>Jam</th><th>Kelas</th><th>Guru</th><th>Kegiatan</th><th>Alat & bahan</th><th>Catatan</th><th></th></tr></thead><tbody>
+   ${L.map(x => `<tr><td class="small">${tgl2(x.tanggal)}</td><td>${esc(x.jam)}</td><td>${esc(x.kelas)}</td><td class="small">${esc(userName(x.guruId))}</td><td>${esc(x.kegiatan)}</td><td class="small">${esc(x.alat)}</td><td class="small">${esc(x.catatan)}</td><td>${w || x.guruId === S.id ? `<button class="btn sm" data-jh="${x.id}">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">Belum ada.</td></tr>'}</tbody></table></div>`;
+  el.querySelectorAll('[data-jh]').forEach(b => b.onclick = () => { upsertLocal('jurnalLab', [Object.assign({}, L.find(x => x.id === b.dataset.jh), { hapus: '1' })], { undoLabel: 'hapus jurnal lab' }); render(); });
+  $('#jlX').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Tanggal', 'Jam', 'Kelas', 'Guru', 'Kegiatan', 'Alat & bahan', 'Catatan'], ...L.map(x => [x.tanggal, x.jam, x.kelas, userName(x.guruId), x.kegiatan, x.alat, x.catatan])]), 'Jurnal'); saveFile(`Jurnal ${u}.xlsx`, xlsxBlob(wb)); };
+  $('#jlP').onclick = () => { const pj = penanggung(u), B = bln.slice().reverse(); pratinjau('Jurnal penggunaan ' + u, [halaman(`${kopImg()}<p class="jd">JURNAL PENGGUNAAN ${esc(u.toUpperCase())}</p><p class="jd">BULAN ${esc(new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase())}</p><div style="height:6px"></div>
+    <table class="t kn"><thead><tr><th style="width:8mm">NO</th><th style="width:24mm">TANGGAL</th><th style="width:12mm">JAM</th><th style="width:14mm">KELAS</th><th>GURU</th><th>KEGIATAN</th><th>ALAT & BAHAN</th><th>CATATAN</th><th style="width:18mm">PARAF</th></tr></thead><tbody>${B.map((x, i) => `<tr><td class="c">${i + 1}</td><td class="c">${tgl2(x.tanggal)}</td><td class="c">${esc(x.jam)}</td><td class="c">${esc(x.kelas)}</td><td>${esc(userName(x.guruId))}</td><td>${esc(x.kegiatan)}</td><td>${esc(x.alat)}</td><td>${esc(x.catatan)}</td><td></td></tr>`).join('') || '<tr><td colspan="9" class="c">Belum ada</td></tr>'}</tbody></table>`
+    + ttdDua('Mengetahui,<br>Kepala Sekolah,', cfg('kepsek'), cfg('nipKepsek'), `${esc(cfg('kota') || 'Tangerang')}, ${tglHariIni()}<br>Kepala ${esc(u.replace('Lab', 'Laboratorium'))},`, pj.nama, pj.nip), true)]); };
+  if (!isi) return;
+  $('#jlGo').onclick = () => { const k = $('#jlT').value.trim(); if (!k) { toast('Isi kegiatan'); return; } upsertLocal('jurnalLab', [{ id: uid('jl'), unit: u, tanggal: $('#jlD').value || todayISO(), jam: $('#jlJ').value.trim(), kelas: $('#jlK').value, guruId: $('#jlG').value, kegiatan: k, alat: $('#jlA').value.trim(), catatan: $('#jlC').value.trim(), hapus: '' }], { undoLabel: 'catat jurnal lab' }); render(); toast('Tercatat', true); };
+}
+/* ---------- rekap perpustakaan ---------- */
+function spPRekap(el, u) {
+  const per = LS.get('prP', 'bln'), P = live('pinjam').filter(x => x.unit === u && periodeOk(x.tglPinjam, per)), K = live('kunjungan').filter(x => periodeOk(x.tanggal, per)), A = live('aset').filter(x => x.unit === u);
+  const top = (arr, f) => { const m = {}; arr.forEach(x => { const k = f(x); if (k) m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10); };
+  const buku = top(P, x => (A.find(a => a.id === x.asetId) || {}).nama), pembaca = top(P.filter(x => x.peminjamJenis === 'siswa'), x => x.peminjamNama + (x.kelas ? ' (' + x.kelas + ')' : '')), kelas = top(K, x => x.kelas), kunjSiswa = top(K, x => sNama(x.siswaId));
+  const tbl = (j, rows, l) => `<div class="card" style="--c:#fff;--cd:var(--line)"><b style="font-size:1.02rem">${j}</b><table style="margin-top:6px"><tbody>${rows.map(([n, c], i) => `<tr><td class="c" style="width:28px">${i + 1}</td><td>${esc(n)}</td><td class="c">${c} ${l}</td></tr>`).join('') || '<tr><td class="mut">Belum ada.</td></tr>'}</tbody></table></div>`;
+  el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Periode<select id="prP">${optHtml([['7', '7 hari terakhir'], ['bln', 'Bulan ini'], ['all', 'Semua']], per)}</select></label><button class="btn sm pri" id="prC" style="align-self:end">Cetak laporan perpustakaan (F4)</button></div>
+   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px"><div class="stat"><b>${A.reduce((s, x) => s + nNum(x.jumlah), 0)}</b><span>eksemplar (${A.length} judul)</span></div><div class="stat"><b>${P.length}</b><span>peminjaman</span></div><div class="stat"><b>${K.length}</b><span>kunjungan</span></div><div class="stat"><b>${live('pinjam').filter(x => x.unit === u && x.status !== 'Kembali' && x.tglKembali < todayISO()).length}</b><span>terlambat kembali</span></div></div>
+   <div class="grid2" style="gap:12px">${tbl('Buku paling sering dipinjam', buku, 'kali')}${tbl('Peminjam teraktif', pembaca, 'kali')}${tbl('Kelas paling sering berkunjung', kelas, 'kunjungan')}${tbl('Pengunjung teraktif', kunjSiswa, 'kali')}</div>`;
+  $('#prP').onchange = e => { LS.set('prP', e.target.value); render(); };
+  $('#prC').onclick = () => { const pj = penanggung(u), lbl = ({ 7: '7 HARI TERAKHIR', bln: 'BULAN ' + new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase(), all: 'KESELURUHAN' })[per];
+    const t = (j, rows) => `<p style="font-size:11pt;margin:8px 0 3px"><b>${j}</b></p><table class="t kn"><tbody>${rows.map(([n, c], i) => `<tr><td class="c" style="width:8mm">${i + 1}</td><td>${esc(n)}</td><td class="c" style="width:22mm">${c}</td></tr>`).join('') || '<tr><td class="c">Nihil</td></tr>'}</tbody></table>`;
+    pratinjau('Laporan perpustakaan', [halaman(`${kopImg()}<p class="jd">LAPORAN KEGIATAN PERPUSTAKAAN</p><p class="jd">${esc(lbl)}</p><div style="height:6px"></div>
+     <table class="t" style="font-size:11pt"><tr><td>Jumlah koleksi</td><td class="c">${A.length} judul / ${A.reduce((s, x) => s + nNum(x.jumlah), 0)} eksemplar</td></tr><tr><td>Jumlah peminjaman</td><td class="c">${P.length}</td></tr><tr><td>Jumlah kunjungan</td><td class="c">${K.length}</td></tr></table>
+     ${t('Buku paling sering dipinjam', buku)}${t('Kelas paling sering berkunjung', kelas)}${t('Peminjam teraktif', pembaca)}`
+     + ttdDua('Mengetahui,<br>Kepala Sekolah,', cfg('kepsek'), cfg('nipKepsek'), `${esc(cfg('kota') || 'Tangerang')}, ${tglHariIni()}<br>Kepala Perpustakaan,`, pj.nama, pj.nip))]); };
 }
