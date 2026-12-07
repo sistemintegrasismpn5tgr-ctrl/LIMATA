@@ -1,7 +1,7 @@
 /**
  * BACKEND LIMATA — Sistem Informasi Terintegrasi SMP Negeri 5 Tangerang
  * Tahap 1: data induk (siswa, pegawai, rombel, mapel) + akun & peran per bidang.
- * Tahap 2 (sebagian): pembagian tugas + analisis beban kerja.
+ * Tahap 2 (sebagian): pembagian tugas, analisis beban kerja, jadwal pelajaran, perangkat pembelajaran, cadangan/skenario.
  * Admin Sistem dapat mengakses dan mengubah semua data; semua tindakan tercatat di log.
  *
  * Pemasangan (sekali):
@@ -27,6 +27,9 @@ const TABLES = {
   tt:        ['id', 'tp', 'sem', 'guruId', 'kategori', 'jenis', 'peran', 'jam', 'ket', 'berperan', 'nilai', 'kelasId', 'hapus'],
   tu:        ['id', 'urut', 'nama', 'nip', 'jabatan', 'tugas', 'fungsi', 'ket', 'hapus'],
   pk:        ['id', 'tp', 'sem', 'guruId', 'skor', 'hapus'],
+  jadwal:    ['id', 'tp', 'sem', 'hari', 'jam', 'rombelId', 'guruId', 'mapelId', 'hapus'],
+  skenario:  ['id', 'sid', 'tp', 'sem', 'nama', 'ket', 'urut', 'data', 'hapus'],
+  perangkat: ['id', 'tp', 'sem', 'guruId', 'items', 'catatan', 'hapus'],
   rpel:      ['id', 'status', 'anakKe', 'alamatSiswa', 'telp', 'asal', 'ayah', 'ibu', 'alamatOrtu', 'telpOrtu', 'kerjaAyah', 'kerjaIbu', 'wali', 'alamatWali', 'telpWali', 'kerjaWali', 'hapus'],
   pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
   config:    ['id', 'value'],
@@ -53,6 +56,9 @@ const TULIS = {
   tt: ['Kurikulum'],
   tu: ['TU', 'Kurikulum'],
   pk: ['Kurikulum', 'Kepala Sekolah'],
+  jadwal: ['Kurikulum'],
+  skenario: ['Kurikulum'],
+  perangkat: ['Kurikulum', 'Kepala Sekolah'],
   rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'],
   config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
 };
@@ -283,6 +289,9 @@ function ambil_(siapa) {
     tt: baca_('tt'),
     tu: baca_('tu'),
     pk: baca_('pk'),
+    jadwal: baca_('jadwal'),
+    skenario: punya('Admin Sistem') || punya('Kurikulum') || punya('Kepala Sekolah') ? baca_('skenario') : [],
+    perangkat: baca_('perangkat'),
     rpel: baca_('rpel'),
     users: baca_('users').map(function (u) { return { id: u.id, nama: u.nama, nip: u.nip, jabatan: u.jabatan, jenis: u.jenis, peran: u.peran, aktif: u.aktif, adaPin: u.pinHash ? '1' : '', batch: u.batch, inputPada: u.inputPada }; }),
     pengajuan: baca_('pengajuan').filter(function (q) { return punya('Admin Sistem') || punya('Kepala Sekolah') || q.userId === siapa.id; })
