@@ -115,7 +115,7 @@ const TULIS = {
   kokNilai: ['Kurikulum', 'Guru', 'Wali Kelas'],
   nilai: ['Guru', 'Kurikulum', 'Wali Kelas'],
   rapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'],
-  hadirRapat: PERAN,
+  hadirRapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'],
   rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'],
   config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
 };
@@ -220,6 +220,29 @@ function handle_(p) {
         });
         catat_(siapa.nama, 'batalkan pengajuan peran', p.id);
         return out_({ ok: true });
+      }
+      case 'kodeRapat': {
+        if (!admin && !TULIS.rapat.some(punya)) throw new Error('Hanya petugas rapat');
+        const r = baca_('rapat').filter(function (x) { return x.id === p.rapatId && x.hapus !== '1'; })[0];
+        if (!r) throw new Error('Rapat tidak ditemukan');
+        const k = kodeRapat_(r.id, 0), detik = 60 - Math.floor(Date.now() / 1000) % 60;
+        return out_({ ok: true, kode: k, sisa: detik });
+      }
+      case 'hadirSendiri': {
+        const r = baca_('rapat').filter(function (x) { return x.id === p.rapatId && x.hapus !== '1'; })[0];
+        if (!r) throw new Error('Rapat tidak ditemukan');
+        if (r.tanggal !== Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd')) throw new Error('Kehadiran hanya bisa diisi pada hari rapat');
+        if (!pesertaRapat_(r, siapa)) throw new Error('Anda tidak terdaftar sebagai peserta rapat ini');
+        const kode = String(p.kode || '').replace(/\D/g, '');
+        if (!kode || (kode !== kodeRapat_(r.id, 0) && kode !== kodeRapat_(r.id, -1))) throw new Error('Kode hadir salah atau sudah kedaluwarsa. Lihat kode terbaru di layar ruang rapat.');
+        const row = { id: r.id + '|' + siapa.id, rapatId: r.id, userId: siapa.id, status: 'Hadir', waktu: Utilities.formatDate(new Date(), TZ, 'HH:mm'), oleh: 'mandiri (kode)', hapus: '' };
+        withLock_(function () {
+          const ada = baca_('hadirRapat').filter(function (x) { return x.id === row.id && x.hapus !== '1' && x.status; })[0];
+          if (ada) throw new Error('Kehadiran Anda sudah tercatat: ' + ada.status);
+          upsert_('hadirRapat', [row], siapa.nama);
+        });
+        catat_(siapa.nama, 'hadir rapat (kode)', r.id);
+        return out_({ ok: true, row: row });
       }
       case 'arsipkan': {
         if (!admin) throw new Error('Hanya Admin Sistem');
@@ -418,6 +441,23 @@ function baca_(t) {
   return vals.filter(function (r) { return r[0]; }).map(function (r) { const o = {}; head.forEach(function (h, i) { o[h] = r[i]; }); return o; });
 }
 function keBaris_(t, o) { return kolom_(t).map(function (h) { const v = o[h]; if (v === undefined || v === null) return ''; if (typeof v === 'object') return JSON.stringify(v); return String(v); }); }
+/* kode hadir rapat: 4 angka, berganti tiap menit; rahasia per rapat hanya ada di server */
+function kodeRapat_(id, geser) {
+  const pr = PropertiesService.getScriptProperties(), key = 'rapat_' + id;
+  let rh = pr.getProperty(key); if (!rh) { rh = Utilities.getUuid(); pr.setProperty(key, rh); }
+  const m = Math.floor(Date.now() / 60000) + (geser || 0);
+  const b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, rh + '|' + m);
+  const n = (((b[0] & 255) << 16) | ((b[1] & 255) << 8) | (b[2] & 255)) % 10000;
+  return ('000' + n).slice(-4);
+}
+function pesertaRapat_(r, siapa) {
+  if (siapa.utama) return false;
+  const p = r.peserta || 'semua', u = baca_('users').filter(function (x) { return x.id === siapa.id; })[0] || {};
+  if (p === 'semua') return true;
+  if (p === 'guru') return (u.jenis || 'Guru') === 'Guru';
+  if (p === 'tendik') return u.jenis === 'Tendik';
+  try { return JSON.parse(p).indexOf(siapa.id) >= 0; } catch (e) { return false; }
+}
 function waktu_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
 function upsertRaw_(t, rows) { const sh = sheet_(t); sh.getRange(sh.getLastRow() + 1, 1, rows.length, kolom_(t).length).setValues(rows.map(function (o) { return keBaris_(t, o); })); }
 function upsert_(t, rows, oleh) {
