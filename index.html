@@ -381,6 +381,7 @@ const MENU = [
   { k: 'sk', t: 'SK Pembagian Tugas', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'TU'] },
   { k: 'abk', t: 'Analisis Beban Kerja', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'TU'] },
   { sep: 'Bidang' },
+  { k: 'surat-tu', t: 'Register Surat TU', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'b-tu', t: 'Tata Usaha', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'b-kurikulum', t: 'Kurikulum', r: ['Kurikulum', 'Guru', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'b-kesiswaan', t: 'Kesiswaan & BK', r: ['Kesiswaan', 'OSIS', 'BK', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
@@ -466,7 +467,7 @@ Object.keys(BIDANG).forEach(k => VIEWS[k] = el => {
    <p><span class="tag ${/sudah jalan/.test(b.tahap) ? 'ok' : 'wait'}">${esc(b.tahap)}</span></p>
    <h3 style="margin:10px 0 4px">Alur bidang ini</h3>${b.alur.map((a, i) => `<div class="step"><b class="no">${i + 1}</b><span>${esc(a)}</span></div>`).join('')}
    <h3 style="margin:16px 0 6px">Data induk yang dipakai (sudah siap)</h3><div class="chips">${b.pakai.map(p => `<span class="tag ok">${esc(p)}</span>`).join('')}</div>
-   ${k === 'b-tu' ? '<div class="btns" style="margin-top:16px"><a class="btn pri" href="#siswa">Data siswa</a><a class="btn" href="#pegawai">Pegawai & Akun</a></div>' : k === 'b-kurikulum' ? '<div class="btns" style="margin-top:16px"><a class="btn pri" href="#tugas">Pembagian Tugas</a><a class="btn" href="#abk">Analisis Beban Kerja</a></div><p class="small mut" style="margin-top:10px">Jadwal, jurnal, nilai, dan ujian dibangun berikutnya.</p>' : '<p class="small mut" style="margin-top:14px">Menu isian bidang ini dibangun pada tahap berikutnya di atas data induk yang sama.</p>'}</div>`;
+   ${k === 'b-tu' ? '<div class="btns" style="margin-top:16px"><a class="btn pri" href="#surat-tu">Register Surat TU</a><a class="btn" href="#siswa">Data siswa</a><a class="btn" href="#pegawai">Pegawai & Akun</a></div>' : k === 'b-kurikulum' ? '<div class="btns" style="margin-top:16px"><a class="btn pri" href="#tugas">Pembagian Tugas</a><a class="btn" href="#abk">Analisis Beban Kerja</a></div><p class="small mut" style="margin-top:10px">Jadwal, jurnal, nilai, dan ujian dibangun berikutnya.</p>' : '<p class="small mut" style="margin-top:14px">Menu isian bidang ini dibangun pada tahap berikutnya di atas data induk yang sama.</p>'}</div>`;
 });
 
 /* Admin Control Center — simulasi menu, bukan impersonasi. */
@@ -483,6 +484,32 @@ VIEWS['admin-center'] = el => {
   const count=document.createElement('small'); count.textContent=MENU.filter(m=>m.k && m.r.includes(role)).length+' menu tersedia';
   btn.append(title,detail,count); btn.onclick=()=>{ S.as=role; location.hash='beranda'; startApp(); }; target.append(btn);
  });
+};
+
+/* Register surat TU — simpan eksplisit dengan konfirmasi server */
+VIEWS['surat-tu'] = el => {
+ const ready=Array.isArray(S.d.suratTU), w=!S.as && (isAdmin()||has('TU'));
+ el.innerHTML='<div class="sheet"><span class="pill">Tata Usaha</span><h2 style="margin:10px 0">Register Surat Masuk & Keluar</h2><p class="small mut">Catat nomor surat resmi yang sudah diterbitkan atau diterima. Modul ini belum menerbitkan nomor otomatis.</p><div id="suratBody"></div></div>';
+ const body=el.querySelector('#suratBody');
+ if(!ready&&!S.as){body.textContent='Backend belum diperbarui. Terapkan Code.gs versi baru terlebih dahulu.';return;}
+ body.innerHTML='<div class="row"><label class="f">Arah<select id="surArah"><option value="">Semua</option><option>Masuk</option><option>Keluar</option></select></label><label class="f">Cari<input id="surCari" placeholder="Nomor, pihak, perihal"></label></div><div class="btns" style="margin:10px 0">'+(w?'<button class="btn pri" id="surAdd">+ Catat surat</button>':'')+'<button class="btn" id="surPrint">Cetak register</button></div><div id="surRows"></div>';
+ const rows=()=>live('suratTU').filter(r=>(!$('#surArah').value||r.arah===$('#surArah').value)&&normH([r.nomor,r.pihak,r.perihal,r.tanggal].join(' ')).includes(normH($('#surCari').value))).sort((a,b)=>String(b.tanggal).localeCompare(String(a.tanggal)));
+ const table=(data,edit)=>'<table class="t"><thead><tr><th>Tanggal</th><th>Arah</th><th>Nomor</th><th>Pengirim / tujuan</th><th>Perihal</th><th>Status</th>'+(edit?'<th>Aksi</th>':'')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+['tanggal','arah','nomor','pihak','perihal','status'].map(k=>'<td>'+esc(r[k])+'</td>').join('')+(edit?'<td><button class="btn sm" data-suredit="'+esc(r.id)+'">Ubah</button></td>':'')+'</tr>').join('')+'</tbody></table>';
+ const draw=()=>{$('#surRows').innerHTML=rows().length?'<div class="scroll">'+table(rows(),w)+'</div>':'<p class="mut">Belum ada surat sesuai filter.</p>';};
+ $('#surArah').onchange=draw;$('#surCari').oninput=draw;
+ const form=r=>{
+  const old=r||{},fields=[['tanggal','Tanggal','date'],['nomor','Nomor surat','text'],['pihak','Pengirim / tujuan','text'],['perihal','Perihal','text']];
+  dialog('<h2>'+ (r?'Ubah surat':'Catat surat')+'</h2><form id="surForm"><label class="f">Arah<select name="arah">'+['Masuk','Keluar'].map(a=>'<option'+(old.arah===a?' selected':'')+'>'+a+'</option>').join('')+'</select></label>'+fields.map(([k,l,t])=>'<label class="f">'+l+'<input required name="'+k+'" type="'+t+'" maxlength="'+(k==='perihal'?500:150)+'" value="'+esc(old[k]||(k==='tanggal'?todayISO():''))+'"></label>').join('')+'<label class="f">Status<select name="status">'+['Tercatat','Diproses','Selesai'].map(a=>'<option'+(old.status===a?' selected':'')+'>'+a+'</option>').join('')+'</select></label><p id="surError" class="small"></p><button class="btn pri" type="submit">Simpan</button> <button class="btn" type="button" id="surCancel">Batal</button></form>',close=>{
+   $('#surCancel').onclick=close;$('#surForm').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,btn=f.querySelector('[type=submit]');btn.disabled=true;try{
+    const row=Object.assign({id:old.id||uid('sur')},Object.fromEntries(new FormData(f)));
+    const res=await api('simpanSuratTU',{surat:row});if(!res.ok)throw Error(res.error);
+    const list=S.d.suratTU,at=list.findIndex(x=>x.id===row.id);if(at<0)list.push(row);else list[at]=row;close();draw();toast('Surat tersimpan');
+   }catch(err){$('#surError').textContent=err.message;}finally{btn.disabled=false;}};
+  });
+ };
+ if(w){$('#surAdd').onclick=()=>form();$('#surRows').onclick=e=>{const b=e.target.closest('[data-suredit]');if(b){const r=rows().find(x=>x.id===b.dataset.suredit);if(r)form(r);}};}
+ $('#surPrint').onclick=()=>{const data=rows(),pages=[];for(let n=0;n<data.length;n+=15)pages.push(halaman('<p class="jd">REGISTER SURAT TU</p><p class="jd">'+esc(cfg('sekolah'))+'</p><p>Halaman '+(n/15+1)+'</p>'+table(data.slice(n,n+15),false)));if(!pages.length){toast('Belum ada surat untuk dicetak.');return;}pratinjau('Register surat TU',pages);};
+ draw();
 };
 /* ===== Data induk: SISWA ===== */
 const STATUS = ['Aktif', 'Mutasi', 'Lulus', 'Keluar'];

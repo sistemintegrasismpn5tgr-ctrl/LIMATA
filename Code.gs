@@ -15,6 +15,7 @@
 
 const JEJAK = ['inputOleh', 'inputPada', 'ubahOleh', 'ubahPada'];
 const TABLES = {
+  suratTU: ['id','arah','tanggal','nomor','pihak','perihal','status','hapus'],
   siswa:     ['id', 'nis', 'nisn', 'nama', 'jk', 'agama', 'tempatLahir', 'tglLahir', 'ortu', 'hpOrtu', 'alamat', 'kelas', 'status', 'batch', 'hapus'],
   rombel:    ['id', 'nama', 'tp', 'waliId', 'hapus'],
   anggota:   ['id', 'siswaId', 'rombelId', 'tp', 'hapus'],
@@ -83,6 +84,17 @@ function handle_(p) {
     const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
     const admin = punya('Admin Sistem');
     switch (p.action) {
+      case 'simpanSuratTU': {
+        if (!admin && !punya('TU')) throw new Error('Hanya TU atau Admin Sistem');
+        const row = validSuratTU_(p.surat);
+        withLock_(function () {
+          const lama = baca_('suratTU');
+          if (lama.some(function(x){return x.id !== row.id && x.hapus !== '1' && x.arah === row.arah && x.nomor.toLowerCase() === row.nomor.toLowerCase() && x.pihak.toLowerCase() === row.pihak.toLowerCase() && x.tanggal.slice(0,4) === row.tanggal.slice(0,4);})) throw new Error('Nomor surat, pihak dan tahun sudah tercatat');
+          upsert_('suratTU',[row],siapa.nama);
+        });
+        catat_(siapa.nama,'simpan register surat TU',row.id);
+        return out_({ok:true});
+      }
       case 'getAll':
         return out_({ ok: true, id: siapa.id, nama: siapa.nama, peran: siapa.peran, data: ambil_(siapa) });
       case 'upsert': {
@@ -258,6 +270,7 @@ function putus_(id, setuju, siapa, admin) {
 function ambil_(siapa) {
   const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
   const d = {
+    suratTU: punya('Admin Sistem') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratTU') : [],
     config: baca_('config'),
     siswa: baca_('siswa'),
     rombel: baca_('rombel'),
@@ -331,4 +344,20 @@ function uji() {
   const pin = PropertiesService.getScriptProperties().getProperty('PIN_ADMIN') || '123456';
   const r = JSON.parse(handle_({ action: 'getAll', pin: pin, user: 'Admin Sistem (PIN utama)' }).getContent());
   Logger.log(JSON.stringify({ ok: r.ok, error: r.error, tabel: Object.keys(r.data || {}).map(function (k) { return k + ':' + (r.data[k] || []).length; }) }));
+}
+
+function validSuratTU_(p) {
+  p=p||{}; const r={};
+  ['id','arah','tanggal','nomor','pihak','perihal','status'].forEach(function(k){
+    if(typeof p[k]!=='string') throw new Error('Isian surat tidak valid: '+k);
+    r[k]=p[k].trim();
+    if(!r[k]||r[k].length> (k==='perihal'?500:150)) throw new Error('Isian wajib atau terlalu panjang: '+k);
+    if(/^[=+@-]/.test(r[k])) throw new Error('Awal isian tidak diperbolehkan: '+k);
+  });
+  if(!/^sur[a-z0-9]+$/.test(r.id)) throw new Error('ID surat tidak valid');
+  if(['Masuk','Keluar'].indexOf(r.arah)<0 || ['Tercatat','Diproses','Selesai'].indexOf(r.status)<0) throw new Error('Arah/status tidak valid');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(r.tanggal)) throw new Error('Tanggal tidak valid');
+  const d=new Date(r.tanggal+'T00:00:00Z');
+  if(isNaN(d.getTime())||d.toISOString().slice(0,10)!==r.tanggal) throw new Error('Tanggal tidak valid');
+  r.hapus='0';return r;
 }
