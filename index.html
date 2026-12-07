@@ -267,7 +267,7 @@ function normTgl(v) { const s = String(v ?? '').trim(); if (!s) return ''; let y
 /* ===== Peran ===== */
 const PERAN = ['Admin Sistem', 'Kepala Sekolah', 'TU', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas', 'Guru', 'Wali Kelas', 'BK', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer'];
 const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
-const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], profil: ['TU', 'Kurikulum'], tt: ['Kurikulum'], tu: ['TU', 'Kurikulum'], jadwal: ['Kurikulum'], tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'], prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'], bk: ['BK'], aset: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'], kunjungan: ['Perpustakaan'], skenario: ['Kurikulum'], perangkat: ['Kurikulum', 'Kepala Sekolah'], pk: ['Kurikulum', 'Kepala Sekolah'], rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
+const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], profil: ['TU', 'Kurikulum'], tt: ['Kurikulum'], tu: ['TU', 'Kurikulum'], jadwal: ['Kurikulum'], tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'], prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'], bk: ['BK'], aset: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'], kunjungan: ['Perpustakaan'], presensi: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], absenGuru: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], pengganti: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], skenario: ['Kurikulum'], perangkat: ['Kurikulum', 'Kepala Sekolah'], pk: ['Kurikulum', 'Kepala Sekolah'], rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
 
 /* ===== Keadaan ===== */
 const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: '', peran: [], d: null, as: '' };
@@ -388,6 +388,7 @@ const MENU = [
   { k: 'perangkat', t: 'Perangkat Pembelajaran', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
   { k: 'skenario', t: 'Cadangan & Skenario', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Kesiswaan & BK' },
+  { k: 'piket', t: 'Dasbor Guru Piket', r: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Admin Sistem', 'Wali Kelas', 'BK', 'TU'] },
   { k: 'kesiswaan', t: 'Tata Tertib & Prestasi', r: ['Kesiswaan', 'OSIS', 'BK', 'Wali Kelas', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'bk', t: 'Layanan BK (rahasia)', r: ['BK', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Sarana & layanan' },
@@ -440,6 +441,17 @@ const viewOnly = t => `<div class="note small" style="margin-bottom:12px">Peran 
 /* ===== Beranda ===== */
 const anggotaTP = (tp = tpAktif()) => live('anggota').filter(a => a.tp === tp);
 const siswaAktif = () => live('siswa').filter(s => (s.status || 'Aktif') === 'Aktif');
+function berandaHariIni() {
+  if (!S.d || !('presensi' in S.d)) return '';
+  const t = todayISO(), h = hariDari(t), piketSaya = petugasPiket(h).includes(S.id), ajar = jadwalAktif().filter(x => x.guruId === S.id && x.hari === h).sort((a, b) => a.jam - b.jam), ganti = pgHari(t).filter(x => x.penggantiId === S.id);
+  const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), P = presHari(t), G = agHari(t), lihatSemua = isAdmin() || has('Kepala Sekolah', 'Kurikulum', 'Kesiswaan');
+  const bag = [];
+  if (piketSaya) bag.push(`<div class="note warn">Hari ini Bapak/Ibu bertugas <b>piket</b>. <a href="#piket">Buka Dasbor Guru Piket</a> untuk mencatat kehadiran siswa dan guru.</div>`);
+  if (ganti.length) bag.push(`<div class="note">Hari ini Bapak/Ibu menjadi <b>guru pengganti</b>: ${ganti.sort((a, b) => a.jam - b.jam).map(x => `jam ${x.jam} kelas ${esc(rbN[x.rombelId] || '?')} (${esc(mapelOf(x.mapelId).kode || '')}, menggantikan ${esc(userName(x.guruId))})${x.ket ? ' – ' + esc(x.ket) : ''}`).join('; ')}.</div>`);
+  if (ajar.length) bag.push(`<p class="small">Jadwal mengajar Anda hari ini (${esc(h)}): ${ajar.map(x => `<b>${x.jam}</b> ${esc(rbN[x.rombelId] || '')} ${esc(kodeMapel(x.mapelId))}`).join(' · ')}</p>`);
+  if (lihatSemua && (P.length || G.length)) bag.push(`<p class="small">Hari ini: ${G.length} guru tidak hadir · ${ST_SIS.map(([k, l]) => `${P.filter(x => x.status === k).length} ${l.toLowerCase()}`).join(', ')}. <a href="#piket">Rincian</a></p>`);
+  return bag.join('');
+}
 VIEWS.beranda = el => {
   const sa = siswaAktif(), terpasang = new Set(anggotaTP().map(a => a.siswaId)), belum = sa.filter(s => !terpasang.has(s.id)).length;
   const peg = (S.d.users || []).filter(u => u.aktif !== '0'), akun = peg.filter(u => peranOf(u).length);
@@ -451,6 +463,7 @@ VIEWS.beranda = el => {
    <a class="card tile c-blue" href="#rombel"><small>Rombel ${esc(tpAktif())}</small><b>${rb.length}</b><small>${belum ? belum + ' siswa belum punya rombel' : 'semua siswa sudah ditempatkan'}</small></a>
    <a class="card tile c-mint" href="#${boleh('pegawai') ? 'pegawai' : 'beranda'}"><small>Pegawai aktif</small><b>${peg.length}</b><small>${akun.length} punya akun LIMATA</small></a>
    <a class="card tile c-peach" href="#mapel"><small>Mata pelajaran</small><b>${live('mapel').length}</b></a></div>
+   ${berandaHariIni()}
    ${tunggu.length && has('Kepala Sekolah') ? `<div class="note warn">Ada <b>${tunggu.length}</b> pengajuan peran menunggu persetujuan Bapak/Ibu. <a href="#setuju">Buka Persetujuan Peran</a></div>` : ''}
    ${tunggu.length && isAdmin() && !has('Kepala Sekolah') ? `<div class="note">${tunggu.length} pengajuan peran sensitif sedang menunggu persetujuan Kepala Sekolah.</div>` : ''}
    ${!live('siswa').length && can('siswa') ? '<div class="note">Mulai dengan mengimpor data siswa dari Excel di menu <a href="#siswa">Siswa</a>.</div>' : ''}
@@ -2474,6 +2487,116 @@ function spKunjung(el, u, w) {
   if (!w) return;
   const s = () => { LS.set('kjC', $('#kjC').value); $('#kjS').innerHTML = optHtml((kelasMap()[$('#kjC').value] || []).map(z => [z.id, z.nama]), ''); }; s(); $('#kjC').onchange = s;
   $('#kjGo').onclick = () => { if (!$('#kjS').value) return; upsertLocal('kunjungan', [{ id: uid('kj'), tanggal: todayISO(), siswaId: $('#kjS').value, kelas: $('#kjC').value, keperluan: $('#kjK').value, hapus: '' }], { undoLabel: 'catat kunjungan' }); render(); toast('Tercatat', true); };
+}
+/* ===== DASBOR GURU PIKET: kehadiran siswa & guru, tugas/guru pengganti ===== */
+const ST_SIS = [['T', 'Terlambat', 'wait'], ['S', 'Sakit', 'wait'], ['I', 'Izin', 'wait'], ['A', 'Alpa', 'no'], ['D', 'Dispensasi', 'ok']];
+const ST_GABS = ['Dinas Luar', 'Sakit', 'Izin', 'Tanpa Keterangan'];
+const HARI_JS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const hariDari = iso => HARI_JS[new Date(String(iso).slice(0, 10) + 'T00:00:00').getDay()];
+const pkTgl = () => LS.get('pkD', '') || todayISO();
+const petugasPiket = h => ttAktif().filter(t => t.kategori === 'Piket Harian' && t.jenis === 'Piket Hari ' + h).map(t => t.guruId);
+const bisaPiket = tgl => isAdmin() || has('Kurikulum', 'Kesiswaan', 'Kepala Sekolah') || petugasPiket(hariDari(tgl)).includes(S.id);
+const presHari = t => live('presensi').filter(x => x.tanggal === t);
+const agHari = t => live('absenGuru').filter(x => x.tanggal === t);
+const pgHari = t => live('pengganti').filter(x => x.tanggal === t);
+function jamKosong(t, gid) { const PG = {}; pgHari(t).forEach(x => PG[x.rombelId + '|' + x.jam] = x); return agHari(t).filter(a => !gid || a.guruId === gid).reduce((n, a) => n + slotGuru(a.guruId, t).filter(x => { const p = PG[x.rombelId + '|' + x.jam]; return !p || (p.tugas !== 'Ya' && !p.penggantiId); }).length, 0); }
+const stNama = k => (ST_SIS.find(s => s[0] === k) || [, k])[1];
+
+VIEWS.piket = el => {
+  if (perluGS(el, 'presensi')) return;
+  const t = pkTgl(), h = hariDari(t), w = bisaPiket(t), P = presHari(t), G = agHari(t), PT = petugasPiket(h);
+  const TAB = [['siswa', 'Kehadiran siswa'], ['guru', 'Guru tidak hadir & pengganti'], ['rekap', 'Rekap & laporan']];
+  let tab = LS.get('pkTab', 'siswa'); if (!TAB.some(x => x[0] === tab)) tab = 'siswa';
+  const n = k => P.filter(x => x.status === k).length, kosong = jamKosong(t);
+  el.innerHTML = `<div class="sheet"><span class="pill">Dasbor guru piket · ${esc(tglID(t))}</span>
+   <div class="row" style="gap:10px;margin:10px 0"><label class="f">Tanggal<input type="date" id="pkD" value="${t}"></label><button class="btn sm" id="pkH" style="align-self:end">Hari ini</button>
+    <div style="align-self:end" class="small">Petugas piket ${esc(h)}: <b>${PT.map(id => esc(userName(id))).join(', ') || '<span class="mut">belum diatur (Tugas Tambahan → Jadwal Piket)</span>'}</b>${w ? '' : ' · <span class="mut">Anda hanya bisa melihat.</span>'}</div></div>
+   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px">${ST_SIS.map(([k, l]) => `<div class="stat"><b>${n(k)}</b><span>siswa ${l.toLowerCase()}</span></div>`).join('')}
+    <div class="stat"><b${G.length ? ' style="color:var(--bad)"' : ''}>${G.length}</b><span>guru tidak hadir</span></div><div class="stat"><b${kosong ? ' style="color:var(--bad)"' : ''}>${kosong}</b><span>jam kosong tanpa tugas/pengganti</span></div></div>
+   <div class="chips" id="pkT" style="margin-bottom:12px">${TAB.map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div><div id="pkB"></div></div>`;
+  $('#pkD').onchange = e => { LS.set('pkD', e.target.value === todayISO() ? '' : e.target.value); render(); };
+  $('#pkH').onclick = () => { LS.set('pkD', ''); render(); };
+  $('#pkT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('pkTab', b.dataset.k); render(); } };
+  ({ siswa: pkSiswa, guru: pkGuru, rekap: pkRekap })[tab]($('#pkB'), t, w);
+};
+function pkSiswa(el, t, w) {
+  const kls = kelasAll(); if (!kls.length) { el.innerHTML = '<p class="mut">Belum ada siswa berkelas.</p>'; return; }
+  let k = LS.get('pkK', kls[0]); if (!kls.includes(k)) k = kls[0]; const ss = kelasMap()[k] || [], P = {}; presHari(t).forEach(x => P[x.siswaId] = x);
+  const perK = kk => presHari(t).filter(x => x.kelas === kk).length, tb = LS.get('pkTb', '1') === '1';
+  el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px;flex-wrap:wrap"><label class="f">Kelas<select id="pkK">${kls.map(x => `<option value="${esc(x)}" ${x === k ? 'selected' : ''}>${esc(x)}${perK(x) ? ` (${perK(x)} tercatat)` : ''}</option>`).join('')}</select></label>
+    ${w ? `<label class="small" style="align-self:end"><input type="checkbox" id="pkTb" ${tb ? 'checked' : ''}> Siswa terlambat ikut dicatat ke Tata Tertib (Draft, diverifikasi Kesiswaan)</label>` : ''}</div>
+   <p class="small mut">Siswa yang tidak diubah dianggap hadir. Klik status untuk mencatat, klik lagi untuk membatalkan. Tersimpan otomatis.</p>
+   <div class="scroll" style="max-height:60vh"><table><thead><tr><th>No</th><th>Nama</th><th>Status</th><th>Jam datang</th><th>Keterangan</th></tr></thead><tbody>
+   ${ss.map((s, i) => { const p = P[s.id] || {}; return `<tr><td>${i + 1}</td><td style="min-width:200px"><b>${esc(s.nama)}</b></td><td style="white-space:nowrap">${ST_SIS.map(([kk, l, c]) => w ? `<button class="chip ${p.status === kk ? 'on' : ''}" data-ps="${s.id}" data-k="${kk}" title="${l}" style="min-width:34px;padding:4px 8px">${kk}</button>` : p.status === kk ? `<span class="tag ${c}">${l}</span>` : '').join(' ')}</td>
+    <td>${w && p.status === 'T' ? `<input data-pj="${s.id}" value="${esc(p.jam)}" placeholder="07.15" style="width:80px;min-height:30px">` : esc(p.jam || '')}</td><td>${w && p.status ? `<input data-pk="${s.id}" value="${esc(p.ket)}" style="width:200px;min-height:30px">` : esc(p.ket || '')}</td></tr>`; }).join('')}</tbody></table></div>
+   <p class="small mut" style="margin-top:6px">T = Terlambat · S = Sakit · I = Izin · A = Alpa · D = Dispensasi</p>`;
+  $('#pkK').onchange = e => { LS.set('pkK', e.target.value); render(); };
+  if (!w) return;
+  $('#pkTb').onchange = e => LS.set('pkTb', e.target.checked ? '1' : '0');
+  const id = sid => t + '|' + sid, simpan = (sid, o, lbl) => { const lama = P[sid] || { id: id(sid), tanggal: t, siswaId: sid, kelas: k, jam: '', ket: '' }; upsertLocal('presensi', [Object.assign({}, lama, o, { pencatat: S.nama })], { undoLabel: lbl }); };
+  el.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { const sid = b.dataset.ps, kk = b.dataset.k, cur = (P[sid] || {}).status, batal = cur === kk;
+    const parts = []; simpan(sid, batal ? { status: '', hapus: '1' } : { status: kk, hapus: '' }, 'x'); parts.push(UNDO.pop());
+    /* terlambat → tata tertib (sekali per siswa per tanggal) */
+    const tid = 'tbp|' + t + '|' + sid, lamaTb = live('tatib').find(x => x.id === tid);
+    if (kk === 'T' && !batal && LS.get('pkTb', '1') === '1' && !lamaTb) { upsertLocal('tatib', [{ id: tid, tp: tpAktif(), tanggal: t, jam: '', siswaId: sid, kelas: k, jenis: 'Terlambat datang', poin: String(((TB().jenis.find(j => /terlambat/i.test(j[0])) || [, 2])[1])), ket: 'dicatat guru piket', pencatat: S.nama, status: bisaVerif() ? 'Terverifikasi' : 'Draft', verifikator: bisaVerif() ? S.nama : '', hapus: '' }], { undoLabel: 'x' }); parts.push(UNDO.pop()); }
+    if ((batal || kk !== 'T') && cur === 'T' && lamaTb) { upsertLocal('tatib', [Object.assign({}, lamaTb, { hapus: '1' })], { undoLabel: 'x' }); parts.push(UNDO.pop()); }
+    pushUndo(`${batal ? 'batalkan' : stNama(kk).toLowerCase()} ${sNama(sid)}`, () => parts.reverse().forEach(u => u.fn())); render(); });
+  el.querySelectorAll('[data-pj]').forEach(i => i.onchange = () => { simpan(i.dataset.pj, { jam: i.value.trim() }, 'ubah jam datang'); const tb = live('tatib').find(x => x.id === 'tbp|' + t + '|' + i.dataset.pj); if (tb) upsertLocal('tatib', [Object.assign({}, tb, { jam: i.value.trim() })]); toast('Tersimpan', true); });
+  el.querySelectorAll('[data-pk]').forEach(i => i.onchange = () => { simpan(i.dataset.pk, { ket: i.value.trim() }, 'ubah keterangan'); toast('Tersimpan', true); });
+}
+/* slot mengajar guru pada tanggal itu, dari jadwal pelajaran */
+function slotGuru(gid, t) { const h = hariDari(t), W = baris_waktu(h); return jadwalAktif().filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }
+function guruBebas(t, jam, kecuali) { const h = hariDari(t), sibuk = new Set(jadwalAktif().filter(x => x.hari === h && String(x.jam) === String(jam)).map(x => x.guruId)), absen = new Set(agHari(t).map(x => x.guruId)), dipakai = new Set(pgHari(t).filter(x => String(x.jam) === String(jam)).map(x => x.penggantiId));
+  return guruList().filter(g => g.id !== kecuali && !absen.has(g.id) && !sibuk.has(g.id)).map(g => ({ g, sudah: dipakai.has(g.id) })); }
+function pkGuru(el, t, w) {
+  const G = agHari(t).sort((a, b) => urutNama({ nama: userName(a.guruId) }, { nama: userName(b.guruId) })), PG = {}; pgHari(t).forEach(x => PG[x.rombelId + '|' + x.jam] = x);
+  const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), adaJadwal = jadwalAktif().length > 0, h = hariDari(t);
+  el.innerHTML = `${w ? `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><label class="f">Guru<select id="agG">${optHtml(guruList().filter(g => !G.some(x => x.guruId === g.id)).map(g => [g.id, g.nama]), '')}</select></label><label class="f">Keterangan<select id="agS">${optHtml(ST_GABS, 'Dinas Luar')}</select></label><label class="f">Catatan<input id="agK" placeholder="mis. rapat MGMP di Dinas" style="min-width:220px"></label><button class="btn pri" id="agGo" style="align-self:end">Catat tidak hadir</button></div>` : ''}
+   ${adaJadwal ? '' : '<p class="note small">Jadwal pelajaran belum disusun, jadi jam mengajar guru tidak bisa ditampilkan. Susun dulu di menu Jadwal Pelajaran.</p>'}
+   ${G.map(a => { const sl = slotGuru(a.guruId, t); return `<div class="card" style="--c:#fff;--cd:var(--line);margin-bottom:10px"><div class="row" style="justify-content:space-between"><div><b style="font-size:1.02rem">${esc(userName(a.guruId))}</b> <span class="tag ${a.status === 'Tanpa Keterangan' ? 'no' : 'wait'}">${esc(a.status)}</span><div class="small mut">${esc(a.ket || '')}${a.pencatat ? ' · dicatat ' + esc(a.pencatat) : ''}</div></div>${w ? `<button class="btn sm" data-agh="${a.id}">Hapus</button>` : ''}</div>
+    ${sl.length ? `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Jam</th><th>Kelas</th><th>Mapel</th><th>Ada tugas?</th><th>Guru pengganti</th><th>Keterangan tugas</th></tr></thead><tbody>${sl.map(x => { const p = PG[x.rombelId + '|' + x.jam] || {}, ok = p.tugas === 'Ya' || p.penggantiId; return `<tr${ok ? '' : ' style="background:#fdf3e7"'}><td class="small"><b>${x.jam}</b> · ${esc(x.w)}</td><td><b>${esc(rbN[x.rombelId] || '?')}</b></td><td>${esc(mapelOf(x.mapelId).nama || '')}</td>
+      <td>${w ? `<select data-pt="${x.rombelId}|${x.jam}|${a.guruId}|${x.mapelId}" style="min-height:30px">${optHtml([['', '—'], ['Ya', 'Ada tugas'], ['Tidak', 'Tidak ada tugas']], p.tugas || '')}</select>` : esc(p.tugas === 'Ya' ? 'Ada tugas' : p.tugas === 'Tidak' ? 'Tidak ada' : '–')}</td>
+      <td>${w ? `<select data-pp="${x.rombelId}|${x.jam}|${a.guruId}|${x.mapelId}" style="min-height:30px;max-width:230px"><option value="">— tidak ada —</option>${guruBebas(t, x.jam, a.guruId).map(({ g, sudah }) => `<option value="${g.id}" ${p.penggantiId === g.id ? 'selected' : ''}>${sudah && p.penggantiId !== g.id ? '• ' : ''}${esc(g.nama)}</option>`).join('')}</select>` : esc(userName(p.penggantiId) || '–')}</td>
+      <td>${w ? `<input data-pn="${x.rombelId}|${x.jam}|${a.guruId}|${x.mapelId}" value="${esc(p.ket || '')}" placeholder="mis. LKS hal. 30" style="width:180px;min-height:30px">` : esc(p.ket || '')}</td></tr>`; }).join('')}</tbody></table></div>` : `<p class="small mut" style="margin-top:6px">${adaJadwal ? `Tidak ada jam mengajar hari ${esc(h)}.` : ''}</p>`}</div>`; }).join('') || '<p class="mut">Belum ada guru yang dicatat tidak hadir pada tanggal ini.</p>'}
+   ${w ? '<p class="small mut">Daftar pengganti hanya berisi guru yang tidak sedang mengajar dan tidak absen pada jam itu. Tanda • = sudah menjadi pengganti di kelas lain pada jam yang sama.</p>' : ''}`;
+  if (!w) return;
+  $('#agGo') && ($('#agGo').onclick = () => { const g = $('#agG').value; if (!g) return; upsertLocal('absenGuru', [{ id: t + '|' + g, tanggal: t, guruId: g, status: $('#agS').value, ket: $('#agK').value.trim(), pencatat: S.nama, hapus: '' }], { undoLabel: 'catat guru tidak hadir' }); render(); toast('Tercatat', true); });
+  el.querySelectorAll('[data-agh]').forEach(b => b.onclick = () => { const a = agHari(t).find(x => x.id === b.dataset.agh), parts = [];
+    upsertLocal('absenGuru', [Object.assign({}, a, { hapus: '1' })], { undoLabel: 'x' }); parts.push(UNDO.pop());
+    const pg = pgHari(t).filter(x => x.guruId === a.guruId); if (pg.length) { upsertLocal('pengganti', pg.map(x => Object.assign({}, x, { hapus: '1' })), { undoLabel: 'x' }); parts.push(UNDO.pop()); }
+    pushUndo('hapus catatan guru tidak hadir', () => parts.reverse().forEach(u => u.fn())); render(); });
+  const simpan = (key, o) => { const [rid, jam, gid, mid] = key.split('|'), id = t + '|' + rid + '|' + jam, lama = pgHari(t).find(x => x.id === id) || { id, tanggal: t, hari: hariDari(t), jam, rombelId: rid, mapelId: mid, guruId: gid, tugas: '', penggantiId: '', ket: '' };
+    upsertLocal('pengganti', [Object.assign({}, lama, o, { hapus: '' })], { undoLabel: 'ubah tugas/pengganti' }); toast('Tersimpan', true); };
+  el.querySelectorAll('[data-pt]').forEach(s => s.onchange = () => { simpan(s.dataset.pt, { tugas: s.value }); render(); });
+  el.querySelectorAll('[data-pp]').forEach(s => s.onchange = () => { simpan(s.dataset.pp, { penggantiId: s.value }); render(); });
+  el.querySelectorAll('[data-pn]').forEach(i => i.onchange = () => simpan(i.dataset.pn, { ket: i.value.trim() }));
+}
+function pkRekap(el, t) {
+  const per = LS.get('pkP', 'hari'), cocok = x => per === 'hari' ? x.tanggal === t : periodeOk(x.tanggal, per), P = live('presensi').filter(cocok), G = live('absenGuru').filter(cocok), kls = uniq(P.map(x => x.kelas)).sort(sortKelas);
+  const gid = uniq(G.map(x => x.guruId)).sort((a, b) => userName(a).localeCompare(userName(b), 'id')), PG = live('pengganti').filter(cocok), ajar = {}; PG.filter(x => x.penggantiId).forEach(x => ajar[x.penggantiId] = (ajar[x.penggantiId] || 0) + 1);
+  el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Periode<select id="pkP">${optHtml([['hari', 'Tanggal terpilih'], ['7', '7 hari terakhir'], ['bln', 'Bulan ini'], ['all', 'Semua']], per)}</select></label>
+    <button class="btn pri sm" id="pkL" style="align-self:end">Cetak laporan harian piket (F4)</button><button class="btn sm" id="pkX" style="align-self:end">Unduh Excel</button></div>
+   <div class="grid2" style="gap:12px"><div><h3>Siswa per kelas</h3><div class="scroll"><table><thead><tr><th>Kelas</th>${ST_SIS.map(s => `<th class="c">${s[0]}</th>`).join('')}<th class="c">Jml</th></tr></thead><tbody>${kls.map(k => { const a = P.filter(x => x.kelas === k); return `<tr><td><b>${esc(k)}</b></td>${ST_SIS.map(s => `<td class="c">${a.filter(x => x.status === s[0]).length || ''}</td>`).join('')}<td class="c"><b>${a.length}</b></td></tr>`; }).join('') || '<tr><td colspan="7" class="mut">Tidak ada.</td></tr>'}</tbody></table></div></div>
+    <div><h3>Guru tidak hadir</h3><div class="scroll"><table><thead><tr><th>Guru</th>${ST_GABS.map(s => `<th class="c" style="font-size:.75rem">${s}</th>`).join('')}<th class="c">Jam kosong</th></tr></thead><tbody>${gid.map(g => { const a = G.filter(x => x.guruId === g); return `<tr><td>${esc(userName(g))}</td>${ST_GABS.map(s => `<td class="c">${a.filter(x => x.status === s).length || ''}</td>`).join('')}<td class="c">${G.filter(x => x.guruId === g).reduce((n, x) => n + jamKosong(x.tanggal, g), 0) || ''}</td></tr>`; }).join('') || '<tr><td colspan="6" class="mut">Tidak ada.</td></tr>'}</tbody></table></div>
+    <h3>Guru pengganti</h3><p class="small">${Object.entries(ajar).sort((a, b) => b[1] - a[1]).map(([g, n]) => `${esc(userName(g))} <b>${n}</b> jam`).join(' · ') || '<span class="mut">Belum ada.</span>'}</p></div></div>`;
+  $('#pkP').onchange = e => { LS.set('pkP', e.target.value); render(); };
+  $('#pkL').onclick = () => pratinjau('Laporan harian guru piket', [gLapPiket(t)], { xlsx: () => pkExcel(P, G, PG) });
+  $('#pkX').onclick = () => pkExcel(P, G, PG);
+}
+function pkExcel(P, G, PG) { const wb = XLSX.utils.book_new(), rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama]));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Tanggal', 'Nama', 'Kelas', 'Status', 'Jam datang', 'Keterangan', 'Pencatat'], ...P.sort((a, b) => a.tanggal.localeCompare(b.tanggal) || sortKelas(a.kelas, b.kelas)).map(x => [x.tanggal, sNama(x.siswaId), x.kelas, stNama(x.status), x.jam, x.ket, x.pencatat])]), 'Siswa');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Tanggal', 'Guru', 'Keterangan', 'Catatan', 'Pencatat'], ...G.map(x => [x.tanggal, userName(x.guruId), x.status, x.ket, x.pencatat])]), 'Guru');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Tanggal', 'Jam', 'Kelas', 'Mapel', 'Guru tidak hadir', 'Ada tugas', 'Guru pengganti', 'Keterangan'], ...PG.map(x => [x.tanggal, +x.jam, rbN[x.rombelId], mapelOf(x.mapelId).nama, userName(x.guruId), x.tugas, userName(x.penggantiId), x.ket])]), 'Pengganti');
+  saveFile('Rekap Piket.xlsx', xlsxBlob(wb)); }
+function gLapPiket(t) {
+  const h = hariDari(t), P = presHari(t), G = agHari(t), PG = {}; pgHari(t).forEach(x => PG[x.rombelId + '|' + x.jam] = x); const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), PT = petugasPiket(h).map(id => (S.d.users || []).find(u => u.id === id)).filter(Boolean);
+  const guruRows = G.flatMap(a => { const sl = slotGuru(a.guruId, t); return (sl.length ? sl : [null]).map((x, i) => { const p = x ? PG[x.rombelId + '|' + x.jam] || {} : {}; return `<tr>${i === 0 ? `<td rowspan="${sl.length || 1}">${esc(userName(a.guruId))}</td><td rowspan="${sl.length || 1}" class="c">${esc(a.status)}${a.ket ? `<br><span style="font-size:8pt">${esc(a.ket)}</span>` : ''}</td>` : ''}<td class="c">${x ? x.jam : '–'}</td><td class="c">${x ? esc(rbN[x.rombelId] || '') : ''}</td><td>${x ? esc(mapelOf(x.mapelId).nama || '') : ''}</td><td class="c">${p.tugas === 'Ya' ? 'Ada' : p.tugas === 'Tidak' ? 'Tidak' : ''}</td><td>${esc(userName(p.penggantiId) || '')}</td><td>${esc(p.ket || '')}</td></tr>`; }); }).join('');
+  const sis = P.filter(x => x.status).sort((a, b) => sortKelas(a.kelas, b.kelas) || sNama(a.siswaId).localeCompare(sNama(b.siswaId), 'id'));
+  const ttdP = PT.length ? `<div style="margin-top:10px;font-size:11pt">Petugas piket:</div><table class="lmp" style="font-size:11pt">${PT.map((g, i) => `<tr><td style="width:8mm">${i + 1}.</td><td style="width:90mm">${esc(g.nama)}</td><td>(……………………)</td></tr>`).join('')}</table>` : '';
+  return halaman(`${kopImg()}<p class="jd">LAPORAN HARIAN GURU PIKET</p><p class="jd">${esc(tglID(t).toUpperCase())}</p><div style="height:6px"></div>
+   <p style="font-size:11pt;margin:4px 0"><b>A. Guru tidak hadir dan pengganti</b></p><table class="t kn"><thead><tr><th>NAMA GURU</th><th>KETERANGAN</th><th>JAM</th><th>KELAS</th><th>MAPEL</th><th>TUGAS</th><th>GURU PENGGANTI</th><th>KET. TUGAS</th></tr></thead><tbody>${guruRows || '<tr><td colspan="8" class="c">Semua guru hadir</td></tr>'}</tbody></table>
+   <p style="font-size:11pt;margin:10px 0 4px"><b>B. Siswa tidak hadir / terlambat</b> (${ST_SIS.map(([k, l]) => `${l} ${P.filter(x => x.status === k).length}`).join(', ')})</p><table class="t kn"><thead><tr><th style="width:8mm">NO</th><th>NAMA SISWA</th><th style="width:16mm">KELAS</th><th style="width:26mm">KETERANGAN</th><th style="width:18mm">JAM</th><th>CATATAN</th></tr></thead><tbody>${sis.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(sNama(x.siswaId))}</td><td class="c">${esc(x.kelas)}</td><td class="c">${esc(stNama(x.status))}</td><td class="c">${esc(x.jam || '')}</td><td>${esc(x.ket || '')}</td></tr>`).join('') || '<tr><td colspan="6" class="c">Nihil</td></tr>'}</tbody></table>
+   ${ttdP}${ttdDua('Mengetahui,<br>Kepala Sekolah,', cfg('kepsek'), cfg('nipKepsek'), `${esc(cfg('kota') || 'Tangerang')}, ${esc(new Date(t + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }))}<br>Wakil Kepala Sekolah Bid. Kurikulum,`, wakaKur().nama, wakaKur().nip)}`);
 }
 /* ===== PINDAH DATA DARI SISTEM WAKASEK (file cadangan JSON) ===== */
 function bukaMigrasi() {

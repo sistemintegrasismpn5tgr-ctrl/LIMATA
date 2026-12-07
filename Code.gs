@@ -38,6 +38,9 @@ const TABLES = {
   pinjam:    ['id', 'unit', 'asetId', 'peminjamJenis', 'peminjamId', 'peminjamNama', 'kelas', 'jumlah', 'tglPinjam', 'tglKembali', 'tglDikembalikan', 'status', 'ket', 'hapus'],
   kerusakan: ['id', 'unit', 'asetId', 'tanggal', 'pelapor', 'uraian', 'tingkat', 'status', 'tindak', 'hapus'],
   kunjungan: ['id', 'tanggal', 'siswaId', 'kelas', 'keperluan', 'hapus'],
+  presensi:  ['id', 'tanggal', 'siswaId', 'kelas', 'status', 'jam', 'ket', 'pencatat', 'hapus'],
+  absenGuru: ['id', 'tanggal', 'guruId', 'status', 'ket', 'pencatat', 'hapus'],
+  pengganti: ['id', 'tanggal', 'hari', 'jam', 'rombelId', 'mapelId', 'guruId', 'tugas', 'penggantiId', 'ket', 'hapus'],
   rpel:      ['id', 'status', 'anakKe', 'alamatSiswa', 'telp', 'asal', 'ayah', 'ibu', 'alamatOrtu', 'telpOrtu', 'kerjaAyah', 'kerjaIbu', 'wali', 'alamatWali', 'telpWali', 'kerjaWali', 'hapus'],
   pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
   config:    ['id', 'value'],
@@ -74,6 +77,9 @@ const TULIS = {
   pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'],
   kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'],
   kunjungan: ['Perpustakaan'],
+  presensi: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'],
+  absenGuru: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'],
+  pengganti: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'],
   rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'],
   config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
 };
@@ -314,6 +320,9 @@ function ambil_(siapa) {
     pinjam: baca_('pinjam'),
     kerusakan: baca_('kerusakan'),
     kunjungan: baca_('kunjungan'),
+    presensi: baca_('presensi'),
+    absenGuru: baca_('absenGuru'),
+    pengganti: baca_('pengganti'),
     /* catatan BK rahasia: isi hanya untuk BK & Kepala Sekolah; Admin hanya melihat data pokok untuk membantu mencari/merapikan */
     bk: punya('BK') || punya('Kepala Sekolah') ? baca_('bk') : punya('Admin Sistem') ? baca_('bk').map(function (r) { return { id: r.id, tp: r.tp, tanggal: r.tanggal, siswaId: r.siswaId, kelas: r.kelas, layanan: r.layanan, status: r.status, konselor: r.konselor, hapus: r.hapus, rahasia: '1' }; }) : [],
     rpel: baca_('rpel'),

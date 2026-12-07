@@ -16,6 +16,7 @@ const MENU = [
   { k: 'perangkat', t: 'Perangkat Pembelajaran', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
   { k: 'skenario', t: 'Cadangan & Skenario', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Kesiswaan & BK' },
+  { k: 'piket', t: 'Dasbor Guru Piket', r: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Admin Sistem', 'Wali Kelas', 'BK', 'TU'] },
   { k: 'kesiswaan', t: 'Tata Tertib & Prestasi', r: ['Kesiswaan', 'OSIS', 'BK', 'Wali Kelas', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'bk', t: 'Layanan BK (rahasia)', r: ['BK', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Sarana & layanan' },
@@ -68,6 +69,17 @@ const viewOnly = t => `<div class="note small" style="margin-bottom:12px">Peran 
 /* ===== Beranda ===== */
 const anggotaTP = (tp = tpAktif()) => live('anggota').filter(a => a.tp === tp);
 const siswaAktif = () => live('siswa').filter(s => (s.status || 'Aktif') === 'Aktif');
+function berandaHariIni() {
+  if (!S.d || !('presensi' in S.d)) return '';
+  const t = todayISO(), h = hariDari(t), piketSaya = petugasPiket(h).includes(S.id), ajar = jadwalAktif().filter(x => x.guruId === S.id && x.hari === h).sort((a, b) => a.jam - b.jam), ganti = pgHari(t).filter(x => x.penggantiId === S.id);
+  const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), P = presHari(t), G = agHari(t), lihatSemua = isAdmin() || has('Kepala Sekolah', 'Kurikulum', 'Kesiswaan');
+  const bag = [];
+  if (piketSaya) bag.push(`<div class="note warn">Hari ini Bapak/Ibu bertugas <b>piket</b>. <a href="#piket">Buka Dasbor Guru Piket</a> untuk mencatat kehadiran siswa dan guru.</div>`);
+  if (ganti.length) bag.push(`<div class="note">Hari ini Bapak/Ibu menjadi <b>guru pengganti</b>: ${ganti.sort((a, b) => a.jam - b.jam).map(x => `jam ${x.jam} kelas ${esc(rbN[x.rombelId] || '?')} (${esc(mapelOf(x.mapelId).kode || '')}, menggantikan ${esc(userName(x.guruId))})${x.ket ? ' – ' + esc(x.ket) : ''}`).join('; ')}.</div>`);
+  if (ajar.length) bag.push(`<p class="small">Jadwal mengajar Anda hari ini (${esc(h)}): ${ajar.map(x => `<b>${x.jam}</b> ${esc(rbN[x.rombelId] || '')} ${esc(kodeMapel(x.mapelId))}`).join(' · ')}</p>`);
+  if (lihatSemua && (P.length || G.length)) bag.push(`<p class="small">Hari ini: ${G.length} guru tidak hadir · ${ST_SIS.map(([k, l]) => `${P.filter(x => x.status === k).length} ${l.toLowerCase()}`).join(', ')}. <a href="#piket">Rincian</a></p>`);
+  return bag.join('');
+}
 VIEWS.beranda = el => {
   const sa = siswaAktif(), terpasang = new Set(anggotaTP().map(a => a.siswaId)), belum = sa.filter(s => !terpasang.has(s.id)).length;
   const peg = (S.d.users || []).filter(u => u.aktif !== '0'), akun = peg.filter(u => peranOf(u).length);
@@ -79,6 +91,7 @@ VIEWS.beranda = el => {
    <a class="card tile c-blue" href="#rombel"><small>Rombel ${esc(tpAktif())}</small><b>${rb.length}</b><small>${belum ? belum + ' siswa belum punya rombel' : 'semua siswa sudah ditempatkan'}</small></a>
    <a class="card tile c-mint" href="#${boleh('pegawai') ? 'pegawai' : 'beranda'}"><small>Pegawai aktif</small><b>${peg.length}</b><small>${akun.length} punya akun LIMATA</small></a>
    <a class="card tile c-peach" href="#mapel"><small>Mata pelajaran</small><b>${live('mapel').length}</b></a></div>
+   ${berandaHariIni()}
    ${tunggu.length && has('Kepala Sekolah') ? `<div class="note warn">Ada <b>${tunggu.length}</b> pengajuan peran menunggu persetujuan Bapak/Ibu. <a href="#setuju">Buka Persetujuan Peran</a></div>` : ''}
    ${tunggu.length && isAdmin() && !has('Kepala Sekolah') ? `<div class="note">${tunggu.length} pengajuan peran sensitif sedang menunggu persetujuan Kepala Sekolah.</div>` : ''}
    ${!live('siswa').length && can('siswa') ? '<div class="note">Mulai dengan mengimpor data siswa dari Excel di menu <a href="#siswa">Siswa</a>.</div>' : ''}
