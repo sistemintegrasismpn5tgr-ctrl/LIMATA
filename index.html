@@ -1066,25 +1066,46 @@ const RP_HDR = { 'status dalam keluarga': 'status', 'anak ke': 'anakKe', 'alamat
 function rpXls(v) {
   const wb = XLSX.utils.book_new(), m = kelasMap(), H = ['No', 'NISN', 'NIS', 'Nama Peserta Didik', 'Status dalam Keluarga', 'Anak ke', 'Alamat Peserta Didik', 'No. Telp Rumah (Siswa)', 'Sekolah Asal', 'Nama Ayah', 'Nama Ibu', 'Alamat Orang Tua', 'No. Telp Orang Tua', 'Pekerjaan Ayah', 'Pekerjaan Ibu', 'Nama Wali', 'Alamat Wali', 'No. Telp Wali', 'Pekerjaan Wali'];
   lingkup(v).forEach(k => { const w = waliOf(k);
-    const ws = XLSX.utils.aoa_to_sheet([['DATA PELENGKAP RAPOR · KELAS ' + k], ['Wali kelas: ' + (w ? w.nama : '')], ['Isi kolom yang kosong, lalu impor kembali lewat tombol Impor isian Excel. Kolom kosong tidak menghapus data yang sudah ada.'], H, ...(m[k] || []).map((s, i) => { const x = rpVal(s); return [i + 1, s.nisn, s.nis, s.nama, ...RP_F.map(([f]) => x[f] || '')]; })]);
+    const ws = XLSX.utils.aoa_to_sheet([['DATA PELENGKAP RAPOR · KELAS ' + k], ['Wali kelas: ' + (w ? w.nama : '')], ['Isi kolom yang kosong, lalu impor kembali lewat tombol Impor Excel wali kelas. Kolom NISN, NIS, dan Nama boleh diperbaiki (data siswa di LIMATA ikut disesuaikan saat diimpor). Kolom kosong tidak menghapus data yang sudah ada.'], H, ...(m[k] || []).map((s, i) => { const x = rpVal(s); return [i + 1, s.nisn, s.nis, s.nama, ...RP_F.map(([f]) => x[f] || '')]; })]);
     ws['!cols'] = [4, 13, 10, 32, 16, 7, 40, 16, 24, 22, 22, 40, 16, 20, 20, 20, 30, 16, 20].map(wch => ({ wch })); XLSX.utils.book_append_sheet(wb, ws, shName(k)); });
   saveFile(`Isian Rapor Pelengkap ${lingkupNama(v)}.xlsx`, xlsxBlob(wb));
 }
 async function rpImpor(file) {
-  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' }), all = live('siswa'), upd = {}, tak = []; let baris = 0;
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' }), all = live('siswa'), upd = {}, kor = {}, tak = []; let baris = 0;
+  const nD = x => { const d = String(x ?? '').replace(/\D/g, ''); return d ? d.padStart(10, '0') : ''; }, sD = x => String(x ?? '').replace(/\s/g, '');
   wb.SheetNames.forEach(sh => { const a = XLSX.utils.sheet_to_json(wb.Sheets[sh], { header: 1, raw: false, defval: '' }), hi = a.findIndex(r => r.some(c => normH(c) === 'nisn')); if (hi < 0) return;
     const H = a[hi].map(normH), iN = H.indexOf('nisn'), iS = H.indexOf('nis'), iM = H.findIndex(h => /^nama peserta/.test(h));
-    a.slice(hi + 1).forEach(r => { const isi = {}; H.forEach((h, j) => { const k = RP_HDR[h], v = String(r[j] ?? '').trim(); if (k && v) isi[k] = v; }); const nm = iM >= 0 ? String(r[iM]).trim() : ''; if (!Object.keys(isi).length) return; baris++;
-      const nisn = String(r[iN] || '').replace(/\s/g, ''), nis = iS >= 0 ? String(r[iS] || '').trim() : '';
-      const s = (nisn && all.find(x => x.nisn === nisn)) || (nis && all.find(x => x.nis === nis)) || (nm && all.find(x => normH(x.nama) === normH(nm) && (!x.kelas || shName(x.kelas) === sh))) || (nm && all.find(x => normH(x.nama) === normH(nm)));
+    const kSh = kelasAll().find(k => shName(k) === sh || normH(k) === normH(sh)) || '';
+    a.slice(hi + 1).forEach(r => { const isi = {}; H.forEach((h, j) => { const k = RP_HDR[h], v = String(r[j] ?? '').trim(); if (k && v) isi[k] = v; });
+      const nm = iM >= 0 ? String(r[iM]).trim().replace(/\s+/g, ' ') : '', nisn = sD(r[iN]), nis = iS >= 0 ? sD(r[iS]) : '';
+      if (!nm && !nisn && !nis) return; baris++;
+      const sama = x => !kSh || !x.kelas || x.kelas === kSh;
+      const s = (nisn && all.find(x => nD(x.nisn) === nD(nisn))) || (nis && all.find(x => sD(x.nis) === nis && sama(x))) || (nm && all.find(x => normH(x.nama) === normH(nm) && sama(x))) || (nis && all.find(x => sD(x.nis) === nis)) || (nm && all.find(x => normH(x.nama) === normH(nm)));
       if (!s) { tak.push(`${sh} · ${nm || '(tanpa nama)'} · NISN ${nisn || '–'}`); return; }
+      /* koreksi data induk: NISN, NIS, nama */
+      const b = []; if (nisn && nD(nisn) !== nD(s.nisn)) b.push(['nisn', 'NISN', s.nisn, nisn]); if (nis && nis !== sD(s.nis)) b.push(['nis', 'NIS', s.nis, nis]); if (nm && normH(nm) !== normH(s.nama)) b.push(['nama', 'Nama', s.nama, nm.toUpperCase()]);
+      if (b.length) kor[s.id] = { s, b };
       const lama = rpRow(s) || {}, bawaan = { ayah: s.ortu, alamatOrtu: s.alamat, telpOrtu: s.hpOrtu, alamatSiswa: s.alamat };
       Object.keys(isi).forEach(k => { if ((lama[k] || '') === isi[k] || (!lama[k] && (bawaan[k] || '') === isi[k])) delete isi[k]; });
       if (Object.keys(isi).length) upd[s.id] = Object.assign({ id: s.id, hapus: '' }, lama, upd[s.id] || {}, isi); }); });
-  const L = Object.values(upd);
-  dialog(`<h2>Impor isian rapor pelengkap</h2><p><b>${L.length}</b> siswa akan dilengkapi atau diperbarui datanya (dari ${baris} baris terisi; baris yang isinya sama dengan data di aplikasi dilewati).</p>${tak.length ? `<p class="note small"><b>${tak.length} baris tidak cocok</b> dengan siswa mana pun (NISN, NIS, dan nama berbeda) dan dilewati:<br>${tak.slice(0, 30).map(esc).join('<br>')}${tak.length > 30 ? '<br>…' : ''}</p>` : ''}<p class="small mut">Isian kosong di Excel tidak menghapus isian yang sudah ada. Setelah diimpor masih bisa dibatalkan dengan Urungkan.</p>
-   <div class="btns" style="justify-content:flex-end"><button class="btn" id="riNo">Batal</button><button class="btn pri" id="riOk" ${L.length ? '' : 'disabled'}>Impor</button></div>`, close => {
-    $('#riNo').onclick = close; $('#riOk').onclick = () => { close(); upsertLocal('rpel', L, { undoLabel: `impor isian rapor pelengkap ${L.length} siswa` }); render(); toast(`${L.length} siswa dilengkapi datanya`, true); };
+  const L = Object.values(upd), K = Object.values(kor), bisaK = can('siswa');
+  /* NISN baru tidak boleh sudah dipakai siswa lain */
+  const dobel = []; K.forEach(x => x.b = x.b.filter(([f, , , v]) => { if (f !== 'nisn') return true; const o = all.find(y => y.id !== x.s.id && nD(y.nisn) === nD(v)); if (o) dobel.push(`${x.s.nama}: NISN ${v} sudah dipakai ${o.nama}`); return !o; }));
+  const KK = K.filter(x => x.b.length);
+  dialog(`<h2 data-wide>Impor Excel wali kelas</h2><p class="small mut">${esc(file.name)} · ${baris} baris siswa dibaca.</p>
+   <p><b>${L.length}</b> siswa dilengkapi/diperbarui data rapor pelengkapnya (baris yang isinya sama dengan LIMATA dilewati).</p>
+   ${KK.length ? `<h3>Perbaikan NISN / NIS / nama (${KK.length} siswa)</h3>${bisaK ? '' : '<p class="note small">Akun ini tidak berhak mengubah data induk siswa. Perbaikan di bawah <b>tidak disimpan</b>; mintakan ke TU/Kesiswaan atau Admin.</p>'}
+    <div style="max-height:30vh;overflow:auto"><ol class="small" style="padding-left:22px">${KK.map(x => `<li><b>${esc(x.s.nama)}</b> (${esc(x.s.kelas || '–')}): ${x.b.map(([, l, o, v]) => `${l} <s style="color:#a33">${esc(o || '–')}</s> → <b>${esc(v)}</b>`).join('; ')}</li>`).join('')}</ol></div>` : ''}
+   ${dobel.length ? `<p class="note small"><b>Tidak diubah</b> karena NISN sudah dipakai siswa lain:<br>${dobel.map(esc).join('<br>')}</p>` : ''}
+   ${tak.length ? `<p class="note small"><b>${tak.length} baris tidak cocok</b> dengan siswa mana pun (NISN, NIS, dan nama berbeda) dan dilewati:<br>${tak.slice(0, 30).map(esc).join('<br>')}${tak.length > 30 ? '<br>…' : ''}</p>` : ''}
+   <p class="small mut">Isian kosong di Excel tidak menghapus isian yang sudah ada. Setelah diimpor masih bisa dibatalkan dengan Urungkan.</p>
+   <div class="btns" style="justify-content:flex-end"><button class="btn" id="riNo">Batal</button><button class="btn pri" id="riOk" ${L.length || (bisaK && KK.length) ? '' : 'disabled'}>Impor</button></div>`, close => {
+    $('#riNo').onclick = close; $('#riOk').onclick = () => { close(); const parts = [];
+      if (L.length) { upsertLocal('rpel', L, { undoLabel: 'x' }); parts.push(UNDO.pop()); }
+      const SK = bisaK ? KK.map(x => { const o = Object.assign({}, x.s); x.b.forEach(([f, , , v]) => o[f] = v); return o; }) : [];
+      if (SK.length) { upsertLocal('siswa', SK, { undoLabel: 'x' }); parts.push(UNDO.pop()); }
+      pushUndo(`impor Excel wali kelas (${L.length + SK.length} siswa)`, () => parts.reverse().forEach(u => u.fn()));
+      render(); toast(`${L.length} siswa dilengkapi${SK.length ? `, ${SK.length} NISN/NIS/nama diperbaiki` : ''}`, true); };
   });
 }
 function siswaRpel(el) {
@@ -1094,7 +1115,7 @@ function siswaRpel(el) {
   el.innerHTML = `<div class="sheet"><span class="pill">Cover & rapor pelengkap</span>
    <p class="small mut">Lima halaman F4 per siswa: <b>sampul (cover)</b>, identitas sekolah, identitas peserta didik, keterangan pindah keluar, dan pindah masuk. Nama file: <b>${esc(k)}_01_NAMA SISWA.pdf</b> (nomor absen urut abjad). Isian yang tidak ada di Data Siswa (anak ke, sekolah asal, nama ibu, pekerjaan, wali) dilengkapi lewat <b>Lengkapi</b> atau Excel; yang dibiarkan kosong dicetak kosong.</p>
    <div class="row" style="margin:8px 0"><label class="f">Kelas<select id="rpK">${kls.map(x => `<option ${x === k ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
-    <div class="btns"><button class="btn sm pri" id="rpCK">Cetak satu kelas</button><button class="btn sm" id="rpPK">Simpan kelas (1 PDF)</button><button class="btn sm" id="rpZK">Simpan kelas (ZIP, 1 PDF per anak)</button><button class="btn sm" id="rpSet">Pengaturan</button></div></div>
+    <div class="btns"><button class="btn sm pri" id="rpCK">Cetak satu kelas</button><button class="btn sm" id="rpPK">Simpan kelas (1 PDF)</button><button class="btn sm" id="rpZK">Simpan kelas (ZIP, 1 PDF per anak)</button><button class="btn sm" id="rpSet">Pengaturan</button><button class="btn sm" id="rpXk">Unduh Excel isian</button>${w ? '<label class="btn sm" style="cursor:pointer">Impor Excel wali kelas<input type="file" id="rpIk" accept=".xlsx,.xls" hidden></label>' : ''}</div></div>
    <details style="margin:6px 0 12px"><summary>Simpan banyak kelas sekaligus · isian lewat Excel</summary>
     <div class="row" style="margin-top:8px"><label class="f">Untuk<select id="rpS">${lingkupOpts(vSok)}</select></label>
     <div class="btns"><button class="btn sm" id="rpZS">ZIP: folder per kelas, 1 PDF per anak</button><button class="btn sm" id="rpZS2">ZIP: 1 PDF per kelas</button><button class="btn sm" id="rpXs">Unduh Excel isian</button>${w ? '<label class="btn sm" style="cursor:pointer">Impor isian Excel<input type="file" id="rpI" accept=".xlsx,.xls" hidden></label>' : ''}</div></div>
@@ -1108,7 +1129,8 @@ function siswaRpel(el) {
   $('#rpCK').onclick = () => rpAksi('cetakK', k); $('#rpPK').onclick = () => rpAksi('pdfK', k); $('#rpZK').onclick = () => rpAksi('zipK', k);
   $('#rpZS').onclick = () => rpAksi('zipS', sv()); $('#rpZS2').onclick = () => rpAksi('zipSkelas', sv());
   $('#rpXs').onclick = () => rpXls(sv()); $('#rpSet').onclick = rpAtur;
-  $('#rpI') && ($('#rpI').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) rpImpor(f).catch(er => toast('Gagal membaca file: ' + er.message)); });
+  $('#rpXk').onclick = () => rpXls('k:' + k);
+  [$('#rpI'), $('#rpIk')].forEach(inp => inp && (inp.onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) rpImpor(f).catch(er => toast('Gagal membaca file: ' + er.message)); }));
   el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a, id = b.dataset.id; if (a === 'lihat') rpLihat(id); else if (a === 'edit') rpEdit(id); else rpAksi(a, id); });
 }
 /* ===== Data Guru, Tendik & DUK (setara Sistem Wakasek) ===== */
