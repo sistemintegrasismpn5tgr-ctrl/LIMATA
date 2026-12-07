@@ -20,7 +20,7 @@ function normTgl(v) { const s = String(v ?? '').trim(); if (!s) return ''; let y
 /* ===== Peran ===== */
 const PERAN = ['Admin Sistem', 'Kepala Sekolah', 'TU', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas', 'Guru', 'Wali Kelas', 'BK', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer'];
 const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
-const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], profil: ['TU', 'Kurikulum'], tt: ['Kurikulum'], tu: ['TU', 'Kurikulum'], jadwal: ['Kurikulum'], tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'], prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'], bk: ['BK'], aset: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'], kunjungan: ['Perpustakaan'], kas: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah'], disposisi: ['Kepala Sekolah', 'TU', 'Guru', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'BK', 'Wali Kelas', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer', 'Bendahara'], mutasi: ['TU', 'Kesiswaan'], jurnalLab: ['Lab IPA', 'Lab Komputer', 'Guru'], presensi: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], absenGuru: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], pengganti: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], skenario: ['Kurikulum'], perangkat: ['Kurikulum', 'Kepala Sekolah'], pk: ['Kurikulum', 'Kepala Sekolah'], rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
+const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], profil: ['TU', 'Kurikulum'], tt: ['Kurikulum'], tu: ['TU', 'Kurikulum'], jadwal: ['Kurikulum'], tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'], prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'], bk: ['BK'], aset: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'], kunjungan: ['Perpustakaan'], kas: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah'], disposisi: ['Kepala Sekolah', 'TU', 'Guru', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'BK', 'Wali Kelas', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer', 'Bendahara'], mutasi: ['TU', 'Kesiswaan'], jurnalLab: ['Lab IPA', 'Lab Komputer', 'Guru'], jurnal: ['Guru', 'Kurikulum', 'Wali Kelas'], presMapel: ['Guru', 'Kurikulum', 'Wali Kelas'], supervisi: ['Kurikulum', 'Kepala Sekolah'], kalender: ['Kurikulum', 'Kepala Sekolah', 'TU', 'Kesiswaan'], ujian: ['Kurikulum'], ekskul: ['Kesiswaan', 'OSIS', 'Kurikulum'], anggotaEks: ['Kesiswaan', 'OSIS', 'Guru'], presEks: ['Kesiswaan', 'OSIS', 'Guru'], proker: ['Kesiswaan', 'OSIS'], kokTema: ['Kurikulum'], kokNilai: ['Kurikulum', 'Guru', 'Wali Kelas'], nilai: ['Guru', 'Kurikulum', 'Wali Kelas'], presensi: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], absenGuru: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], pengganti: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], skenario: ['Kurikulum'], perangkat: ['Kurikulum', 'Kepala Sekolah'], pk: ['Kurikulum', 'Kepala Sekolah'], rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
 
 /* ===== Keadaan ===== */
 const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: '', peran: [], d: null, as: '' };
@@ -102,11 +102,11 @@ async function loadNama() {
   try { const r = await api('daftarNama'); const saved = LS.get('auth', {}).user; sel.innerHTML = '<option value="">— pilih nama —</option>' + r.nama.map(n => `<option ${n === saved ? 'selected' : ''}>${esc(n)}</option>`).join('') + `<option ${saved === ADMIN_UTAMA ? 'selected' : ''}>${ADMIN_UTAMA}</option>`; }
   catch (e) { sel.innerHTML = '<option value="">Server tidak terjangkau</option>'; $('#loginMsg').textContent = 'Tidak bisa terhubung ke server. Periksa internet atau alamat server.'; $('#lUrl').hidden = false; }
 }
-async function doLogin(user, pin) {
+async function doLogin(user, pin, masuk) {
   S.user = user; S.pin = pin;
-  const r = await api('getAll');
+  const r = await api('getAll', masuk ? { masuk: true, perangkat: navigator.userAgent } : {});
   if (!r.ok) throw new Error(r.error);
-  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.data });
+  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.data, pinAwal: !!r.pinAwal });
   Q = LS.get(qKey(), {}); for (const t in Q) for (const id in Q[t]) { const row = Q[t][id], list = S.d[t] = S.d[t] || [], i = list.findIndex(x => x.id === id); if (i >= 0) list[i] = row; else list.push(row); }
   return r;
 }
@@ -116,10 +116,14 @@ $('#fLogin').onsubmit = async e => {
   const user = $('#iUser').value, pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
   if (!S.url) { $('#loginMsg').textContent = 'Isi alamat server.'; return; }
   if (!user || !pin) { if (!user && url) await loadNama(); $('#loginMsg').textContent = !user ? 'Pilih nama Anda.' : 'Isi PIN.'; return; }
-  try { $('#loginMsg').textContent = 'Memuat…'; await doLogin(user, pin); LS.set('auth', $('#iRem').checked ? { user, pin } : { user }); startApp(); }
-  catch (er) { $('#loginMsg').textContent = /PIN|Nama/.test(er.message) ? 'Nama atau PIN salah.' : 'Gagal: ' + er.message; }
+  try { $('#loginMsg').textContent = 'Memuat…'; await doLogin(user, pin, true); LS.set('auth', $('#iRem').checked ? { user, pin } : { user }); startApp(); jagaDiam(!$('#iRem').checked); }
+  catch (er) { $('#loginMsg').textContent = /Terlalu/.test(er.message) ? er.message : /PIN|Nama/.test(er.message) ? 'Nama atau PIN salah. Setelah 5 kali salah, akun dikunci 15 menit.' : 'Gagal: ' + er.message; }
 };
 $('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; LS.set('auth', { user: S.user }); location.reload(); };
 $('#reloadBtn').onclick = async () => { try { await reloadData(); toast('Data terbaru dimuat'); } catch (e) { toast('Gagal memuat: ' + e.message); } };
 $('#undoBtn').onclick = doUndo; $('#toastBtn').onclick = doUndo;
 $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').classList.remove('show'); });
+
+/* keluar otomatis setelah 30 menit tidak ada aktivitas (bila tidak memilih 'Ingat saya') */
+function jagaDiam(aktif) { if (!aktif) return; let t = Date.now(); ['click', 'keydown', 'touchstart', 'scroll'].forEach(ev => addEventListener(ev, () => t = Date.now(), { passive: true }));
+  setInterval(async () => { if (Date.now() - t > 30 * 60000) { try { await flush(); } catch (e) { } if (!pending()) { LS.set('auth', { user: S.user }); location.reload(); } } }, 60000); }

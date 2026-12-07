@@ -45,6 +45,18 @@ const TABLES = {
   disposisi: ['id', 'suratId', 'ringkas', 'tanggal', 'kepada', 'instruksi', 'batas', 'status', 'oleh', 'catatan', 'hapus'],
   mutasi:    ['id', 'siswaId', 'jenis', 'tanggal', 'kelas', 'sekolah', 'alasan', 'nomorSurat', 'hapus'],
   jurnalLab: ['id', 'unit', 'tanggal', 'jam', 'kelas', 'guruId', 'kegiatan', 'alat', 'catatan', 'hapus'],
+  jurnal:    ['id', 'tanggal', 'jam', 'rombelId', 'mapelId', 'guruId', 'materi', 'catatan', 'hapus'],
+  presMapel: ['id', 'jurnalId', 'tanggal', 'siswaId', 'rombelId', 'mapelId', 'status', 'hapus'],
+  supervisi: ['id', 'tp', 'sem', 'guruId', 'tanggal', 'jenis', 'supervisor', 'skor', 'nilai', 'catatan', 'tindak', 'status', 'hapus'],
+  kalender:  ['id', 'mulai', 'selesai', 'jenis', 'nama', 'ket', 'hapus'],
+  ujian:     ['id', 'tp', 'sem', 'nama', 'mulai', 'selesai', 'data', 'hapus'],
+  ekskul:    ['id', 'nama', 'pembinaId', 'hari', 'tempat', 'jenis', 'hapus'],
+  anggotaEks: ['id', 'ekskulId', 'siswaId', 'tp', 'nilai', 'ket', 'hapus'],
+  presEks:   ['id', 'ekskulId', 'tanggal', 'hadir', 'kegiatan', 'hapus'],
+  proker:    ['id', 'tp', 'nama', 'sekbid', 'waktu', 'pj', 'anggaran', 'status', 'ket', 'hapus'],
+  kokTema:   ['id', 'tp', 'sem', 'tema', 'judul', 'jenjang', 'fasilitator', 'mulai', 'selesai', 'dimensi', 'hapus'],
+  kokNilai:  ['id', 'temaId', 'siswaId', 'data', 'catatan', 'hapus'],
+  nilai:     ['id', 'tp', 'sem', 'rombelId', 'mapelId', 'guruId', 'data', 'hapus'],
   rpel:      ['id', 'status', 'anakKe', 'alamatSiswa', 'telp', 'asal', 'ayah', 'ibu', 'alamatOrtu', 'telpOrtu', 'kerjaAyah', 'kerjaIbu', 'wali', 'alamatWali', 'telpWali', 'kerjaWali', 'hapus'],
   pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
   config:    ['id', 'value'],
@@ -88,6 +100,18 @@ const TULIS = {
   disposisi: ['Kepala Sekolah', 'TU', 'Guru', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'BK', 'Wali Kelas', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer', 'Bendahara'],
   mutasi: ['TU', 'Kesiswaan'],
   jurnalLab: ['Lab IPA', 'Lab Komputer', 'Guru'],
+  jurnal: ['Guru', 'Kurikulum', 'Wali Kelas'],
+  presMapel: ['Guru', 'Kurikulum', 'Wali Kelas'],
+  supervisi: ['Kurikulum', 'Kepala Sekolah'],
+  kalender: ['Kurikulum', 'Kepala Sekolah', 'TU', 'Kesiswaan'],
+  ujian: ['Kurikulum'],
+  ekskul: ['Kesiswaan', 'OSIS', 'Kurikulum'],
+  anggotaEks: ['Kesiswaan', 'OSIS', 'Guru'],
+  presEks: ['Kesiswaan', 'OSIS', 'Guru'],
+  proker: ['Kesiswaan', 'OSIS'],
+  kokTema: ['Kurikulum'],
+  kokNilai: ['Kurikulum', 'Guru', 'Wali Kelas'],
+  nilai: ['Guru', 'Kurikulum', 'Wali Kelas'],
   rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'],
   config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum']
 };
@@ -114,8 +138,11 @@ function handle_(p) {
       const list = baca_('users').filter(function (u) { return u.aktif !== '0' && peranOf_(u).length; }).map(function (u) { return u.nama; }).sort();
       return out_({ ok: true, nama: list });
     }
+    if (terkunci_(p.user)) return out_({ ok: false, error: 'Terlalu banyak PIN salah. Coba lagi 15 menit lagi.' });
     const siapa = siapa_(p.user, p.pin);
-    if (!siapa) return out_({ ok: false, error: 'Nama atau PIN salah' });
+    if (!siapa) { gagalMasuk_(p.user); return out_({ ok: false, error: 'Nama atau PIN salah' }); }
+    gagalMasuk_(p.user, true);
+    if (p.action === 'getAll' && p.masuk) catat_(siapa.nama, 'masuk', String(p.perangkat || '').slice(0, 120));
     const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
     const admin = punya('Admin Sistem');
     switch (p.action) {
@@ -131,7 +158,7 @@ function handle_(p) {
         return out_({ok:true});
       }
       case 'getAll':
-        return out_({ ok: true, id: siapa.id, nama: siapa.nama, peran: siapa.peran, data: ambil_(siapa) });
+        return out_({ ok: true, id: siapa.id, nama: siapa.nama, peran: siapa.peran, pinAwal: !!(siapa.utama && String(p.pin) === '123456'), data: ambil_(siapa) });
       case 'upsert': {
         const t = p.table, rows = p.rows || [];
         if (!TULIS[t]) throw new Error('Tabel tidak boleh diubah dari aplikasi');
@@ -189,6 +216,18 @@ function handle_(p) {
         });
         catat_(siapa.nama, 'batalkan pengajuan peran', p.id);
         return out_({ ok: true });
+      }
+      case 'arsipkan': {
+        if (!admin) throw new Error('Hanya Admin Sistem');
+        const hasil = withLock_(function () { return arsipkan_(String(p.batas || ''), siapa.nama); });
+        return out_({ ok: true, hasil: hasil });
+      }
+      case 'bacaArsip': {
+        if (!admin && !punya('Kepala Sekolah')) throw new Error('Hanya Admin Sistem atau Kepala Sekolah');
+        if (!ARSIP[p.table]) throw new Error('Tabel tidak diarsipkan');
+        const sh = ss_().getSheetByName(p.table + '_arsip'); if (!sh || sh.getLastRow() < 2) return out_({ ok: true, rows: [] });
+        const head = kolom_(p.table), v = sh.getRange(2, 1, sh.getLastRow() - 1, head.length).getDisplayValues();
+        return out_({ ok: true, rows: v.filter(function (r) { return r[0]; }).map(function (r) { const o = {}; head.forEach(function (h, i) { o[h] = r[i]; }); return o; }) });
       }
       case 'log': {
         if (!admin && !punya('Kepala Sekolah')) throw new Error('Hanya Admin Sistem atau Kepala Sekolah');
@@ -336,6 +375,10 @@ function ambil_(siapa) {
     disposisi: baca_('disposisi').filter(function (d) { return punya('Admin Sistem') || punya('Kepala Sekolah') || punya('TU') || String(d.kepada).split(',').indexOf(siapa.id) >= 0; }),
     mutasi: baca_('mutasi'),
     jurnalLab: baca_('jurnalLab'),
+    jurnal: baca_('jurnal'), presMapel: baca_('presMapel'),
+    supervisi: punya('Admin Sistem') || punya('Kurikulum') || punya('Kepala Sekolah') ? baca_('supervisi') : baca_('supervisi').filter(function (x) { return x.guruId === siapa.id; }),
+    kalender: baca_('kalender'), ujian: baca_('ujian'), ekskul: baca_('ekskul'), anggotaEks: baca_('anggotaEks'), presEks: baca_('presEks'), proker: baca_('proker'),
+    kokTema: baca_('kokTema'), kokNilai: baca_('kokNilai'), nilai: baca_('nilai'),
     kas: punya('Humas') || punya('Petugas Kas') || punya('Pemeriksa Kas') || punya('Kepala Sekolah') ? baca_('kas') : [],
     /* catatan BK rahasia: isi hanya untuk BK & Kepala Sekolah; Admin hanya melihat data pokok untuk membantu mencari/merapikan */
     bk: punya('BK') || punya('Kepala Sekolah') ? baca_('bk') : punya('Admin Sistem') ? baca_('bk').map(function (r) { return { id: r.id, tp: r.tp, tanggal: r.tanggal, siswaId: r.siswaId, kelas: r.kelas, layanan: r.layanan, status: r.status, konselor: r.konselor, hapus: r.hapus, rahasia: '1' }; }) : [],
@@ -394,6 +437,38 @@ function upsert_(t, rows, oleh) {
 }
 function withLock_(fn) { const lock = LockService.getScriptLock(); lock.waitLock(25000); try { return fn(); } finally { lock.releaseLock(); } }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+/* ===== Arsip data lama: baris bertanggal sebelum batas dipindah ke lembar <tabel>_arsip ===== */
+const ARSIP = { presensi: 'tanggal', absenGuru: 'tanggal', pengganti: 'tanggal', jurnal: 'tanggal', presMapel: 'tanggal', tatib: 'tanggal', kunjungan: 'tanggal', jurnalLab: 'tanggal', presEks: 'tanggal', log: 'waktu' };
+function arsipkan_(batas, oleh) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(batas)) throw new Error('Tanggal batas tidak valid');
+  const hasil = {};
+  Object.keys(ARSIP).forEach(function (t) {
+    const sh = sheet_(t), head = kolom_(t), last = sh.getLastRow(); if (last < 2) return;
+    const k = head.indexOf(ARSIP[t]), v = sh.getRange(2, 1, last - 1, head.length).getDisplayValues();
+    const lama = v.filter(function (r) { return r[0] && String(r[k]).slice(0, 10) < batas; }), tetap = v.filter(function (r) { return r[0] && !(String(r[k]).slice(0, 10) < batas); });
+    if (!lama.length) return;
+    let ar = ss_().getSheetByName(t + '_arsip'); if (!ar) { ar = ss_().insertSheet(t + '_arsip'); ar.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold'); }
+    ar.getRange(ar.getLastRow() + 1, 1, lama.length, head.length).setValues(lama);
+    sh.getRange(2, 1, last - 1, head.length).clearContent();
+    if (tetap.length) sh.getRange(2, 1, tetap.length, head.length).setValues(tetap);
+    hasil[t] = lama.length;
+  });
+  catat_(oleh, 'arsipkan data sebelum ' + batas, JSON.stringify(hasil));
+  return hasil;
+}
+/* ===== Kunci sementara setelah 5 kali PIN salah ===== */
+function gagalMasuk_(user, berhasil) {
+  const k = 'gagal_' + norm_(String(user || '')).slice(0, 60), pr = PropertiesService.getScriptProperties();
+  if (berhasil) { if (pr.getProperty(k)) pr.setProperty(k, ''); return; }
+  let o = {}; try { o = JSON.parse(pr.getProperty(k) || '{}'); } catch (e) { }
+  if (!o.t || Date.now() - o.t > 15 * 60000) o = { n: 0, t: Date.now() };
+  o.n++; pr.setProperty(k, JSON.stringify(o));
+}
+function terkunci_(user) {
+  let o = {}; try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty('gagal_' + norm_(String(user || '')).slice(0, 60)) || '{}'); } catch (e) { }
+  return o.n >= 5 && Date.now() - o.t < 15 * 60000;
+}
 
 /** Uji cepat dari editor Apps Script. */
 function uji() {

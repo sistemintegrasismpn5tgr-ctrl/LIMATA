@@ -16,9 +16,16 @@ const MENU = [
   { k: 'jadwal', t: 'Jadwal Pelajaran', r: SEMUA },
   { k: 'perangkat', t: 'Perangkat Pembelajaran', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
   { k: 'skenario', t: 'Cadangan & Skenario', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'jurnal', t: 'Jurnal Mengajar & Presensi', r: ['Guru', 'Kurikulum', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'nilai', t: 'Nilai & Leger', r: ['Guru', 'Kurikulum', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'supervisi', t: 'Supervisi Akademik', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
+  { k: 'ujian', t: 'Ujian / Asesmen', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
+  { k: 'kokurikuler', t: 'Kokurikuler', r: ['Kurikulum', 'Guru', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'kalender', t: 'Kalender Akademik', r: SEMUA },
   { sep: 'Kesiswaan & BK' },
   { k: 'piket', t: 'Dasbor Guru Piket', r: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Admin Sistem', 'Wali Kelas', 'BK', 'TU'] },
   { k: 'kesiswaan', t: 'Tata Tertib & Prestasi', r: ['Kesiswaan', 'OSIS', 'BK', 'Wali Kelas', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'ekskul', t: 'Ekstrakurikuler & OSIS', r: ['Kesiswaan', 'OSIS', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'bk', t: 'Layanan BK (rahasia)', r: ['BK', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Sarana & layanan' },
   { k: 'sarpras', t: 'Sarpras, Lab & Perpustakaan', r: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
@@ -35,6 +42,7 @@ const MENU = [
   { k: 'b-humas', t: 'Humas', r: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'b-bos', t: 'BOS', r: ['Bendahara', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Pimpinan & sistem' },
+  { k: 'sistem', t: 'Tahun Pelajaran & Pemeliharaan', r: ['Admin Sistem', 'Kesiswaan', 'Kurikulum', 'TU', 'Kepala Sekolah'] },
   { k: 'admin-center', t: 'Admin Control Center', r: ['Admin Sistem'] },
   { k: 'setuju', t: 'Persetujuan Peran', r: ['Kepala Sekolah', 'Admin Sistem'] },
   { k: 'log', t: 'Log Aktivitas', r: ['Kepala Sekolah', 'Admin Sistem'] },
@@ -84,6 +92,9 @@ function berandaHariIni() {
   if (ganti.length) bag.push(`<div class="note">Hari ini Bapak/Ibu menjadi <b>guru pengganti</b>: ${ganti.sort((a, b) => a.jam - b.jam).map(x => `jam ${x.jam} kelas ${esc(rbN[x.rombelId] || '?')} (${esc(mapelOf(x.mapelId).kode || '')}, menggantikan ${esc(userName(x.guruId))})${x.ket ? ' – ' + esc(x.ket) : ''}`).join('; ')}.</div>`);
   const dsp = 'disposisi' in S.d ? live('disposisi').filter(d => String(d.kepada).split(',').includes(S.id) && d.status !== 'Selesai') : [];
   if (dsp.length) bag.push(`<div class="note">Ada <b>${dsp.length}</b> disposisi surat untuk Bapak/Ibu yang belum selesai. <a href="#tu">Buka</a></div>`);
+  if (S.pinAwal) bag.push('<div class="note warn">PIN Admin Sistem masih <b>123456</b>. Segera ganti di menu Akun Saya.</div>');
+  if ('kalender' in S.d) { const sp = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), ag = live('kalender').filter(k => (k.selesai || k.mulai) >= t && k.mulai <= sp).sort((a, b) => a.mulai.localeCompare(b.mulai)); if (ag.length) bag.push(`<p class="small">Agenda 7 hari ke depan: ${ag.map(k => `<b>${esc(tgl2(k.mulai))}</b> ${esc(k.nama)}`).join(' · ')} <a href="#kalender">Kalender</a></p>`); }
+  if ('jurnal' in S.d && ajar.length) { const isi = live('jurnal').filter(j => j.tanggal === t && j.guruId === S.id).length; if (isi < ajar.length) bag.push(`<p class="small">Jurnal mengajar hari ini: ${isi}/${ajar.length} terisi. <a href="#jurnal">Isi jurnal & presensi</a></p>`); }
   if (ajar.length) bag.push(`<p class="small">Jadwal mengajar Anda hari ini (${esc(h)}): ${ajar.map(x => `<b>${x.jam}</b> ${esc(rbN[x.rombelId] || '')} ${esc(kodeMapel(x.mapelId))}`).join(' · ')}</p>`);
   if (lihatSemua && (P.length || G.length)) bag.push(`<p class="small">Hari ini: ${G.length} guru tidak hadir · ${ST_SIS.map(([k, l]) => `${P.filter(x => x.status === k).length} ${l.toLowerCase()}`).join(', ')}. <a href="#piket">Rincian</a></p>`);
   return bag.join('');

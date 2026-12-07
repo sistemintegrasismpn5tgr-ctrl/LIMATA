@@ -38,6 +38,14 @@ Cara kerjanya sama dengan Buku Nilai Guru dan OSIS LIMATA:
 - **Layanan TU**: nomor surat keluar otomatis (format & kode klasifikasi bisa diatur, langsung tercatat di Register Surat), disposisi surat masuk oleh Kepala Sekolah (penerima melihatnya di Beranda, lembar disposisi F4), mutasi siswa keluar/masuk + surat keterangan pindah, surat keterangan aktif, data alumni.
 - **Dasbor Kepala Sekolah**: ringkasan kehadiran hari ini, kesiswaan, BK, kurikulum/jadwal, kinerja, beban kerja, sarpras, surat & disposisi, kas Humas.
 - **Lab IPA & Lab Komputer**: jurnal penggunaan lab (cetak F4). **Perpustakaan**: rekap buku terpopuler, peminjam & kelas teraktif, laporan F4.
+- **Jurnal Mengajar & Presensi per jam**: dari jadwal (termasuk jam sebagai pengganti), materi, catatan, S/I/A/D per siswa; pantauan pengisian (Kurikulum); rekap kehadiran untuk wali kelas; cetak jurnal F4.
+- **Nilai & Leger**: buku nilai per kelas-mapel (kolom SLM/STS/SAS bisa diatur), nilai rapor berbobot, deskripsi otomatis, impor/unduh Excel, leger kelas + peringkat, cetak F4.
+- **Supervisi Akademik**: jadwal, instrumen skor 1–4 (bisa diubah), nilai & predikat, tindak lanjut, cetak per guru.
+- **Ujian/Asesmen**: peserta per kelas, nomor & ruang (jenjang diselang-seling), jadwal per sesi, pembagian pengawas otomatis, kartu peserta, daftar hadir per ruang, jadwal pengawas.
+- **Kalender Akademik**: tampilan bulan, libur/ujian/kegiatan, impor/unduh Excel; dipakai Beranda dan Dasbor Piket.
+- **Ekstrakurikuler & OSIS**: anggota, presensi latihan, nilai ekskul (Excel untuk rapor), program kerja OSIS.
+- **Kokurikuler**: tema per jenjang, fasilitator per kelas, penilaian dimensi (dimensi & predikat bisa diubah).
+- **Tahun Pelajaran & Pemeliharaan**: kenaikan kelas & kelulusan massal + rombel TP baru, backup semua data, arsip data harian lama ke lembar *_arsip*, keamanan (kunci 15 menit setelah 5 PIN salah, keluar otomatis 30 menit, riwayat masuk, peringatan PIN Admin bawaan).
 - **Pindah data dari Sistem Wakasek**: Pengaturan Sekolah → pilih file cadangan JSON (guru, tendik, mapel, kelas, siswa, pembagian tugas, tugas tambahan, tugas TU, penilaian kinerja, referensi).
 - **Analisis Beban Kerja**: per guru (mengajar + ekuivalensi tugas tambahan; Kurang/Memenuhi/Melebihi), per mapel (kebutuhan JP, kebutuhan guru, kelebihan/kekurangan), dan daftar ekuivalensi yang bisa diubah. Dasar bawaan: Permendikdasmen No. 11 Tahun 2025; wali kelas terhitung otomatis dari rombel.
 
