@@ -38,6 +38,29 @@ function usiaAt(d, per) { if (!d) return ''; const a = new Date(d), b = perEnd(p
 const dmy = d => { if (!d) return ''; const x = String(d).split('-'); return x.length === 3 ? x[2] + '-' + x[1] + '-' + x[0] : d; };
 const pangkatDUK = g => g.pangkat || (String(g.gol || '').startsWith('PPPK ') ? g.gol.slice(5) : ((GOL.find(x => x[0] === g.gol) || [])[1] || '').replace(/^(\S+) (.*)$/, '$2, $1'));
 const ketDUK = g => ({ PPPK: 'P3K', 'PPPK Paruh Waktu': 'P3K PW' })[g.status] || g.status || '';
+/* guru agama non-Islam: tetap guru pengajar, tapi dipisah & jarang dilibatkan dalam kegiatan */
+const RE_AGAMA_NI = /kristen|katol|kathol|protestan|hindu|budd?ha|konghucu|khonghucu|kong hu cu/i;
+function agamaNIAuto() { const mp = {}; live('mapel').forEach(m => { mp[m.id] = m.nama || ''; mp[m.kode] = m.nama || ''; }); const per = {};
+  tugasAktif().forEach(t => (per[t.guruId] = per[t.guruId] || []).push(mp[t.mapelId] || ''));
+  const s = new Set(); guruList().forEach(g => { const ms = per[g.id], p = prof(g.id) || {}; if (ms && ms.length ? ms.every(n => RE_AGAMA_NI.test(n)) : RE_AGAMA_NI.test((mp[p.mapelUtama] || p.mapelUtama || '') + ' ' + (p.jurusan || ''))) s.add(g.id); }); return s; }
+function agamaNIAtur() { try { const o = JSON.parse(cfg('guruAgamaNI') || '{}'); return { ya: o.ya || [], tidak: o.tidak || [] }; } catch (e) { return { ya: [], tidak: [] }; } }
+function agamaNISet() { const s = agamaNIAuto(), a = agamaNIAtur(); a.ya.forEach(i => s.add(i)); a.tidak.forEach(i => s.delete(i)); return s; }
+const isAgamaNI = id => agamaNISet().has(id);
+const guruKegiatan = () => { const s = agamaNISet(); return guruList().filter(g => !s.has(g.id)); };
+/* pisahkan daftar: [utama, agama non-Islam] */
+const pisahNI = list => { const s = agamaNISet(); return [list.filter(g => !s.has(g.id)), list.filter(g => s.has(g.id))]; };
+const LBL_NI = 'Guru agama non-Islam (jarang dilibatkan)';
+function optGuru(list, sel, kosong) { const [a, b] = pisahNI(list), o = g => `<option value="${esc(g.id)}" ${g.id === sel ? 'selected' : ''}>${esc(g.nama)}</option>`;
+  return (kosong != null ? `<option value="">${esc(kosong)}</option>` : '') + a.map(o).join('') + (b.length ? `<optgroup label="${LBL_NI}">${b.map(o).join('')}</optgroup>` : ''); }
+function aturAgamaNI() {
+  const auto = agamaNIAuto(), s = agamaNISet(), w = can('config');
+  dialog(`<h2>Guru agama non-Islam</h2><p class="small mut">Yang dicentang tetap tercatat sebagai guru pengajar mapelnya, tetapi dipisahkan di daftar guru dan <b>tidak otomatis diikutkan</b> pada kepanitiaan, jadwal piket, pengawas ujian, guru pengganti, dan peserta rapat. Tanda <i>otomatis</i> = terdeteksi dari mapel yang diajar.</p>
+   <div class="pick" style="max-height:50vh;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))">${guruList().map(g => `<label><input type="checkbox" data-ni="${esc(g.id)}" ${s.has(g.id) ? 'checked' : ''} ${w ? '' : 'disabled'}> <span>${esc(g.nama)}${auto.has(g.id) ? ' <i class="small mut">otomatis</i>' : ''}</span></label>`).join('')}</div>
+   <div class="btns" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="niX">Tutup</button>${w ? '<button class="btn pri" id="niOk">Simpan</button>' : ''}</div>`, close => {
+    $('#niX').onclick = close;
+    $('#niOk') && ($('#niOk').onclick = () => { const ya = [], tidak = []; $$('[data-ni]').forEach(c => { const id = c.dataset.ni; if (c.checked && !auto.has(id)) ya.push(id); if (!c.checked && auto.has(id)) tidak.push(id); });
+      close(); upsertLocal('config', [{ id: 'guruAgamaNI', value: JSON.stringify({ ya, tidak }) }], { undoLabel: 'atur guru agama non-Islam' }); render(); toast('Tersimpan', true); }); });
+}
 function dukData() {
   const jabR = j => JAB.indexOf(j || ''), grp = g => /PNS/.test(g.status || '') && g.gol ? 0 : /PPPK|P3K/.test(g.status || '') ? 1 : 2;
   const cmp = (a, b) => (grp(a) - grp(b)) || (golRank(b.gol) - golRank(a.gol)) || String(a.tmtGol || '9').localeCompare(String(b.tmtGol || '9')) || (jabR(b.jabatan) - jabR(a.jabatan)) || String(a.tmtKerja || '9').localeCompare(String(b.tmtKerja || '9')) || String(a.tglLahir || '9').localeCompare(String(b.tglLahir || '9'));
@@ -78,11 +101,12 @@ function guruData(el, jenis) {
   el.innerHTML = `<div class="sheet"><span class="pill">Data ${jenis === 'Guru' ? 'guru' : 'tenaga kependidikan'} · ${pegawaiP(jenis).length} orang</span>
    ${w ? viewNote(jenis) : viewOnly('profil')}
    <div class="row" style="margin:8px 0 10px"><label class="f">Cari<input id="gQ" value="${esc(q)}" placeholder="nama / NIP${jenis === 'Guru' ? ' / kode' : ''}"></label>
-    <div class="btns">${w ? `<button class="btn sm" id="gTpl">Unduh Excel isian</button><label class="btn sm" style="cursor:pointer">Impor Excel<input type="file" id="gImp" accept=".xlsx,.xls" hidden></label>` : ''}<span class="mut small">Klik baris untuk ${w ? 'mengisi data kepegawaian' : 'melihat data'}.</span></div></div>
+    <div class="btns">${w ? `<button class="btn sm" id="gTpl">Unduh Excel isian</button><label class="btn sm" style="cursor:pointer">Impor Excel<input type="file" id="gImp" accept=".xlsx,.xls" hidden></label>` : ''}${jenis === 'Guru' ? '<button class="btn sm" id="gNI">Guru agama non-Islam</button>' : ''}<span class="mut small">Klik baris untuk ${w ? 'mengisi data kepegawaian' : 'melihat data'}.</span></div></div>
    <div class="scroll" style="max-height:64vh"><table><thead><tr><th>Nama</th><th>NIP</th><th>Status</th>${jenis === 'Guru' ? '<th>Kode</th><th>Gol.</th><th>Mapel utama</th><th>Sertifikasi</th>' : '<th>Jabatan</th><th>Pendidikan</th>'}<th>Data DUK</th></tr></thead><tbody>
-   ${list.map(g => { const k = lengkapDUK(g); return `<tr class="click" data-g="${esc(g.id)}"><td><b>${esc(g.nama)}</b>${isKepsek(g) ? ' <span class="tag ok">Kepala Sekolah</span>' : ''}</td><td class="small">${esc(g.nip)}</td><td>${esc(g.status || '')}</td>${jenis === 'Guru' ? `<td>${esc(g.kode || '')}</td><td>${esc(g.gol || '')}</td><td>${esc(mp[g.mapelUtama] || g.mapelUtama || '')}</td><td>${esc(g.sertifikasi || '')}</td>` : `<td>${esc(g.jabatan || '')}</td><td>${esc(g.pendidikan || '')}</td>`}<td>${k ? `<span class="tag wait">${k} isian kosong</span>` : '<span class="tag ok">lengkap</span>'}</td></tr>`; }).join('') || '<tr><td colspan="8" class="mut">Belum ada data. Tambahkan pegawai di menu Pegawai & Akun.</td></tr>'}</tbody></table></div></div>`;
+   ${(jenis === 'Guru' ? pisahNI(list) : [list, []]).map((L, ix) => (ix && L.length ? `<tr><td colspan="8" style="background:#f6f3ea"><b>${LBL_NI}</b> <span class="small mut">· ${L.length} orang · tetap guru pengajar mapelnya</span></td></tr>` : '') + L.map(g => { const k = lengkapDUK(g); return `<tr class="click" data-g="${esc(g.id)}"><td><b>${esc(g.nama)}</b>${isKepsek(g) ? ' <span class="tag ok">Kepala Sekolah</span>' : ''}</td><td class="small">${esc(g.nip)}</td><td>${esc(g.status || '')}</td>${jenis === 'Guru' ? `<td>${esc(g.kode || '')}</td><td>${esc(g.gol || '')}</td><td>${esc(mp[g.mapelUtama] || g.mapelUtama || '')}</td><td>${esc(g.sertifikasi || '')}</td>` : `<td>${esc(g.jabatan || '')}</td><td>${esc(g.pendidikan || '')}</td>`}<td>${k ? `<span class="tag wait">${k} isian kosong</span>` : '<span class="tag ok">lengkap</span>'}</td></tr>`; }).join('')).join('') || '<tr><td colspan="8" class="mut">Belum ada data. Tambahkan pegawai di menu Pegawai & Akun.</td></tr>'}</tbody></table></div></div>`;
   $('#gQ').oninput = e => { LS.set('gQ', e.target.value); clearTimeout(window._gq); window._gq = setTimeout(() => { render(); const i = $('#gQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 350); };
   el.querySelectorAll('tr[data-g]').forEach(tr => tr.onclick = () => formProf(tr.dataset.g, jenis));
+  $('#gNI') && ($('#gNI').onclick = aturAgamaNI);
   if (!w) return;
   $('#gTpl').onclick = () => profXls(jenis);
   $('#gImp').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) profImpor(f, jenis).catch(er => toast('Gagal membaca file: ' + er.message)); };

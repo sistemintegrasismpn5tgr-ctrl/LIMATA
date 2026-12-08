@@ -48,7 +48,7 @@ function pratinjau(judul, pages, { xlsx } = {}) {
 function cetakHTML(pages) {
   let st = $('#pgSize'); if (!st) { st = document.createElement('style'); st.id = 'pgSize'; document.head.append(st); }
   const nL = pages.filter(p => p.includes('rp-page dk land')).length;
-  st.textContent = !nL ? '' : nL === pages.length ? '@media print{@page{size:330mm 215mm;margin:0}}' : '@media print{@page land{size:330mm 215mm;margin:0}body.pr .rp-page.land{page:land}}';
+  st.textContent = !nL ? '' : nL === pages.length ? '@media print{@page{size:330mm 215mm;margin:9mm 11mm}}' : '@media print{@page land{size:330mm 215mm;margin:9mm 11mm}body.pr .rp-page.land{page:land}}';
   $('#printArea').innerHTML = pages.join('');
   document.body.classList.add('pr');
   let sudah = false; const done = () => { if (sudah) return; sudah = true; document.body.classList.remove('pr'); $('#printArea').innerHTML = ''; window.removeEventListener('afterprint', done); };

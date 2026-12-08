@@ -58,7 +58,7 @@ function pkSiswa(el, t, w) {
 /* slot mengajar guru pada tanggal itu, dari jadwal pelajaran */
 function slotGuru(gid, t) { const h = hariDari(t), W = baris_waktu(h); return jadwalAktif().filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }
 function guruBebas(t, jam, kecuali) { const h = hariDari(t), sibuk = new Set(jadwalAktif().filter(x => x.hari === h && String(x.jam) === String(jam)).map(x => x.guruId)), absen = new Set(agHari(t).map(x => x.guruId)), dipakai = new Set(pgHari(t).filter(x => String(x.jam) === String(jam)).map(x => x.penggantiId));
-  return guruList().filter(g => g.id !== kecuali && !absen.has(g.id) && !sibuk.has(g.id)).map(g => ({ g, sudah: dipakai.has(g.id) })); }
+  return guruKegiatan().filter(g => g.id !== kecuali && !absen.has(g.id) && !sibuk.has(g.id)).map(g => ({ g, sudah: dipakai.has(g.id) })); }
 function pkGuru(el, t, w) {
   const G = agHari(t).sort((a, b) => urutNama({ nama: userName(a.guruId) }, { nama: userName(b.guruId) })), PG = {}; pgHari(t).forEach(x => PG[x.rombelId + '|' + x.jam] = x);
   const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), adaJadwal = jadwalAktif().length > 0, h = hariDari(t);
