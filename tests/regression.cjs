@@ -134,4 +134,36 @@ assert.throws(()=>ctx.validasiSopHumas_({...sop,id:'sop2'},role('h','Humas')));
 const vs=fs.readFileSync('src/views.js','utf8'),hc=vm.createContext({});vm.runInContext(vs.slice(vs.indexOf('function humasLaporanRows'),vs.indexOf("VIEWS['humas-laporan']")),hc);
 assert.equal(hc.humasLaporanRows([{jenis:'Program kerja',tanggal:'2026-12-08'},{jenis:'Buku tamu',tanggal:'2026-12-08'},{jenis:'Program kerja',tanggal:'2026-11-01'}],'2026-12-01','2026-12-31').length,1);
 
+/* Tata Usaha: subbidang, gaji rahasia, pengajuan cuti, formula injection */
+ctx.waktu_=()=>'2026-12-09 08:00';
+tables.config=[];tables.gaji=[];tables.pegRiwayat=[];
+const tu=(id,p)=>({id,peran:p,nama:id});
+assert.deepEqual(ctx.subTU_(tu('t1',['TU'])).length,6);
+tables.config=[{id:'subTU',value:JSON.stringify({koordinator:'k1',tugas:{t1:['persuratan']}})}];
+assert.equal(JSON.stringify(ctx.subTU_(tu('t1',['TU']))),'["persuratan"]');
+assert.equal(ctx.subTU_(tu('k1',['TU'])).length,6);
+assert.equal(ctx.bolehGaji_(tu('t1',['TU'])),false);
+assert.equal(ctx.bolehGaji_(tu('b1',['Bendahara'])),true);
+assert.equal(ctx.bolehGaji_(tu('a1',['Admin Sistem'])),false);
+const gj={id:'gaji|2026-12|p1',periode:'2026-12',jenis:'gaji',pegawaiId:'p1',data:'{"bersih":1}',status:'Draf',alasan:''};
+assert.throws(()=>ctx.validasiTU_('gaji',[gj],tu('t1',['TU'])));
+assert.equal(ctx.validasiTU_('gaji',[gj],tu('k1',['TU']))[0].status,'Draf');
+assert.throws(()=>ctx.validasiTU_('gaji',[{...gj,status:'Final'}],tu('k1',['TU'])));
+assert.equal(ctx.validasiTU_('gaji',[{...gj,status:'Final'}],tu('ks',['Kepala Sekolah']))[0].status,'Final');
+tables.gaji=[{...gj,status:'Final'}];
+assert.throws(()=>ctx.validasiTU_('gaji',[{...gj,status:'Final',data:'{"bersih":2}'}],tu('ks',['Kepala Sekolah'])));
+assert.throws(()=>ctx.validasiTU_('gaji',[{...gj,status:'Final',hapus:'1'}],tu('ks',['Kepala Sekolah'])));
+assert.equal(ctx.validasiTU_('gaji',[{...gj,status:'Draf',alasan:'koreksi',data:'{"bersih":2}'}],tu('ks',['Kepala Sekolah']))[0].status,'Draf');
+const ct={id:'c1',pegawaiId:'g1',jenis:'cuti',tanggal:'2026-12-10',data:'{}',status:'Diajukan'};
+assert.equal(ctx.validasiTU_('pegRiwayat',[ct],tu('g1',['Guru']))[0].status,'Diajukan');
+assert.throws(()=>ctx.validasiTU_('pegRiwayat',[{...ct,status:'Disetujui'}],tu('g1',['Guru'])));
+assert.throws(()=>ctx.validasiTU_('pegRiwayat',[{...ct,pegawaiId:'g2'}],tu('g1',['Guru'])));
+assert.throws(()=>ctx.validasiTU_('pegRiwayat',[{...ct,jenis:'pangkat'}],tu('g1',['Guru'])));
+tables.gaji=[{...gj,status:'Final',pegawaiId:'g1'},{...gj,id:'x',pegawaiId:'g2',status:'Final'},{...gj,id:'y',pegawaiId:'g1',status:'Draf'}];
+assert.equal(ctx.ambil_(tu('g1',['Guru'])).gaji.length,1);
+assert.equal(ctx.ambil_(tu('adm',['Admin Sistem'])).gaji.length,0);
+const kb=g.slice(g.indexOf('function keBaris_'),g.indexOf('\n',g.indexOf('function keBaris_')));const kc=vm.createContext({kolom_:()=>['id','a']});vm.runInContext(kb,kc);
+assert.equal(kc.keBaris_('x',{id:'1',a:'=IMPORTXML(1)'})[1],"'=IMPORTXML(1)");
+assert.equal(kc.keBaris_('x',{id:'1',a:'-5'})[1],'-5');
+
 (async()=>{let response={ok:false,error:'denied'};const q=vm.createContext({S:{as:''},Q:{siswa:{a:{id:'a'}}},flushing:false,setSync:()=>{},scheduleFlush:()=>{},toast:()=>{},LS:{set:()=>true},qKey:()=>'',pending:()=>1,api:async()=>response});vm.runInContext(c.slice(c.indexOf('async function flush()'),c.indexOf('function setSync(')),q);await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:0};await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:1};await q.flush();assert.equal(Object.keys(q.Q.siswa).length,0);console.log('107 pemeriksaan regresi: lulus');})().catch(e=>{console.error(e);process.exitCode=1});

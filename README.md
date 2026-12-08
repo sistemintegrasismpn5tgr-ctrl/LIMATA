@@ -104,3 +104,11 @@ Menu **Siswa** punya empat tab:
 - **Rekap**: kelas × jenis kelamin × agama, cetak dan Excel.
 
 Catatan: tab Cover memakai tabel baru `rpel`. Setelah memperbarui Code.gs, jalankan ulang penerapan (Kelola penerapan → Edit → Versi baru).
+
+## Tata Usaha (Des 2026)
+- **Dasbor Koordinator TU** dengan 6 subbidang & penugasan petugas (hak akses diperiksa di server).
+- **Kepegawaian**: personal record, riwayat, dokumen & lembar pembatas, cuti/izin, daftar hadir manual F4 mendatar + rekap & arsip, KGB/pangkat/pensiun/mutasi (pengingat), SKUMPTK, surat tugas/keterangan, monitoring tenggat. **Kepegawaian Saya** untuk setiap pegawai.
+- **Gaji & insentif (rahasia)**: komponen, nominal per TMT, Draf → Verifikasi → Final → Arsip dengan snapshot, koreksi beralasan, laporan, slip, SPJ & tanda terima.
+- **Administrasi Kesiswaan TU**, **Operator Dapodik**, **Persuratan** (nomor terpusat tanpa ganda), **Template Dokumen** (DRAF → Resmi, berversi).
+- Detail progres & sisa pekerjaan: `DEVELOPMENT_PROGRESS.md`.
+
