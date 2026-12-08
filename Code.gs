@@ -175,7 +175,7 @@ function handle_(p) {
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { return upsert_(t, t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { return upsert_(t, t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -377,11 +377,11 @@ function putus_(id, setuju, siapa, admin) {
 /** Data yang dikirim ke aplikasi, disesuaikan peran. */
 function ambil_(siapa) {
   const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
-  const tugasNilai=baca_('tugas'), rombelNilai=baca_('rombel');
+  const tugasNilai=baca_('tugas'), rombelNilai=baca_('rombel'), anggotaPrivasi=baca_('anggota');
   const d = {
     suratTU: punya('Admin Sistem') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratTU') : [],
     config: baca_('config'),
-    siswa: baca_('siswa'),
+    siswa: baca_('siswa').map(function(r){return siswaAman_(r,siapa,rombelNilai,anggotaPrivasi);}),
     rombel: baca_('rombel'),
     anggota: baca_('anggota'),
     mapel: baca_('mapel'),
@@ -417,7 +417,7 @@ function ambil_(siapa) {
     /* BK: konselor pemilik saja; pimpinan dan admin hanya agregat tanpa identitas. */
     bk: punya('BK') ? baca_('bk').filter(function(r){return milikBK_(r, siapa);}) : [],
     bkRingkas: punya('Admin Sistem') || punya('Kepala Sekolah') ? ringkasBK_(baca_('bk')) : [],
-    rpel: baca_('rpel'),
+    rpel: baca_('rpel').filter(function(r){return aksesBiodata_(r.id,siapa,rombelNilai,anggotaPrivasi);}),
     users: baca_('users').map(function (u) { return { id: u.id, nama: u.nama, nip: u.nip, jabatan: u.jabatan, jenis: u.jenis, peran: u.peran, aktif: u.aktif, adaPin: u.pinHash ? '1' : '', batch: u.batch, inputPada: u.inputPada }; }),
     pengajuan: baca_('pengajuan').filter(function (q) { return punya('Admin Sistem') || punya('Kepala Sekolah') || q.userId === siapa.id; })
   };
@@ -645,4 +645,26 @@ function validasiKas_(rows, siapa) {
 
 function pinLayak_(p) {
   return /^\d{6,8}$/.test(p) && !/^(\d)\1+$/.test(p) && !'01234567890123456789'.includes(p) && !'98765432109876543210'.includes(p) && !['121212','123123','112233','123321','654321','000000'].includes(p);
+}
+
+/* Biodata lengkap hanya untuk petugas terkait, wali kelas hanya rombel binaan. */
+function aksesBiodata_(sid,siapa,rombel,anggota){
+  const p=siapa.peran||[];
+  if(p.some(function(x){return ['Admin Sistem','TU','Kesiswaan','Kurikulum','Kepala Sekolah'].includes(x);}))return true;
+  if(!p.includes('Wali Kelas'))return false;
+  const rs=rombel||baca_('rombel'), as=anggota||baca_('anggota');
+  return as.some(function(a){return a.hapus!=='1'&&a.siswaId===sid&&rs.some(function(r){return r.hapus!=='1'&&r.id===a.rombelId&&r.tp===a.tp&&r.waliId===siapa.id;});});
+}
+function siswaAman_(r,siapa,rombel,anggota){
+  if(aksesBiodata_(r.id,siapa,rombel,anggota))return r;
+  const o={};
+  ['id','nama','jk','kelas','status','hapus'].forEach(function(k){o[k]=r[k];});
+  // NIS dan NISN dibutuhkan untuk daftar hadir resmi guru; bukan untuk OSIS atau layanan lain.
+  if((siapa.peran||[]).includes('Guru')){o.nis=r.nis;o.nisn=r.nisn;}
+  return o;
+}
+function validasiRpel_(rows,siapa){
+  const rs=baca_('rombel'),as=baca_('anggota');
+  if(!siapa.peran.some(function(p){return ['Admin Sistem','TU','Kesiswaan','Kurikulum','Wali Kelas'].includes(p);}))throw Error('Tidak berwenang mengubah rapor pelengkap');
+  return rows.map(function(r){if(!aksesBiodata_(r.id,siapa,rs,as))throw Error('Siswa bukan rombel binaan');return bersih_(r);});
 }

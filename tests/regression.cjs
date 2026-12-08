@@ -37,4 +37,15 @@ assert.throws(()=>ctx.validasiKas_([{...tables.kas[0],jumlah:'2000'}],role('b','
 
 for(const pin of ['123456','000000','987654','121212','12','abcdef'])assert.equal(ctx.pinLayak_(pin),false);
 assert.equal(ctx.pinLayak_('483719'),true);
-(async()=>{let response={ok:false,error:'denied'};const q=vm.createContext({S:{as:''},Q:{siswa:{a:{id:'a'}}},flushing:false,setSync:()=>{},scheduleFlush:()=>{},toast:()=>{},LS:{set:()=>true},qKey:()=>'',pending:()=>1,api:async()=>response});vm.runInContext(c.slice(c.indexOf('async function flush()'),c.indexOf('function setSync(')),q);await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:0};await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:1};await q.flush();assert.equal(Object.keys(q.Q.siswa).length,0);console.log('33 pemeriksaan regresi: lulus');})().catch(e=>{console.error(e);process.exitCode=1});
+const murid={id:'s',nama:'Siswa Uji',kelas:'7A',nis:'1',nisn:'2',alamat:'Rahasia',hpOrtu:'0800',ortu:'Wali',agama:'Islam'};
+assert.equal(ctx.siswaAman_(murid,role('o','OSIS'),rombel,anggota).alamat,undefined);
+assert.equal(ctx.siswaAman_(murid,role('o','OSIS'),rombel,anggota).nisn,undefined);
+assert.equal(ctx.siswaAman_(murid,role('g','Guru'),rombel,anggota).nis,'1');
+assert.equal(ctx.siswaAman_(murid,role('g','Guru'),rombel,anggota).hpOrtu,undefined);
+assert.equal(ctx.siswaAman_(murid,role('w','Wali Kelas'),rombel,anggota).alamat,'Rahasia');
+assert.equal(ctx.siswaAman_(murid,role('x','Wali Kelas'),rombel,anggota).alamat,undefined);
+assert.equal(ctx.siswaAman_(murid,role('tu','TU'),rombel,anggota).alamat,'Rahasia');
+assert.throws(()=>ctx.validasiRpel_([{id:'s'}],role('x','Wali Kelas')));
+assert.equal(ctx.validasiRpel_([{id:'s'}],role('w','Wali Kelas'))[0].id,'s');
+
+(async()=>{let response={ok:false,error:'denied'};const q=vm.createContext({S:{as:''},Q:{siswa:{a:{id:'a'}}},flushing:false,setSync:()=>{},scheduleFlush:()=>{},toast:()=>{},LS:{set:()=>true},qKey:()=>'',pending:()=>1,api:async()=>response});vm.runInContext(c.slice(c.indexOf('async function flush()'),c.indexOf('function setSync(')),q);await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:0};await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:1};await q.flush();assert.equal(Object.keys(q.Q.siswa).length,0);console.log('42 pemeriksaan regresi: lulus');})().catch(e=>{console.error(e);process.exitCode=1});

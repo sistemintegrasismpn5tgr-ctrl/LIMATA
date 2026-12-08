@@ -26,8 +26,8 @@ const AGM = a => a || '';
 const tglHariIni = () => new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 
 VIEWS.siswa = el => {
-  const T = [['data', 'Data Siswa'], ['rpel', 'Cover & Rapor Pelengkap'], ['daftar', 'Daftar Nama & Absensi'], ['rekap', 'Rekap']];
-  const tab = LS.get('siswaTab', 'data');
+  const T = [['data', 'Data Siswa'], ...(has('Admin Sistem','TU','Kesiswaan','Kurikulum','Kepala Sekolah','Wali Kelas') ? [['rpel', 'Cover & Rapor Pelengkap']] : []), ['daftar', 'Daftar Nama & Absensi'], ...(has('Admin Sistem','TU','Kesiswaan','Kurikulum','Kepala Sekolah') ? [['rekap','Rekap']] : [])];
+  const saved = LS.get('siswaTab', 'data'), tab = T.some(x=>x[0]===saved)?saved:'data';
   el.innerHTML = `<div class="chips noprint" id="sTab" style="margin-bottom:12px">${T.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-t="${k}">${t}</button>`).join('')}</div><div id="sBody"></div>`;
   $('#sTab').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { LS.set('siswaTab', b.dataset.t); render(); } };
   ({ data: siswaData, rpel: siswaRpel, daftar: siswaDaftar, rekap: siswaRekap })[tab]($('#sBody'));

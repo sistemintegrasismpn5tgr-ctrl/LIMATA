@@ -27,7 +27,7 @@ const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: 
 const peranAktif = () => S.as ? [S.as] : S.peran;
 const has = (...r) => r.some(x => peranAktif().includes(x));
 const adminAsli = () => S.peran.includes('Admin Sistem');
-const can = t => isAdmin() || has(...(TULIS[t] || []));
+const can = t => !S.as && (t==='bk' ? has('BK') : t==='kas' ? has('Humas','Petugas Kas','Pemeriksa Kas','Kepala Sekolah') : isAdmin() || has(...(TULIS[t] || [])));
 const isAdmin = () => has('Admin Sistem');
 const CFG_DEF = { sekolah: 'UPT Satuan Pendidikan SMP Negeri 5 Tangerang', kop1: 'PEMERINTAH KOTA TANGERANG', kop2: 'DINAS PENDIDIKAN', alamat: 'Jalan Daan Mogot Nomor 82, Tanah Tinggi, Tangerang 15111', npsn: '20606754', nss: '201026403020', telepon: '(021) 5523230', email: 'smp5kotatangerang@gmail.com', kota: 'Tangerang' };
 const cfg = k => { const v = ((S.d && S.d.config) || []).find(c => c.id === k)?.value; return v != null && v !== '' ? v : (CFG_DEF[k] || ''); };
