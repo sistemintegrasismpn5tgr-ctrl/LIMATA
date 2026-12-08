@@ -2333,10 +2333,10 @@ const TB_AMBANG_DEF = [[25, 'Pembinaan wali kelas'], [50, 'Pemanggilan orang tua
 function TB() { let o = {}; try { o = JSON.parse(cfg('tatib') || '{}'); } catch (e) { } return { jenis: o.jenis && o.jenis.length ? o.jenis : TB_DEF, ambang: o.ambang && o.ambang.length ? o.ambang : TB_AMBANG_DEF }; }
 const tbTP = () => live('tatib').filter(x => x.tp === tpAktif());
 const psTP = () => live('prestasi').filter(x => x.tp === tpAktif());
-const tbOk = x => x.status !== 'Ditolak';
+const tbOk = x => x.status === 'Terverifikasi';
 const kelasWali = () => rombelTP().filter(r => r.waliId === S.id).map(r => r.nama);
 /* lingkup lihat: Kesiswaan/BK/Kepsek/Admin/OSIS semua kelas; wali kelas hanya kelasnya; guru hanya catatannya sendiri */
-const tbSemua = () => isAdmin() || has('Kesiswaan', 'BK', 'Kepala Sekolah', 'OSIS');
+const tbSemua = () => isAdmin() || has('Kesiswaan', 'BK', 'Kepala Sekolah');
 const tbLihat = x => tbSemua() || kelasWali().includes(x.kelas) || x.pencatat === S.nama;
 const bisaVerif = () => isAdmin() || has('Kesiswaan');
 const sNama = id => (live('siswa').find(s => s.id === id) || {}).nama || '(siswa terhapus)';
@@ -2362,9 +2362,9 @@ VIEWS.kesiswaan = el => {
 function pilihKelasSiswa(id, kls) { return `<label class="f">Kelas<select id="${id}K">${optHtml(kls, LS.get(id + 'K', kls[0]))}</select></label>`; }
 function ksCatat(el) {
   if (!can('tatib')) { el.innerHTML = '<p class="mut">Akun ini hanya bisa melihat.</p>'; return; }
-  const kls = tbSemua() || has('Guru') ? kelasAll() : kelasWali(); if (!kls.length) { el.innerHTML = '<p class="mut">Belum ada kelas.</p>'; return; }
+  const kls = tbSemua() || has('Guru','OSIS') ? kelasAll() : kelasWali(); if (!kls.length) { el.innerHTML = '<p class="mut">Belum ada kelas.</p>'; return; }
   let k = LS.get('kcK', kls[0]); if (!kls.includes(k)) k = kls[0]; const ss = kelasMap()[k] || [], J = TB().jenis, sudah = {}; tbTP().filter(x => x.tanggal === todayISO() && tbOk(x)).forEach(x => (sudah[x.siswaId] = sudah[x.siswaId] || []).push(x.jenis));
-  el.innerHTML = `<p class="small mut">Pilih kelas, centang siswa (bisa banyak sekaligus, mis. razia atribut atau siswa terlambat), pilih jenis pelanggaran, lalu Simpan. Catatan dari selain Kesiswaan masuk sebagai <b>Draft</b> sampai diverifikasi Kesiswaan.</p>
+  el.innerHTML = `<p class="small mut">Pilih kelas, centang siswa (bisa banyak sekaligus, mis. razia atribut atau siswa terlambat), pilih jenis pelanggaran, lalu Simpan. Catatan dari selain Kesiswaan masuk sebagai <b>Draft</b> sampai diverifikasi Kesiswaan. Hanya catatan terverifikasi dihitung pada rekap; tindak lanjut ditentukan petugas, bukan sanksi otomatis.</p>
    <div class="row" style="gap:10px;margin:8px 0"><label class="f">Kelas<select id="kcK">${optHtml(kls, k)}</select></label><label class="f">Tanggal<input type="date" id="kcD" value="${todayISO()}"></label><label class="f">Jam (untuk terlambat)<input id="kcJ" placeholder="mis. 07.15" style="width:100px"></label>
     <label class="f">Jenis<select id="kcP">${J.map(([n, p], i) => `<option value="${i}">${esc(n)} (${p})</option>`).join('')}</select></label><label class="f">Keterangan<input id="kcX" style="min-width:200px"></label></div>
    <div class="btns" style="margin:6px 0"><button class="btn sm" id="kcA">Centang semua</button><button class="btn sm" id="kcN">Hapus centang</button><span style="flex:1"></span><button class="btn pri" id="kcS">Simpan untuk siswa dicentang</button></div>
@@ -2411,7 +2411,7 @@ function ksKelas(el) {
 }
 function wakaKes() { const t = ttAktif().find(x => x.kategori === 'Wakil Kepala Sekolah' && /kesiswaan/i.test(x.jenis)); return t ? (S.d.users || []).find(u => u.id === t.guruId) : null; }
 function ksPrestasi(el) {
-  const w = can('prestasi'), v = bisaVerif(), L = psTP().filter(tbLihat).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal)), kls = tbSemua() ? kelasAll() : kelasWali();
+  const w = can('prestasi'), v = bisaVerif(), L = psTP().filter(tbLihat).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal)), kls = tbSemua() || has('OSIS') ? kelasAll() : kelasWali();
   el.innerHTML = `${w && kls.length ? `<div class="row" style="gap:10px;margin-bottom:10px;flex-wrap:wrap"><label class="f">Kelas<select id="psK">${optHtml(kls, LS.get('psK', kls[0]))}</select></label><label class="f">Siswa<select id="psS"></select></label><label class="f">Tanggal<input type="date" id="psD" value="${todayISO()}"></label>
     <label class="f">Nama lomba / kegiatan<input id="psL" style="min-width:220px"></label><label class="f">Bidang<input id="psB" placeholder="mis. Sains, Olahraga" style="width:140px"></label><label class="f">Tingkat<select id="psT">${optHtml(['Sekolah', 'Kecamatan', 'Kota', 'Provinsi', 'Nasional', 'Internasional'], 'Kota')}</select></label>
     <label class="f">Juara / capaian<input id="psJ" placeholder="mis. Juara 1" style="width:120px"></label><label class="f">Penyelenggara<input id="psP" style="width:180px"></label><button class="btn pri" id="psGo" style="align-self:end">Simpan</button></div>` : ''}
@@ -2513,7 +2513,7 @@ const UNIT = [['Sarpras', 'Sarana prasarana'], ['Lab IPA', 'Laboratorium IPA'], 
 const UNIT_KAT = { Sarpras: ['Meja & kursi', 'Lemari', 'Elektronik', 'Ruang/bangunan', 'Kebersihan', 'Olahraga', 'Lainnya'], 'Lab IPA': ['Alat gelas', 'Alat ukur', 'Bahan kimia', 'Model/peraga', 'Mikroskop', 'K3', 'Lainnya'],
   'Lab Komputer': ['PC/laptop', 'Monitor', 'Jaringan', 'Printer', 'Proyektor', 'Perangkat lunak', 'Lainnya'], Perpustakaan: ['Buku teks', 'Buku nonteks/fiksi', 'Referensi', 'Majalah', 'Lainnya'] };
 const unitSaya = () => isAdmin() || has('Kepala Sekolah') ? UNIT.map(u => u[0]) : UNIT.map(u => u[0]).filter(u => has(u));
-const bisaUnit = u => isAdmin() || has(u);
+const bisaUnit = u => !S.as && (isAdmin() || has(u));
 const KOND = [['baik', 'Baik'], ['rusakRingan', 'Rusak ringan'], ['rusakBerat', 'Rusak berat']];
 VIEWS.sarpras = el => {
   if (perluGS(el, 'aset')) return;
@@ -2584,7 +2584,7 @@ function spPinjam(el, u, w) {
     if (j === 'siswa') { const s = () => { LS.set('pjC', $('#pjC').value); $('#pjS').innerHTML = optHtml((kelasMap()[$('#pjC').value] || []).map(z => [z.id, z.nama]), ''); }; s(); $('#pjC').onchange = s; } };
   isiW(); $('#pjJ').onchange = isiW;
   $('#pjGo').onclick = () => { const a = A.find(x => x.id === $('#pjA').value), sid = $('#pjS').value, n = nNum($('#pjN').value) || 1; if (!a || !sid) { toast('Pilih barang dan peminjam'); return; }
-    if (n > nNum(a.baik) - sedang(a.id)) { toast('Jumlah melebihi yang tersedia'); return; } const sis = $('#pjJ').value === 'siswa', nm = sis ? sNama(sid) : userName(sid);
+    if (!Number.isSafeInteger(n) || n < 1 || n > nNum(a.baik) - sedang(a.id)) { toast('Jumlah melebihi yang tersedia'); return; } const sis = $('#pjJ').value === 'siswa', nm = sis ? sNama(sid) : userName(sid);
     upsertLocal('pinjam', [{ id: uid('pj'), unit: u, asetId: a.id, peminjamJenis: $('#pjJ').value, peminjamId: sid, peminjamNama: nm, kelas: sis ? $('#pjC').value : '', jumlah: String(n), tglPinjam: $('#pjD').value || todayISO(), tglKembali: $('#pjK').value, tglDikembalikan: '', status: 'Dipinjam', ket: '', hapus: '' }], { undoLabel: 'catat peminjaman' }); render(); toast('Peminjaman dicatat', true); };
 }
 function spRusak(el, u, w) {
@@ -2595,7 +2595,7 @@ function spRusak(el, u, w) {
     <td>${w ? `<input data-tl="${x.id}" value="${esc(x.tindak)}" style="width:170px;min-height:30px">` : esc(x.tindak)}</td><td>${w ? `<select data-st="${x.id}" style="min-height:30px">${optHtml(['Dilaporkan', 'Diproses', 'Selesai'], x.status || 'Dilaporkan')}</select>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">Belum ada laporan.</td></tr>'}</tbody></table></div>`;
   const set = (id, o, l) => { upsertLocal('kerusakan', [Object.assign({}, L.find(x => x.id === id), o)], { undoLabel: l }); toast('Tersimpan', true); };
   el.querySelectorAll('[data-tl]').forEach(i => i.onchange = () => set(i.dataset.tl, { tindak: i.value.trim() }, 'ubah tindak lanjut'));
-  el.querySelectorAll('[data-st]').forEach(i => i.onchange = () => { set(i.dataset.st, { status: i.value }, 'ubah status kerusakan'); render(); });
+  el.querySelectorAll('[data-st]').forEach(i => i.onchange = () => { const x=L.find(r=>r.id===i.dataset.st); if(i.value==='Selesai'&&!String(x.tindak||'').trim()){toast('Isi tindak lanjut dahulu');i.value=x.status;return;} set(i.dataset.st, { status: i.value }, 'ubah status kerusakan'); render(); });
   $('#krGo') && ($('#krGo').onclick = () => { const ur = $('#krU').value.trim(); if (!ur && !$('#krA').value) { toast('Isi uraian'); return; }
     upsertLocal('kerusakan', [{ id: uid('kr'), unit: u, asetId: $('#krA').value, tanggal: todayISO(), pelapor: S.nama, uraian: ur, tingkat: $('#krT').value, status: 'Dilaporkan', tindak: '', hapus: '' }], { undoLabel: 'laporan kerusakan' }); render(); toast('Laporan dikirim', true); });
 }

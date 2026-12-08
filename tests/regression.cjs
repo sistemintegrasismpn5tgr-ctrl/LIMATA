@@ -48,4 +48,24 @@ assert.equal(ctx.siswaAman_(murid,role('tu','TU'),rombel,anggota).alamat,'Rahasi
 assert.throws(()=>ctx.validasiRpel_([{id:'s'}],role('x','Wali Kelas')));
 assert.equal(ctx.validasiRpel_([{id:'s'}],role('w','Wali Kelas'))[0].id,'s');
 
-(async()=>{let response={ok:false,error:'denied'};const q=vm.createContext({S:{as:''},Q:{siswa:{a:{id:'a'}}},flushing:false,setSync:()=>{},scheduleFlush:()=>{},toast:()=>{},LS:{set:()=>true},qKey:()=>'',pending:()=>1,api:async()=>response});vm.runInContext(c.slice(c.indexOf('async function flush()'),c.indexOf('function setSync(')),q);await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:0};await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:1};await q.flush();assert.equal(Object.keys(q.Q.siswa).length,0);console.log('42 pemeriksaan regresi: lulus');})().catch(e=>{console.error(e);process.exitCode=1});
+const barang={id:'as1',unit:'Lab IPA',kode:'A1',nama:'Mikroskop',jumlah:'2',baik:'2',rusakRingan:'0',rusakBerat:'0',hapus:''};
+tables.aset=[barang];tables.pinjam=[];tables.kerusakan=[];
+assert.throws(()=>ctx.validasiSarpras_('aset',[{...barang,jumlah:'1'}],role('ipa','Lab IPA')));
+assert.throws(()=>ctx.validasiSarpras_('aset',[barang],role('kom','Lab Komputer')));
+assert.throws(()=>ctx.validasiSarpras_('aset',[{...barang,id:'as2'}],role('ipa','Lab IPA')));
+const loan={id:'pj1',unit:'Lab IPA',asetId:'as1',peminjamId:'s',jumlah:'2',tglPinjam:'2026-12-08',tglKembali:'2026-12-15',status:'Dipinjam'};
+assert.equal(ctx.validasiSarpras_('pinjam',[loan],role('ipa','Lab IPA'))[0].jumlah,'2');
+tables.pinjam=[loan];
+assert.throws(()=>ctx.validasiSarpras_('pinjam',[{...loan,id:'pj2'}],role('ipa','Lab IPA')));
+assert.throws(()=>ctx.validasiSarpras_('aset',[{...barang,hapus:'1'}],role('ipa','Lab IPA')));
+const damage={id:'kr1',unit:'Lab IPA',asetId:'as1',tanggal:'2026-12-08',status:'Dilaporkan',uraian:'Uji',tingkat:'Rusak ringan'};
+assert.equal(ctx.validasiSarpras_('kerusakan',[damage],role('g','Guru'))[0].status,'Dilaporkan');
+tables.kerusakan=[damage];assert.throws(()=>ctx.validasiSarpras_('kerusakan',[{...damage,status:'Selesai'}],role('ipa','Lab IPA')));
+tables.siswa=[murid];tables.tatib=[];
+const tb={id:'tb1',tp:'2026/2027',tanggal:'2026-12-08',siswaId:'s',kelas:'7A',jenis:'Terlambat',poin:'2',status:'Draft',pencatat:'OSIS'};
+assert.equal(ctx.validasiKesiswaan_('tatib',[tb],role('o','OSIS','OSIS'))[0].status,'Draft');
+assert.throws(()=>ctx.validasiKesiswaan_('tatib',[{...tb,status:'Terverifikasi'}],role('o','OSIS','OSIS')));
+tables.tatib=[tb];assert.throws(()=>ctx.validasiKesiswaan_('tatib',[{...tb,poin:'100'}],role('o','OSIS','OSIS')));
+assert.equal(ctx.validasiKesiswaan_('tatib',[{...tb,status:'Terverifikasi'}],role('k','Kesiswaan','Waka'))[0].verifikator,'Waka');
+
+(async()=>{let response={ok:false,error:'denied'};const q=vm.createContext({S:{as:''},Q:{siswa:{a:{id:'a'}}},flushing:false,setSync:()=>{},scheduleFlush:()=>{},toast:()=>{},LS:{set:()=>true},qKey:()=>'',pending:()=>1,api:async()=>response});vm.runInContext(c.slice(c.indexOf('async function flush()'),c.indexOf('function setSync(')),q);await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:0};await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:1};await q.flush();assert.equal(Object.keys(q.Q.siswa).length,0);console.log('54 pemeriksaan regresi: lulus');})().catch(e=>{console.error(e);process.exitCode=1});

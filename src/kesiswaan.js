@@ -6,10 +6,10 @@ const TB_AMBANG_DEF = [[25, 'Pembinaan wali kelas'], [50, 'Pemanggilan orang tua
 function TB() { let o = {}; try { o = JSON.parse(cfg('tatib') || '{}'); } catch (e) { } return { jenis: o.jenis && o.jenis.length ? o.jenis : TB_DEF, ambang: o.ambang && o.ambang.length ? o.ambang : TB_AMBANG_DEF }; }
 const tbTP = () => live('tatib').filter(x => x.tp === tpAktif());
 const psTP = () => live('prestasi').filter(x => x.tp === tpAktif());
-const tbOk = x => x.status !== 'Ditolak';
+const tbOk = x => x.status === 'Terverifikasi';
 const kelasWali = () => rombelTP().filter(r => r.waliId === S.id).map(r => r.nama);
 /* lingkup lihat: Kesiswaan/BK/Kepsek/Admin/OSIS semua kelas; wali kelas hanya kelasnya; guru hanya catatannya sendiri */
-const tbSemua = () => isAdmin() || has('Kesiswaan', 'BK', 'Kepala Sekolah', 'OSIS');
+const tbSemua = () => isAdmin() || has('Kesiswaan', 'BK', 'Kepala Sekolah');
 const tbLihat = x => tbSemua() || kelasWali().includes(x.kelas) || x.pencatat === S.nama;
 const bisaVerif = () => isAdmin() || has('Kesiswaan');
 const sNama = id => (live('siswa').find(s => s.id === id) || {}).nama || '(siswa terhapus)';
@@ -35,9 +35,9 @@ VIEWS.kesiswaan = el => {
 function pilihKelasSiswa(id, kls) { return `<label class="f">Kelas<select id="${id}K">${optHtml(kls, LS.get(id + 'K', kls[0]))}</select></label>`; }
 function ksCatat(el) {
   if (!can('tatib')) { el.innerHTML = '<p class="mut">Akun ini hanya bisa melihat.</p>'; return; }
-  const kls = tbSemua() || has('Guru') ? kelasAll() : kelasWali(); if (!kls.length) { el.innerHTML = '<p class="mut">Belum ada kelas.</p>'; return; }
+  const kls = tbSemua() || has('Guru','OSIS') ? kelasAll() : kelasWali(); if (!kls.length) { el.innerHTML = '<p class="mut">Belum ada kelas.</p>'; return; }
   let k = LS.get('kcK', kls[0]); if (!kls.includes(k)) k = kls[0]; const ss = kelasMap()[k] || [], J = TB().jenis, sudah = {}; tbTP().filter(x => x.tanggal === todayISO() && tbOk(x)).forEach(x => (sudah[x.siswaId] = sudah[x.siswaId] || []).push(x.jenis));
-  el.innerHTML = `<p class="small mut">Pilih kelas, centang siswa (bisa banyak sekaligus, mis. razia atribut atau siswa terlambat), pilih jenis pelanggaran, lalu Simpan. Catatan dari selain Kesiswaan masuk sebagai <b>Draft</b> sampai diverifikasi Kesiswaan.</p>
+  el.innerHTML = `<p class="small mut">Pilih kelas, centang siswa (bisa banyak sekaligus, mis. razia atribut atau siswa terlambat), pilih jenis pelanggaran, lalu Simpan. Catatan dari selain Kesiswaan masuk sebagai <b>Draft</b> sampai diverifikasi Kesiswaan. Hanya catatan terverifikasi dihitung pada rekap; tindak lanjut ditentukan petugas, bukan sanksi otomatis.</p>
    <div class="row" style="gap:10px;margin:8px 0"><label class="f">Kelas<select id="kcK">${optHtml(kls, k)}</select></label><label class="f">Tanggal<input type="date" id="kcD" value="${todayISO()}"></label><label class="f">Jam (untuk terlambat)<input id="kcJ" placeholder="mis. 07.15" style="width:100px"></label>
     <label class="f">Jenis<select id="kcP">${J.map(([n, p], i) => `<option value="${i}">${esc(n)} (${p})</option>`).join('')}</select></label><label class="f">Keterangan<input id="kcX" style="min-width:200px"></label></div>
    <div class="btns" style="margin:6px 0"><button class="btn sm" id="kcA">Centang semua</button><button class="btn sm" id="kcN">Hapus centang</button><span style="flex:1"></span><button class="btn pri" id="kcS">Simpan untuk siswa dicentang</button></div>
@@ -84,7 +84,7 @@ function ksKelas(el) {
 }
 function wakaKes() { const t = ttAktif().find(x => x.kategori === 'Wakil Kepala Sekolah' && /kesiswaan/i.test(x.jenis)); return t ? (S.d.users || []).find(u => u.id === t.guruId) : null; }
 function ksPrestasi(el) {
-  const w = can('prestasi'), v = bisaVerif(), L = psTP().filter(tbLihat).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal)), kls = tbSemua() ? kelasAll() : kelasWali();
+  const w = can('prestasi'), v = bisaVerif(), L = psTP().filter(tbLihat).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal)), kls = tbSemua() || has('OSIS') ? kelasAll() : kelasWali();
   el.innerHTML = `${w && kls.length ? `<div class="row" style="gap:10px;margin-bottom:10px;flex-wrap:wrap"><label class="f">Kelas<select id="psK">${optHtml(kls, LS.get('psK', kls[0]))}</select></label><label class="f">Siswa<select id="psS"></select></label><label class="f">Tanggal<input type="date" id="psD" value="${todayISO()}"></label>
     <label class="f">Nama lomba / kegiatan<input id="psL" style="min-width:220px"></label><label class="f">Bidang<input id="psB" placeholder="mis. Sains, Olahraga" style="width:140px"></label><label class="f">Tingkat<select id="psT">${optHtml(['Sekolah', 'Kecamatan', 'Kota', 'Provinsi', 'Nasional', 'Internasional'], 'Kota')}</select></label>
     <label class="f">Juara / capaian<input id="psJ" placeholder="mis. Juara 1" style="width:120px"></label><label class="f">Penyelenggara<input id="psP" style="width:180px"></label><button class="btn pri" id="psGo" style="align-self:end">Simpan</button></div>` : ''}

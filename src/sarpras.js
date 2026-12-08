@@ -3,7 +3,7 @@ const UNIT = [['Sarpras', 'Sarana prasarana'], ['Lab IPA', 'Laboratorium IPA'], 
 const UNIT_KAT = { Sarpras: ['Meja & kursi', 'Lemari', 'Elektronik', 'Ruang/bangunan', 'Kebersihan', 'Olahraga', 'Lainnya'], 'Lab IPA': ['Alat gelas', 'Alat ukur', 'Bahan kimia', 'Model/peraga', 'Mikroskop', 'K3', 'Lainnya'],
   'Lab Komputer': ['PC/laptop', 'Monitor', 'Jaringan', 'Printer', 'Proyektor', 'Perangkat lunak', 'Lainnya'], Perpustakaan: ['Buku teks', 'Buku nonteks/fiksi', 'Referensi', 'Majalah', 'Lainnya'] };
 const unitSaya = () => isAdmin() || has('Kepala Sekolah') ? UNIT.map(u => u[0]) : UNIT.map(u => u[0]).filter(u => has(u));
-const bisaUnit = u => isAdmin() || has(u);
+const bisaUnit = u => !S.as && (isAdmin() || has(u));
 const KOND = [['baik', 'Baik'], ['rusakRingan', 'Rusak ringan'], ['rusakBerat', 'Rusak berat']];
 VIEWS.sarpras = el => {
   if (perluGS(el, 'aset')) return;
@@ -74,7 +74,7 @@ function spPinjam(el, u, w) {
     if (j === 'siswa') { const s = () => { LS.set('pjC', $('#pjC').value); $('#pjS').innerHTML = optHtml((kelasMap()[$('#pjC').value] || []).map(z => [z.id, z.nama]), ''); }; s(); $('#pjC').onchange = s; } };
   isiW(); $('#pjJ').onchange = isiW;
   $('#pjGo').onclick = () => { const a = A.find(x => x.id === $('#pjA').value), sid = $('#pjS').value, n = nNum($('#pjN').value) || 1; if (!a || !sid) { toast('Pilih barang dan peminjam'); return; }
-    if (n > nNum(a.baik) - sedang(a.id)) { toast('Jumlah melebihi yang tersedia'); return; } const sis = $('#pjJ').value === 'siswa', nm = sis ? sNama(sid) : userName(sid);
+    if (!Number.isSafeInteger(n) || n < 1 || n > nNum(a.baik) - sedang(a.id)) { toast('Jumlah melebihi yang tersedia'); return; } const sis = $('#pjJ').value === 'siswa', nm = sis ? sNama(sid) : userName(sid);
     upsertLocal('pinjam', [{ id: uid('pj'), unit: u, asetId: a.id, peminjamJenis: $('#pjJ').value, peminjamId: sid, peminjamNama: nm, kelas: sis ? $('#pjC').value : '', jumlah: String(n), tglPinjam: $('#pjD').value || todayISO(), tglKembali: $('#pjK').value, tglDikembalikan: '', status: 'Dipinjam', ket: '', hapus: '' }], { undoLabel: 'catat peminjaman' }); render(); toast('Peminjaman dicatat', true); };
 }
 function spRusak(el, u, w) {
@@ -85,7 +85,7 @@ function spRusak(el, u, w) {
     <td>${w ? `<input data-tl="${x.id}" value="${esc(x.tindak)}" style="width:170px;min-height:30px">` : esc(x.tindak)}</td><td>${w ? `<select data-st="${x.id}" style="min-height:30px">${optHtml(['Dilaporkan', 'Diproses', 'Selesai'], x.status || 'Dilaporkan')}</select>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">Belum ada laporan.</td></tr>'}</tbody></table></div>`;
   const set = (id, o, l) => { upsertLocal('kerusakan', [Object.assign({}, L.find(x => x.id === id), o)], { undoLabel: l }); toast('Tersimpan', true); };
   el.querySelectorAll('[data-tl]').forEach(i => i.onchange = () => set(i.dataset.tl, { tindak: i.value.trim() }, 'ubah tindak lanjut'));
-  el.querySelectorAll('[data-st]').forEach(i => i.onchange = () => { set(i.dataset.st, { status: i.value }, 'ubah status kerusakan'); render(); });
+  el.querySelectorAll('[data-st]').forEach(i => i.onchange = () => { const x=L.find(r=>r.id===i.dataset.st); if(i.value==='Selesai'&&!String(x.tindak||'').trim()){toast('Isi tindak lanjut dahulu');i.value=x.status;return;} set(i.dataset.st, { status: i.value }, 'ubah status kerusakan'); render(); });
   $('#krGo') && ($('#krGo').onclick = () => { const ur = $('#krU').value.trim(); if (!ur && !$('#krA').value) { toast('Isi uraian'); return; }
     upsertLocal('kerusakan', [{ id: uid('kr'), unit: u, asetId: $('#krA').value, tanggal: todayISO(), pelapor: S.nama, uraian: ur, tingkat: $('#krT').value, status: 'Dilaporkan', tindak: '', hapus: '' }], { undoLabel: 'laporan kerusakan' }); render(); toast('Laporan dikirim', true); });
 }

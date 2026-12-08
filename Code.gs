@@ -175,7 +175,7 @@ function handle_(p) {
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { return upsert_(t, t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { return upsert_(t, t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -667,4 +667,65 @@ function validasiRpel_(rows,siapa){
   const rs=baca_('rombel'),as=baca_('anggota');
   if(!siapa.peran.some(function(p){return ['Admin Sistem','TU','Kesiswaan','Kurikulum','Wali Kelas'].includes(p);}))throw Error('Tidak berwenang mengubah rapor pelengkap');
   return rows.map(function(r){if(!aksesBiodata_(r.id,siapa,rs,as))throw Error('Siswa bukan rombel binaan');return bersih_(r);});
+}
+
+function tanggalSah_(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;}
+function samaBidang_(a,b,fields){return fields.every(function(k){return String(a[k]??'')===String(b[k]??'');});}
+function validasiKesiswaan_(t,rows,siapa){
+ const p=siapa.peran, verif=p.includes('Kesiswaan')||p.includes('Admin Sistem'), lama=baca_(t), siswa=baca_('siswa'), rombel=baca_('rombel'), anggota=baca_('anggota'), ids=new Set();
+ const fields=t==='tatib'?['tp','tanggal','jam','siswaId','kelas','jenis','poin','ket']:['tp','tanggal','siswaId','kelas','lomba','bidang','tingkat','juara','penyelenggara','ket'];
+ return rows.map(function(r){
+  if(ids.has(r.id))throw Error('ID catatan ganda');ids.add(r.id);
+  const o=bersih_(r), old=lama.find(x=>x.id===o.id), status=o.status||'Draft', milik=old&&old.pencatat===siapa.nama;
+  if(!['Draft','Terverifikasi','Ditolak'].includes(status))throw Error('Status tidak valid');
+  if(old){
+   if(!verif&&!milik)throw Error('Catatan bukan milik Anda');
+   if(old.status==='Terverifikasi'&&!verif)throw Error('Catatan terverifikasi hanya ditangani Kesiswaan');
+   if(!samaBidang_(old,o,fields))throw Error('Isi catatan tidak boleh ditimpa; buat koreksi melalui catatan baru');
+   if(status!==(old.status||'Draft')&&(!verif||milik))throw Error('Verifikasi harus oleh petugas lain');
+   o.pencatat=old.pencatat;o.verifikator=status!==(old.status||'Draft')?siapa.nama:(old.verifikator||'');
+   return o;
+  }
+  if(o.hapus==='1'||status==='Ditolak'||(status==='Terverifikasi'&&!verif))throw Error('Status awal tidak valid');
+  const m=siswa.find(x=>x.id===o.siswaId&&x.hapus!=='1');
+  if(!m||!o.tp||!tanggalSah_(o.tanggal))throw Error('Siswa, tahun pelajaran atau tanggal tidak valid');
+  const kelas=rombel.filter(x=>x.tp===o.tp&&x.hapus!=='1'&&x.nama===o.kelas);
+  if(m.kelas!==o.kelas&&!anggota.some(x=>x.siswaId===m.id&&x.tp===o.tp&&x.hapus!=='1'&&kelas.some(z=>z.id===x.rombelId)))throw Error('Kelas tidak sesuai data siswa');
+  if(!verif&&p.includes('Wali Kelas')&&!p.some(x=>['Guru','BK','OSIS'].includes(x))&&!kelas.some(x=>x.waliId===siapa.id))throw Error('Bukan kelas binaan');
+  if(t==='tatib'&&(!String(o.jenis||'').trim()||!Number.isSafeInteger(Number(o.poin))||Number(o.poin)<0||Number(o.poin)>1000))throw Error('Jenis atau poin tidak valid');
+  if(t==='prestasi'&&!String(o.lomba||'').trim())throw Error('Nama lomba wajib diisi');
+  o.pencatat=siapa.nama;o.verifikator=status==='Terverifikasi'?siapa.nama:'';o.status=status;return o;
+ });
+}
+function validasiSarpras_(t,rows,siapa){
+ const units=['Sarpras','Lab IPA','Lab Komputer','Perpustakaan'],p=siapa.peran, kelola=u=>p.includes('Admin Sistem')||p.includes(u), lama=baca_(t), aset=t==='aset'?lama:baca_('aset'), pinjam=t==='pinjam'?lama:baca_('pinjam'), ids=new Set();
+ const merged=new Map(lama.map(x=>[x.id,x]));
+ rows.forEach(r=>{if(ids.has(r.id))throw Error('ID ganda');ids.add(r.id);merged.set(r.id,r);});
+ const aktif=x=>x.hapus!=='1', integer=x=>/^\d+$/.test(String(x??''))&&Number.isSafeInteger(Number(x));
+ const beban=id=>Array.from((t==='pinjam'?merged:new Map(pinjam.map(x=>[x.id,x]))).values()).filter(x=>aktif(x)&&x.asetId===id&&x.status!=='Kembali').reduce((n,x)=>n+Number(x.jumlah||0),0);
+ return rows.map(function(r){
+  const o=bersih_(r),old=lama.find(x=>x.id===o.id);
+  if(!units.includes(o.unit)||old&&old.unit!==o.unit)throw Error('Unit tidak valid atau tidak boleh dipindah');
+  if(t!=='kerusakan'&&!kelola(o.unit))throw Error('Tidak berwenang pada unit ini');
+  if(t==='aset'){
+   if(o.hapus==='1'){if(beban(o.id)>0)throw Error('Barang masih dipinjam');return o;}
+   if(!String(o.nama||'').trim()||!integer(o.jumlah)||!['baik','rusakRingan','rusakBerat'].every(k=>integer(o[k]||'0')))throw Error('Nama atau jumlah barang tidak valid');
+   if(Number(o.baik||0)+Number(o.rusakRingan||0)+Number(o.rusakBerat||0)>Number(o.jumlah))throw Error('Kondisi melebihi jumlah barang');
+   if(beban(o.id)>Number(o.baik||0))throw Error('Stok baik lebih kecil daripada pinjaman aktif');
+   if(o.kode&&Array.from(merged.values()).some(x=>x.id!==o.id&&aktif(x)&&x.unit===o.unit&&String(x.kode||'').trim().toLowerCase()===String(o.kode).trim().toLowerCase()))throw Error('Kode aset ganda dalam unit');
+  }else if(t==='pinjam'){
+   const a=aset.find(x=>x.id===o.asetId&&aktif(x)&&x.unit===o.unit);
+   if(!a||!integer(o.jumlah)||Number(o.jumlah)<1||!['Dipinjam','Kembali'].includes(o.status)||!o.peminjamId||!tanggalSah_(o.tglPinjam)||!tanggalSah_(o.tglKembali)||o.tglKembali<o.tglPinjam)throw Error('Data pinjaman tidak valid');
+   if(old&&!samaBidang_(old,o,['asetId','peminjamId','jumlah','tglPinjam','tglKembali']))throw Error('Identitas pinjaman tidak boleh diubah');
+   if(o.status==='Kembali'&&(!tanggalSah_(o.tglDikembalikan)||o.tglDikembalikan<o.tglPinjam))throw Error('Tanggal kembali tidak valid');
+   if(beban(a.id)>Number(a.baik||0))throw Error('Jumlah melebihi stok tersedia');
+  }else{
+   if(o.asetId&&!aset.some(x=>x.id===o.asetId&&aktif(x)&&x.unit===o.unit))throw Error('Aset tidak sesuai unit');
+   if(!['Dilaporkan','Diproses','Selesai'].includes(o.status)||!tanggalSah_(o.tanggal))throw Error('Status atau tanggal laporan tidak valid');
+   if(old){if(!kelola(o.unit))throw Error('Tindak lanjut hanya pengelola unit');if(!samaBidang_(old,o,['asetId','tanggal','uraian','tingkat']))throw Error('Isi laporan asli tidak boleh ditimpa');o.pelapor=old.pelapor;}
+   else{if(o.status!=='Dilaporkan'||o.hapus==='1'||(!o.asetId&&!String(o.uraian||'').trim()))throw Error('Laporan awal tidak valid');o.pelapor=siapa.nama;o.tindak='';}
+   if(o.status==='Selesai'&&!String(o.tindak||'').trim())throw Error('Isi tindak lanjut sebelum menyelesaikan laporan');
+  }
+  return o;
+ });
 }
