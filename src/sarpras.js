@@ -8,7 +8,7 @@ const KOND = [['baik', 'Baik'], ['rusakRingan', 'Rusak ringan'], ['rusakBerat', 
 VIEWS.sarpras = el => {
   if (perluGS(el, 'aset')) return;
   const US = unitSaya(), semua = UNIT.map(u => u[0]); let u = LS.get('spU', US[0] || 'Sarpras'); if (!semua.includes(u)) u = semua[0];
-  const TAB = [['aset', u === 'Perpustakaan' ? 'Koleksi' : 'Inventaris'], ['ruang','Gedung & Ruangan'], ['kir','KIR'], ['pinjam', 'Peminjaman'], ['rusak', 'Laporan kerusakan'], ...(u === 'Perpustakaan' ? [['kunjung', 'Kunjungan'], ['prekap', 'Rekap & laporan']] : /^Lab/.test(u) ? [['jurnal', 'Jurnal penggunaan lab']] : [])];
+  const TAB = [['aset', u === 'Perpustakaan' ? 'Koleksi' : 'Inventaris'], ['ruang','Gedung & Ruangan'], ['kir','KIR'], ['profil','Profil Aset'], ['rawat','Pemeliharaan'], ['pinjam', 'Peminjaman'], ['rusak', 'Laporan kerusakan'], ...(u === 'Perpustakaan' ? [['kunjung', 'Kunjungan'], ['prekap', 'Rekap & laporan']] : /^Lab/.test(u) ? [['jurnal', 'Jurnal penggunaan lab']] : [])];
   let tab = LS.get('spT', 'aset'); if (!TAB.some(t => t[0] === tab)) tab = 'aset';
   const A = live('aset').filter(x => x.unit === u), P = live('pinjam').filter(x => x.unit === u && x.status !== 'Kembali'), R = live('kerusakan').filter(x => x.unit === u && x.status !== 'Selesai');
   const tot = k => A.reduce((s, x) => s + nNum(x[k]), 0), telat = P.filter(x => x.tglKembali && x.tglKembali < todayISO()).length;
@@ -18,7 +18,7 @@ VIEWS.sarpras = el => {
    <div class="chips" id="spT" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="spB"></div></div>`;
   $('#spU').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('spU', b.dataset.k); render(); } };
   $('#spT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('spT', b.dataset.k); render(); } };
-  ({ aset: spAset, ruang: spRuang, kir: spKIR, pinjam: spPinjam, rusak: spRusak, kunjung: spKunjung, jurnal: spJurnal, prekap: spPRekap })[tab]($('#spB'), u, bisaUnit(u));
+  ({ aset: spAset, ruang: spRuang, kir: spKIR, profil: spProfilAset, rawat: spRawatAset, pinjam: spPinjam, rusak: spRusak, kunjung: spKunjung, jurnal: spJurnal, prekap: spPRekap })[tab]($('#spB'), u, bisaUnit(u));
 };
 function spAset(el, u, w) {
   const q = LS.get('spQ', ''), A = live('aset').filter(x => x.unit === u && (!q || normH(x.nama + ' ' + x.kode + ' ' + x.lokasi + ' ' + x.kategori).includes(normH(q)))).sort((a, b) => String(a.kode || a.nama).localeCompare(b.kode || b.nama, 'id', { numeric: true }));
@@ -170,4 +170,34 @@ function spKIR(el,u){
  $('#kirR').onchange=draw;draw();
  $('#kirX').onclick=()=>{const g=current(),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['KARTU INVENTARIS RUANGAN (INTERNAL)'],[u,g.nama],headers,...rows(g)]),'KIR');saveFile('KIR '+g.nama+'.xlsx',xlsxBlob(wb));};
  $('#kirP').onclick=()=>{const g=current(),R=rows(g),pages=[];for(let i=0;i<Math.max(R.length,1);i+=15)pages.push(halaman(kopImg()+'<p class="jd">KARTU INVENTARIS RUANGAN (INTERNAL)</p><p>Unit: '+esc(u)+' · Ruangan: '+esc(g.nama)+'</p>'+table(R.slice(i,i+15))+'<p class="small">Penanggung jawab: '+esc(userName(g.ruang?.pjId||'')||'________________')+'</p>'));pratinjau('KIR '+g.nama,pages);};
+}
+
+/* ===== Profil aset per baris inventaris; tidak membuat nomor fisik baru ===== */
+function spRiwayatAset(id,u,data){
+ const L=k=>(data[k]||[]).filter(x=>x.hapus!=='1'&&x.unit===u&&x.asetId===id);
+ return {pinjam:L('pinjam'),rusak:L('kerusakan'),rawat:L('rawatAset')};
+}
+function spTabelRingkas(heads,rows){
+ return rows.length?'<div class="scroll"><table><thead><tr>'+heads.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="small mut">Belum ada catatan.</p>';
+}
+function spProfilAset(el,u){
+ const A=live('aset').filter(x=>x.unit===u).sort((a,b)=>String(a.nama).localeCompare(String(b.nama),'id'));
+ if(!A.length){el.innerHTML='<p class="mut">Belum ada inventaris pada unit ini.</p>';return;}
+ el.innerHTML='<p class="small mut">Profil per baris inventaris lama. Jika satu baris mencakup banyak unit, profil ini belum merupakan identitas masing-masing barang fisik.</p><div class="row"><label class="f">Cari barang<input id="spaQ" type="search"></label><label class="f">Pilih aset<select id="spaS"></select></label></div><div id="spaB"></div>';
+ const sel=$('#spaS'),body=$('#spaB');
+ const draw=()=>{const a=A.find(x=>x.id===sel.value);if(!a){body.textContent='Tidak ada hasil.';return;}const d=spRiwayatAset(a.id,u,S.d),jumlah=d.pinjam.filter(x=>x.status!=='Kembali').reduce((n,x)=>n+nNum(x.jumlah),0);
+ body.innerHTML='<h2>'+esc(a.nama)+'</h2><div class="grid2">'+[['ID inventaris',a.id],['Kode',a.kode],['Lokasi',a.lokasi],['Kategori',a.kategori],['Tahun',a.tahun],['Sumber dana',a.sumber],['Jumlah',a.jumlah],['Baik',a.baik],['Rusak ringan',a.rusakRingan],['Rusak berat',a.rusakBerat],['Sedang dipinjam',jumlah],['Tersedia (stok baik dikurangi pinjaman)',Math.max(0,nNum(a.baik)-jumlah)]].map(([k,v])=>'<div class="stat"><b>'+esc(v??'')+'</b><span>'+esc(k)+'</span></div>').join('')+'</div><h3 style="margin-top:16px">Riwayat peminjaman</h3>'+spTabelRingkas(['Tanggal','Jumlah','Status','Kembali'],d.pinjam.map(x=>[x.tglPinjam,x.jumlah,x.status,x.tglDikembalikan]))+'<h3 style="margin-top:16px">Riwayat kerusakan</h3>'+spTabelRingkas(['Tanggal','Uraian','Status','Tindak lanjut'],d.rusak.map(x=>[x.tanggal,x.uraian,x.status,x.tindak]))+'<h3 style="margin-top:16px">Pemeliharaan</h3>'+spTabelRingkas(['Rencana','Jenis','Status','Selesai','Hasil'],d.rawat.map(x=>[x.rencana,x.jenis,x.status,x.tanggalSelesai,x.hasil]));
+ };
+ const options=()=>{const q=normH($('#spaQ').value),old=sel.value;sel.innerHTML=A.filter(a=>normH(a.nama+' '+(a.kode||'')+' '+(a.lokasi||'')).includes(q)).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.nama+' · '+(a.kode||'-'))+'</option>').join('');if([...sel.options].some(o=>o.value===old))sel.value=old;draw();};
+ $('#spaQ').oninput=options;sel.onchange=draw;options();
+}
+function spRawatAset(el,u,w){
+ if(!Array.isArray(S.d.rawatAset)){el.innerHTML='<p class="note">Backend pemeliharaan belum tersedia.</p>';return;}
+ const A=live('aset').filter(x=>x.unit===u),R=live('rawatAset').filter(x=>x.unit===u).sort((a,b)=>String(a.rencana).localeCompare(b.rencana));
+ const nama=id=>(A.find(a=>a.id===id)||{}).nama||id;
+ el.innerHTML='<p class="small mut">Rencana perawatan tidak mengurangi stok atau mengubah kondisi aset secara otomatis. Setelah pemeriksaan fisik, perbarui kondisi melalui Inventaris.</p>'+(w?'<button class="btn pri" id="rawAdd">+ Jadwal pemeliharaan</button>':'')+'<button class="btn" id="rawX">Unduh Excel</button><div class="scroll" style="margin-top:12px"><table><thead><tr><th>Rencana</th><th>Aset</th><th>Jenis</th><th>Status</th><th>Hasil</th><th>Aksi</th></tr></thead><tbody>'+R.map((r,i)=>'<tr><td>'+esc(r.rencana)+'</td><td>'+esc(nama(r.asetId))+'</td><td>'+esc(r.jenis)+'</td><td>'+esc(r.status)+(r.status!=='Selesai'&&r.rencana<todayISO()?' · lewat jadwal':'')+'</td><td>'+esc(r.hasil||'')+'</td><td>'+(w&&r.status!=='Selesai'?'<button class="btn sm" data-raw="'+i+'">Tindak lanjut</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
+ $('#rawX').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Rencana','Aset','Jenis','Status','Tanggal selesai','Hasil'],...R.map(r=>[r.rencana,nama(r.asetId),r.jenis,r.status,r.tanggalSelesai,r.hasil])]),'Pemeliharaan');saveFile('Pemeliharaan '+u+'.xlsx',xlsxBlob(wb));};
+ if(!w)return;
+ $('#rawAdd').onclick=()=>{if(!A.length){toast('Daftarkan aset dahulu');return;}dialog('<h2>Jadwal pemeliharaan</h2><form id="rawF"><label class="f">Aset<select name="asetId" required>'+optHtml(A.map(a=>[a.id,a.nama]),'')+'</select></label><label class="f">Tanggal rencana<input type="date" name="rencana" required value="'+todayISO()+'"></label><label class="f">Jenis perawatan<input name="jenis" required placeholder="Contoh: pemeriksaan berkala"></label><button type="submit" class="btn pri">Simpan rencana</button></form>',close=>{$('#rawF').onsubmit=e=>{e.preventDefault();upsertLocal('rawatAset',[{id:uid('raw'),unit:u,...Object.fromEntries(new FormData(e.currentTarget)),status:'Direncanakan',tanggalSelesai:'',hasil:'',hapus:''}],{undoLabel:'rencana pemeliharaan'});close();render();};});};
+ el.querySelectorAll('[data-raw]').forEach(b=>b.onclick=()=>{const r=R[Number(b.dataset.raw)];dialog('<h2>Tindak lanjut pemeliharaan</h2><p>'+esc(nama(r.asetId))+' · '+esc(r.jenis)+'</p><form id="rawU"><label class="f">Status<select name="status"><option>Diproses</option><option>Selesai</option></select></label><label class="f">Tanggal selesai<input type="date" name="tanggalSelesai" value="'+todayISO()+'"></label><label class="f">Hasil pemeriksaan<textarea name="hasil"></textarea></label><button type="submit" class="btn pri">Simpan</button></form>',close=>{$('#rawU').onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget));if(v.status==='Selesai'&&(!v.tanggalSelesai||!v.hasil.trim())){toast('Isi tanggal dan hasil pemeriksaan');return;}if(v.status!=='Selesai'){v.tanggalSelesai='';v.hasil='';}upsertLocal('rawatAset',[{...r,...v}],{undoLabel:'tindak lanjut pemeliharaan'});close();render();};});});
 }

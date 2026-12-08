@@ -78,4 +78,14 @@ const sp=vm.createContext({});const spSource=fs.readFileSync('src/sarpras.js','u
 const kelompok=sp.spKelompokRuang([{...barang,lokasi:' lab ipa '},{...barang,id:'as2',lokasi:''}], [ruang],'Lab IPA');
 assert.equal(kelompok.length,2);assert.equal(kelompok.find(x=>x.key==='lab ipa').aset.length,1);
 
-(async()=>{let response={ok:false,error:'denied'};const q=vm.createContext({S:{as:''},Q:{siswa:{a:{id:'a'}}},flushing:false,setSync:()=>{},scheduleFlush:()=>{},toast:()=>{},LS:{set:()=>true},qKey:()=>'',pending:()=>1,api:async()=>response});vm.runInContext(c.slice(c.indexOf('async function flush()'),c.indexOf('function setSync(')),q);await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:0};await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:1};await q.flush();assert.equal(Object.keys(q.Q.siswa).length,0);console.log('61 pemeriksaan regresi: lulus');})().catch(e=>{console.error(e);process.exitCode=1});
+tables.rawatAset=[];tables.aset=[barang];const raw={id:'raw1',unit:'Lab IPA',asetId:'as1',rencana:'2026-12-08',jenis:'Periksa',status:'Direncanakan',hasil:'',tanggalSelesai:''};
+assert.equal(ctx.validasiRawat_([raw],role('ipa','Lab IPA'))[0].status,'Direncanakan');
+assert.throws(()=>ctx.validasiRawat_([raw],role('kom','Lab Komputer')));
+assert.throws(()=>ctx.validasiRawat_([{...raw,asetId:'salah'}],role('ipa','Lab IPA')));
+tables.rawatAset=[raw];assert.throws(()=>ctx.validasiRawat_([{...raw,status:'Selesai'}],role('ipa','Lab IPA')));
+const selesai={...raw,status:'Selesai',tanggalSelesai:'2026-12-08',hasil:'Diuji baik'};assert.equal(ctx.validasiRawat_([selesai],role('ipa','Lab IPA'))[0].hasil,'Diuji baik');
+tables.rawatAset=[selesai];assert.throws(()=>ctx.validasiRawat_([{...selesai,hasil:'diubah'}],role('ipa','Lab IPA')));
+vm.runInContext(spSource.slice(spSource.indexOf('function spRiwayatAset'),spSource.indexOf('function spTabelRingkas')),sp);
+assert.equal(sp.spRiwayatAset('as1','Lab IPA',{rawatAset:[raw,{...raw,unit:'Lab Komputer'}]}).rawat.length,1);
+
+(async()=>{let response={ok:false,error:'denied'};const q=vm.createContext({S:{as:''},Q:{siswa:{a:{id:'a'}}},flushing:false,setSync:()=>{},scheduleFlush:()=>{},toast:()=>{},LS:{set:()=>true},qKey:()=>'',pending:()=>1,api:async()=>response});vm.runInContext(c.slice(c.indexOf('async function flush()'),c.indexOf('function setSync(')),q);await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:0};await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:1};await q.flush();assert.equal(Object.keys(q.Q.siswa).length,0);console.log('68 pemeriksaan regresi: lulus');})().catch(e=>{console.error(e);process.exitCode=1});
