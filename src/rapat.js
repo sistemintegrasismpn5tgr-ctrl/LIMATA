@@ -2,7 +2,7 @@
 const ST_RAPAT = ['Hadir', 'Izin', 'Sakit', 'Dinas Luar', 'Tanpa Keterangan'];
 const bisaRapat = () => isAdmin() || has('Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras');
 /* peserta urut DUK: kepala sekolah, guru (DUK), lalu tendik (DUK) */
-function pesertaDUK(lingkup, denganNI) { const D = dukData(), s = denganNI ? new Set() : agamaNISet(), pend = D.pend.filter(g => !s.has(g.id)); return lingkup === 'guru' ? pend : lingkup === 'tendik' ? D.tend : [...pend, ...D.tend]; }
+function pesertaDUK(lingkup, denganNI) { const D = dukData(), s = denganNI ? new Set() : agamaNISet(), pend = D.pend.filter(g => !s.has(g.id)).concat(denganNI ? D.luar : []); return lingkup === 'guru' ? pend : lingkup === 'tendik' ? D.tend : [...pend, ...D.tend]; }
 function pesertaRapat(r) { let p = r.peserta || 'semua'; if (['semua', 'guru', 'tendik'].includes(p)) return pesertaDUK(p); let ids = []; try { ids = JSON.parse(p); } catch (e) { } const all = pesertaDUK('semua', true); return all.filter(g => ids.includes(g.id)); }
 const hadirRapat = rid => { const m = {}; live('hadirRapat').filter(h => h.rapatId === rid).forEach(h => m[h.userId] = h); return m; };
 VIEWS.rapat = el => {
