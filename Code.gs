@@ -16,6 +16,7 @@
 
 const JEJAK = ['inputOleh', 'inputPada', 'ubahOleh', 'ubahPada'];
 const TABLES = {
+  adminHumas: ['id','jenis','tanggal','nama','instansi','tujuan','akhir','status','catatan','pencatatId','hapus'],
   suratHumas: ['id','jenis','tanggal','pihak','perihal','isi','status','pembuatId','pembuat','catatan','hapus'],
   suratTU: ['id','arah','tanggal','nomor','pihak','perihal','status','hapus'],
   siswa:     ['id', 'nis', 'nisn', 'nama', 'jk', 'agama', 'tempatLahir', 'tglLahir', 'ortu', 'hpOrtu', 'alamat', 'kelas', 'status', 'batch', 'hapus'],
@@ -159,6 +160,10 @@ function handle_(p) {
     const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
     const admin = punya('Admin Sistem');
     switch (p.action) {
+      case 'simpanAdminHumas': {
+        const row=withLock_(function(){const o=validasiAdminHumas_(p.row,siapa);upsert_('adminHumas',[o],siapa.nama);return o;});
+        catat_(siapa.nama,'administrasi Humas',row.id);return out_({ok:true,row:row});
+      }
       case 'simpanSuratHumas': {
         const row=withLock_(function(){const o=validasiSuratHumas_(p.surat,siapa);upsert_('suratHumas',[o],siapa.nama);return o;});
         catat_(siapa.nama,'surat Humas',row.id+' '+row.status);return out_({ok:true,surat:row});
@@ -388,6 +393,7 @@ function ambil_(siapa) {
   const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
   const tugasNilai=baca_('tugas'), rombelNilai=baca_('rombel'), anggotaPrivasi=baca_('anggota');
   const d = {
+    adminHumas: punya('Humas') || punya('Kepala Sekolah') ? baca_('adminHumas') : [],
     suratHumas: punya('Humas') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratHumas') : [],
     suratTU: punya('Admin Sistem') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratTU') : [],
     config: baca_('config'),
@@ -794,4 +800,15 @@ function validasiSuratHumas_(r,siapa){
   if(edit)o.catatan=old.catatan||'';
  }
  o.hapus='';return o;
+}
+
+function validasiAdminHumas_(r,siapa){
+ if(!siapa.peran.includes('Humas'))throw Error('Hanya Humas berwenang mencatat');
+ const o={},old=baca_('adminHumas').find(x=>x.id===r.id);
+ ['id','jenis','tanggal','nama','instansi','tujuan','akhir','status','catatan'].forEach(k=>o[k]=String(r[k]??'').trim());
+ const states={'Kemitraan':['Usulan','Penjajakan','Aktif','Evaluasi','Berakhir'],'Buku tamu':['Datang','Selesai'],'Program kerja':['Rencana','Berjalan','Selesai','Evaluasi']};
+ if(!o.id||o.id.length>200||!Object.prototype.hasOwnProperty.call(states,o.jenis)||!states[o.jenis].includes(o.status)||!tanggalSah_(o.tanggal)||!o.nama||!o.tujuan||o.nama.length>200||o.instansi.length>200||o.tujuan.length>1000||o.catatan.length>2000)throw Error('Data administrasi tidak valid');
+ if(o.akhir&&(!tanggalSah_(o.akhir)||o.akhir<o.tanggal))throw Error('Tanggal akhir tidak valid');
+ if(old&&old.jenis!==o.jenis)throw Error('Jenis catatan tidak dapat diubah');
+ o.pencatatId=old?old.pencatatId:siapa.id;o.hapus='';return o;
 }
