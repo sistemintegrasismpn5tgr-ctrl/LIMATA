@@ -79,6 +79,7 @@ function pkGuru(el, t, w) {
       <td>${w ? `<input data-pn="${x.rombelId}|${x.jam}|${a.guruId}|${x.mapelId}" value="${esc(p.ket || '')}" placeholder="mis. LKS hal. 30" style="width:180px;min-height:30px">` : esc(p.ket || '')}</td></tr>`; }).join('')}</tbody></table></div>` : `<p class="small mut" style="margin-top:6px">${adaJadwal ? `Tidak ada jam mengajar hari ${esc(h)}.` : ''}</p>`}</div>`; }).join('') || '<p class="mut">Belum ada guru yang dicatat tidak hadir pada tanggal ini.</p>'}
    ${w ? '<p class="small mut">Daftar pengganti hanya berisi guru yang tidak sedang mengajar dan tidak absen pada jam itu. Tanda • = sudah menjadi pengganti di kelas lain pada jam yang sama.</p>' : ''}`;
   if (!w) return;
+  cariSelect($('#agG'), 'cari nama guru…');
   $('#agGo') && ($('#agGo').onclick = () => { const g = $('#agG').value; if (!g) return; upsertLocal('absenGuru', [{ id: t + '|' + g, tanggal: t, guruId: g, status: $('#agS').value, ket: $('#agK').value.trim(), pencatat: S.nama, hapus: '' }], { undoLabel: 'catat guru tidak hadir' }); render(); toast('Tercatat', true); });
   el.querySelectorAll('[data-agh]').forEach(b => b.onclick = () => { const a = agHari(t).find(x => x.id === b.dataset.agh), parts = [];
     upsertLocal('absenGuru', [Object.assign({}, a, { hapus: '1' })], { undoLabel: 'x' }); parts.push(UNDO.pop());

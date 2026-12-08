@@ -136,3 +136,18 @@ function pasangCari() {
 }
 document.addEventListener('keydown', e => { if ($('#app') && $('#app').hidden) return; const t = e.target, ketik = t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable);
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' || (e.key === '/' && !ketik)) { const i = $('#cariMenu'); if (i) { e.preventDefault(); i.focus(); i.select(); } } });
+
+/* kolom ketik-untuk-mencari di atas sebuah dropdown nama: menyaring pilihan & memilih yang pertama cocok */
+function cariSelect(sel, ph) {
+  if (!sel || sel.dataset.cari) return; sel.dataset.cari = '1';
+  const semua = [...sel.options].map(o => ({ v: o.value, t: o.textContent, g: o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '' }));
+  const inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = ph || 'ketik nama…'; inp.autocomplete = 'off'; inp.style.cssText = 'margin-bottom:4px;min-height:34px';
+  sel.before(inp);
+  const isi = q => { const w = normCari(q).split(/\s+/).filter(Boolean), L = semua.filter(o => !o.v || !w.length || cocokKata(o.t, w)).filter(o => o.v || !w.length), cur = sel.value;
+    const grp = {}; L.forEach(o => (grp[o.g] = grp[o.g] || []).push(o));
+    sel.innerHTML = Object.keys(grp).map(g => { const h = grp[g].map(o => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join(''); return g ? `<optgroup label="${esc(g)}">${h}</optgroup>` : h; }).join('') || '<option value="">— tidak ketemu —</option>';
+    if (L.some(o => o.v === cur) && !w.length) sel.value = cur; else if (w.length && L[0]) sel.value = L[0].v;
+  };
+  inp.oninput = () => isi(inp.value);
+  inp.onkeydown = e => { if (e.key === 'Escape') { inp.value = ''; isi(''); } if (e.key === 'Enter') { e.preventDefault(); sel.focus(); } };
+}
