@@ -416,7 +416,7 @@ const MENU = [
   { k: 'sarpras', t: 'Sarpras, Lab & Perpustakaan', r: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Humas' },
   { k: 'kas', t: 'Kas Humas (input)', r: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah'], kunci: 1 },
-  { k: 'kaslap', t: 'Laporan & Grafik Kas', r: ['Kepala Sekolah'], kunci: 1 },
+  { k: 'kaslap', t: 'Laporan & Grafik Kas', r: ['Humas','Petugas Kas','Pemeriksa Kas','Kepala Sekolah'], kunci: 1 },
   { sep: 'Bidang' },
   { k: 'surat-tu', t: 'Register Surat TU', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'tu', t: 'Layanan TU (nomor, disposisi, mutasi)', r: SEMUA },
@@ -2855,7 +2855,7 @@ VIEWS.kas = el => {
   let tab = LS.get('kasTab', 'input'); if (!TAB.some(t => t[0] === tab)) tab = 'input';
   const draft = kasLive().filter(x => (x.status || 'Draft') === 'Draft').length;
   el.innerHTML = `<div class="sheet"><span class="pill">Kas Humas · empat dana</span>
-   <p class="small mut" style="margin-top:8px">Semua transaksi baru masuk sebagai <b>Draft</b> dan baru dihitung di laporan setelah diverifikasi Pemeriksa Kas. Tidak ada potongan otomatis antardana. Laporan &amp; grafik hanya dibuka Kepala Sekolah.${draft ? ` <b style="color:var(--bad)">${draft} transaksi menunggu verifikasi.</b>` : ''}</p>
+   <p class="small mut" style="margin-top:8px">Semua transaksi baru masuk sebagai <b>Draft</b> dan baru dihitung di laporan setelah diverifikasi Pemeriksa Kas. Tidak ada potongan otomatis antardana. Laporan &amp; grafik tersedia bagi peran keuangan Humas yang berwenang.${draft ? ` <b style="color:var(--bad)">${draft} transaksi menunggu verifikasi.</b>` : ''}</p>
    <div class="chips" id="kasT" style="margin:10px 0 12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="kasB"></div></div>`;
   $('#kasT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('kasTab', b.dataset.k); render(); } };
   ({ input: kasInput, amal: kasAmal, daftar: kasDaftar, data: kasData, ref: kasRef })[tab]($('#kasB'));
@@ -2973,23 +2973,23 @@ function kasPeriode() { const p = LS.get('klP', 'tp'), n = new Date(), y = n.get
 function kasHitung(a, b) { const K = KAS(), L = kasLive().filter(kasOk), danaAll = uniq([...K.dana, ...L.map(x => x.dana)]);
   return danaAll.map(d => { const X = L.filter(x => x.dana === d), sebelum = X.filter(x => x.tanggal < a), dalam = X.filter(x => x.tanggal >= a && x.tanggal <= b), sum = (arr, f) => arr.filter(f).reduce((s, x) => s + nRp(x.jumlah), 0);
     const awal = sum(sebelum, x => x.arah !== 'Keluar') - sum(sebelum, x => x.arah === 'Keluar') + sum(dalam, x => x.arah === 'Saldo awal');
-    const masuk = {}, keluar = {}; dalam.forEach(x => { if (x.arah === 'Masuk') masuk[x.kategori || 'Lain-lain'] = (masuk[x.kategori || 'Lain-lain'] || 0) + nRp(x.jumlah); if (x.arah === 'Keluar') keluar[x.kategori || 'Lain-lain'] = (keluar[x.kategori || 'Lain-lain'] || 0) + nRp(x.jumlah); });
+    const masuk = Object.create(null), keluar = Object.create(null); dalam.forEach(x => { if (x.arah === 'Masuk') masuk[x.kategori || 'Lain-lain'] = (masuk[x.kategori || 'Lain-lain'] || 0) + nRp(x.jumlah); if (x.arah === 'Keluar') keluar[x.kategori || 'Lain-lain'] = (keluar[x.kategori || 'Lain-lain'] || 0) + nRp(x.jumlah); });
     const tm = Object.values(masuk).reduce((s, v) => s + v, 0), tk = Object.values(keluar).reduce((s, v) => s + v, 0);
     return { d, awal, masuk, keluar, tm, tk, akhir: awal + tm - tk, rows: dalam }; }).filter(r => r.awal || r.tm || r.tk || K.dana.includes(r.d)); }
 function barH(rows, max, warna) { return `<div style="display:grid;grid-template-columns:minmax(120px,220px) 1fr 120px;gap:4px 10px;align-items:center;font-size:.82rem">${rows.map(([l, v]) => `<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(l)}">${esc(l)}</div><div style="height:14px;width:${max ? Math.max(1, v / max * 100) : 0}%;background:${warna};border-radius:0 4px 4px 0"></div><div class="c">${rp(v)}</div>`).join('') || '<span class="mut">Tidak ada.</span>'}</div>`; }
 VIEWS.kaslap = el => {
-  if (perluGS(el, 'kas')) return; if (!has('Kepala Sekolah')) { el.innerHTML = '<div class="sheet"><p class="mut">Laporan dan grafik keuangan Humas hanya bisa dibuka Kepala Sekolah.</p></div>'; return; }
-  const [a, b, lbl] = kasPeriode(), R = kasHitung(a, b), K = KAS(), p = LS.get('klP', 'tp');
+  if (perluGS(el, 'kas')) return; if (S.as || !bisaInputKas()) { tanpaAkses(el); return; }
+  const [a, b, lbl] = kasPeriode(), semua = kasHitung(a, b), K = KAS(), p = LS.get('klP', 'tp'), fd=LS.get('klDana',''), R=semua.filter(r=>!fd||r.d===fd);
   const T = R.reduce((s, r) => ({ awal: s.awal + r.awal, tm: s.tm + r.tm, tk: s.tk + r.tk, akhir: s.akhir + r.akhir }), { awal: 0, tm: 0, tk: 0, akhir: 0 });
-  const draft = kasLive().filter(x => (x.status || 'Draft') === 'Draft').length;
+  const draft = kasLive().filter(x => (x.status || 'Draft') === 'Draft'&&(!fd||x.dana===fd)&&x.tanggal>=a&&x.tanggal<=b).length;
   /* tren bulanan masuk vs keluar */
-  const bl = {}; kasLive().filter(kasOk).filter(x => x.tanggal >= a && x.tanggal <= b && x.arah !== 'Saldo awal').forEach(x => { const k = String(x.tanggal).slice(0, 7); bl[k] = bl[k] || { m: 0, k: 0 }; bl[k][x.arah === 'Keluar' ? 'k' : 'm'] += nRp(x.jumlah); });
+  const bl = {}; kasLive().filter(kasOk).filter(x => x.tanggal >= a && x.tanggal <= b && x.arah !== 'Saldo awal' && (!fd||x.dana===fd)).forEach(x => { const k = String(x.tanggal).slice(0, 7); bl[k] = bl[k] || { m: 0, k: 0 }; bl[k][x.arah === 'Keluar' ? 'k' : 'm'] += nRp(x.jumlah); });
   const BL = Object.keys(bl).sort(), mxB = Math.max(1, ...BL.map(k => Math.max(bl[k].m, bl[k].k)));
-  const gab = (f) => { const o = {}; R.forEach(r => Object.entries(r[f]).forEach(([k, v]) => o[k] = (o[k] || 0) + v)); return Object.entries(o).sort((x, y) => y[1] - x[1]); }, GM = gab('masuk'), GK = gab('keluar');
+  const gab = (f) => { const o = Object.create(null); R.forEach(r => Object.entries(r[f]).forEach(([k, v]) => o[k] = (o[k] || 0) + v)); return Object.entries(o).sort((x, y) => y[1] - x[1]); }, GM = gab('masuk'), GK = gab('keluar');
   el.innerHTML = `<div class="sheet"><span class="pill">Laporan kas Humas · ${esc(lbl)}</span>
    <div class="row" style="gap:10px;margin:10px 0;flex-wrap:wrap"><label class="f">Periode<select id="klP">${optHtml([['bln', 'Bulan ini'], ['tp', 'Tahun pelajaran ini'], ['thn', 'Tahun kalender ini'], ['cus', 'Pilih tanggal']], p)}</select></label>
     ${p === 'cus' ? `<label class="f">Dari<input type="date" id="klA" value="${a}"></label><label class="f">Sampai<input type="date" id="klB" value="${b}"></label>` : ''}
-    <button class="btn pri sm" id="klC" style="align-self:end">Cetak laporan (F4)</button><button class="btn sm" id="klX" style="align-self:end">Unduh Excel</button><button class="btn sm" id="klK" style="align-self:end">Backup semua data</button></div>
+    <label class="f">Dana<select id="klDana"><option value="">Semua dana</option>${optHtml(semua.map(r=>r.d),fd)}</select></label><button class="btn sm" id="klBuku">Buku kas</button><button class="btn pri sm" id="klC" style="align-self:end">Cetak laporan (F4)</button><button class="btn sm" id="klX" style="align-self:end">Unduh Excel</button><button class="btn sm" id="klK" style="align-self:end">Backup semua data</button></div>
    ${draft ? `<p class="note small">${draft} transaksi masih Draft dan belum dihitung. Verifikasi di menu Kas Humas → Daftar &amp; verifikasi.</p>` : ''}
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px"><div class="stat"><b>${rp(T.awal)}</b><span>saldo awal</span></div><div class="stat"><b style="color:var(--ok,#1d6b34)">${rp(T.tm)}</b><span>pemasukan</span></div><div class="stat"><b style="color:var(--bad)">${rp(T.tk)}</b><span>pengeluaran</span></div><div class="stat"><b>${rp(T.akhir)}</b><span>saldo akhir</span></div></div>
    <div class="scroll"><table><thead><tr><th>Dana</th><th class="c">Saldo awal</th><th class="c">Masuk</th><th class="c">Keluar</th><th class="c">Saldo akhir</th></tr></thead><tbody>${R.map(r => `<tr><td><b>${esc(r.d)}</b></td><td class="c">${rp(r.awal)}</td><td class="c">${rp(r.tm)}</td><td class="c">${rp(r.tk)}</td><td class="c"><b>${rp(r.akhir)}</b></td></tr>`).join('')}<tr><td><b>Jumlah</b></td><td class="c"><b>${rp(T.awal)}</b></td><td class="c"><b>${rp(T.tm)}</b></td><td class="c"><b>${rp(T.tk)}</b></td><td class="c"><b>${rp(T.akhir)}</b></td></tr></tbody></table></div>
@@ -2997,8 +2997,11 @@ VIEWS.kaslap = el => {
     <div style="display:flex;align-items:flex-end;gap:10px;height:200px;margin-top:12px;overflow-x:auto;padding-bottom:4px">${BL.map(k => `<div style="display:flex;flex-direction:column;align-items:center;min-width:46px"><div style="display:flex;align-items:flex-end;gap:3px;height:170px"><div title="Masuk ${rp(bl[k].m)}" style="width:16px;height:${bl[k].m / mxB * 100}%;background:#1d6b34;border-radius:3px 3px 0 0"></div><div title="Keluar ${rp(bl[k].k)}" style="width:16px;height:${bl[k].k / mxB * 100}%;background:#c0392b;border-radius:3px 3px 0 0"></div></div><div class="small mut">${new Date(k + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'short' })} ${k.slice(2, 4)}</div></div>`).join('') || '<span class="mut">Belum ada transaksi terverifikasi.</span>'}</div></div>
    <div class="grid2" style="gap:12px;margin-top:12px"><div class="card" style="--c:#fff;--cd:var(--line)"><b style="font-size:1.05rem">Pemasukan per sumber</b><div style="margin-top:8px">${barH(GM, GM.length ? GM[0][1] : 0, '#1d6b34')}</div></div><div class="card" style="--c:#fff;--cd:var(--line)"><b style="font-size:1.05rem">Pengeluaran per bidang</b><div style="margin-top:8px">${barH(GK, GK.length ? GK[0][1] : 0, '#c0392b')}</div></div></div>
    <div class="grid2" style="gap:12px;margin-top:12px">${R.map(r => { const mx = Math.max(1, ...Object.values(r.masuk), ...Object.values(r.keluar)); return `<div class="card" style="--c:#fff;--cd:var(--line)"><b style="font-size:1.05rem">${esc(r.d)}</b> <span class="small mut">saldo ${rp(r.akhir)}</span><div class="small" style="margin:6px 0 2px">Masuk</div>${barH(Object.entries(r.masuk).sort((x, y) => y[1] - x[1]), mx, '#1d6b34')}<div class="small" style="margin:8px 0 2px">Keluar</div>${barH(Object.entries(r.keluar).sort((x, y) => y[1] - x[1]), mx, '#c0392b')}</div>`; }).join('')}</div></div>`;
+  $('#klDana').onchange=e=>{LS.set('klDana',e.target.value);render();};
+  $('#klBuku').onclick=()=>kasBukuDialog(a,b,R);
   $('#klP').onchange = e => { LS.set('klP', e.target.value); render(); };
   $('#klA') && ($('#klA').onchange = e => { LS.set('klA', e.target.value); render(); }); $('#klB') && ($('#klB').onchange = e => { LS.set('klB', e.target.value); render(); });
+  if(!a||!b||a>b){$('#klC').disabled=true;$('#klX').disabled=true;$('#klBuku').disabled=true;el.insertAdjacentHTML('beforeend','<p class="note">Rentang tanggal tidak valid.</p>');}
   $('#klC').onclick = () => pratinjau('Laporan kas Humas', [gKasLap(a, b, lbl, R, T)], { xlsx: () => kasLapExcel(a, b, lbl, R) });
   $('#klX').onclick = () => kasLapExcel(a, b, lbl, R); $('#klK').onclick = kasBackup;
 };
@@ -3014,9 +3017,25 @@ function gKasLap(a, b, lbl, R, T) {
     ${Object.entries(r.keluar).map(([k, v]) => `<tr><td style="padding-left:6mm">Keluar – ${esc(k)}</td><td style="text-align:right">${rp(v)}</td></tr>`).join('')}<tr><td><b>Jumlah pengeluaran</b></td><td class="c"><b>${rp(r.tk)}</b></td></tr><tr><td><b>Saldo akhir</b></td><td class="c"><b>${rp(r.akhir)}</b></td></tr>`;
   const pk = peran('Petugas Kas'), pm = peran('Pemeriksa Kas');
   return halaman(`${kopImg()}<p class="jd">LAPORAN KEUANGAN HUMAS</p><p class="jd">${esc(lbl.toUpperCase())}</p><p style="text-align:center;font-size:10pt">(${tgl2(a)} – ${tgl2(b)}; hanya transaksi terverifikasi)</p><div style="height:6px"></div>
-   <table class="t" style="font-size:10.5pt"><colgroup><col><col style="width:45mm"></colgroup><thead><tr><th>URAIAN</th><th>JUMLAH</th></tr></thead><tbody>${R.map(blok).join('')}<tr><td style="background:#eee"><b>SALDO AKHIR SELURUH DANA</b></td><td style="text-align:right;background:#eee"><b>${rp(T.akhir)}</b></td></tr></tbody></table>`
+   <table class="t" style="font-size:10.5pt"><colgroup><col><col style="width:45mm"></colgroup><thead><tr><th>URAIAN</th><th>JUMLAH</th></tr></thead><tbody>${R.map(blok).join('')}<tr><td style="background:#eee"><b>SALDO AKHIR DANA DALAM LAPORAN</b></td><td style="text-align:right;background:#eee"><b>${rp(T.akhir)}</b></td></tr></tbody></table>`
    + ttdDua('Petugas Kas,', pk.nama, pk.nip, `${esc(cfg('kota') || 'Tangerang')}, ${tglHariIni()}<br>Pemeriksa Kas,`, pm.nama, pm.nip)
    + `<div class="ttd1"><div>Mengetahui,<br>Kepala Sekolah,<div class="sp"></div>${esc(cfg('kepsek') || '……………………………………')}<br>NIP. ${esc(cfg('nipKepsek') || '')}</div></div>`);
+}
+
+/* Buku kas: saldo pembuka periode dan saldo awal yang dibukukan di dalam periode dipisah. */
+function kasBukuRows(r){
+ const L=r.rows.slice().sort((a,b)=>String(a.tanggal).localeCompare(String(b.tanggal))||String(a.id).localeCompare(String(b.id)));
+ const pembuka=r.awal-L.filter(x=>x.arah==='Saldo awal').reduce((n,x)=>n+nRp(x.jumlah),0);
+ let saldo=pembuka;const rows=[['','','Saldo sebelum periode',0,0,0,saldo]];
+ L.forEach(x=>{const n=nRp(x.jumlah),awal=x.arah==='Saldo awal'?n:0,masuk=x.arah==='Masuk'?n:0,keluar=x.arah==='Keluar'?n:0;saldo+=awal+masuk-keluar;rows.push([x.tanggal,x.bukti||'',x.uraian||x.kategori||x.arah,awal,masuk,keluar,saldo]);});
+ return rows;
+}
+function kasBukuDialog(a,b,R){
+ const H=['Tanggal','Bukti','Uraian','Saldo awal dibukukan','Masuk','Keluar','Saldo'];
+ const table=r=>'<h3>'+esc(r.d)+'</h3><div class="scroll"><table><thead><tr>'+H.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+kasBukuRows(r).map(row=>'<tr>'+row.map((x,i)=>'<td>'+esc(i>=3?rp(x):x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+ dialog('<h2>Buku Kas Humas</h2><p class="small mut">'+esc(a)+' – '+esc(b)+' · hanya transaksi terverifikasi. Urutan dalam tanggal berdasarkan ID, bukan jam transaksi.</p><button class="btn pri" id="kbX">Unduh Excel</button>'+R.map(table).join('')+'<p class="note small">Saldo setiap dana tidak saling menutup kekurangan. Cocokkan dengan bukti dan saldo nyata sebelum LPJ.</p>',close=>{
+ $('#kbX').onclick=()=>{const wb=XLSX.utils.book_new(),out=[['BUKU KAS HUMAS',a,b],[]];R.forEach(r=>out.push([r.d],H,...kasBukuRows(r),[]));XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(out),'Buku kas');saveFile('Buku Kas Humas '+a+' sd '+b+'.xlsx',xlsxBlob(wb));};
+ });
 }
 /* ===== TATA USAHA: penomoran surat keluar, disposisi, mutasi siswa, surat keterangan ===== */
 const ROM_BLN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];

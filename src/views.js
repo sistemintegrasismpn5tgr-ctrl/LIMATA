@@ -31,7 +31,7 @@ const MENU = [
   { k: 'sarpras', t: 'Sarpras, Lab & Perpustakaan', r: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Humas' },
   { k: 'kas', t: 'Kas Humas (input)', r: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah'], kunci: 1 },
-  { k: 'kaslap', t: 'Laporan & Grafik Kas', r: ['Kepala Sekolah'], kunci: 1 },
+  { k: 'kaslap', t: 'Laporan & Grafik Kas', r: ['Humas','Petugas Kas','Pemeriksa Kas','Kepala Sekolah'], kunci: 1 },
   { sep: 'Bidang' },
   { k: 'surat-tu', t: 'Register Surat TU', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'tu', t: 'Layanan TU (nomor, disposisi, mutasi)', r: SEMUA },
