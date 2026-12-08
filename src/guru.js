@@ -43,7 +43,7 @@ const ketDUK = g => ({ PPPK: 'P3K', 'PPPK Paruh Waktu': 'P3K PW' })[g.status] ||
 const RE_AGAMA_NI = /kristen|katol|kathol|protestan|hindu|budd?ha|konghucu|khonghucu|kong hu cu/i;
 function agamaNIAuto() { const mp = {}; live('mapel').forEach(m => { mp[m.id] = m.nama || ''; mp[m.kode] = m.nama || ''; }); const per = {};
   tugasAktif().forEach(t => (per[t.guruId] = per[t.guruId] || []).push(mp[t.mapelId] || ''));
-  const s = new Set(); guruList().forEach(g => { const ms = per[g.id], p = prof(g.id) || {}; if (/Agama/i.test(p.status || '') || ms && ms.length ? ms.every(n => RE_AGAMA_NI.test(n)) : RE_AGAMA_NI.test((mp[p.mapelUtama] || p.mapelUtama || '') + ' ' + (p.jurusan || ''))) s.add(g.id); }); return s; }
+  const s = new Set(); guruList().forEach(g => { const ms = per[g.id], p = prof(g.id) || {}; if (/Agama/i.test(p.status || '') || (ms && ms.length ? ms.every(n => RE_AGAMA_NI.test(n)) : RE_AGAMA_NI.test((mp[p.mapelUtama] || p.mapelUtama || '') + ' ' + (p.jurusan || '')))) s.add(g.id); }); return s; }
 function agamaNIAtur() { try { const o = JSON.parse(cfg('guruAgamaNI') || '{}'); return { ya: o.ya || [], tidak: o.tidak || [] }; } catch (e) { return { ya: [], tidak: [] }; } }
 function agamaNISet() { const s = agamaNIAuto(), a = agamaNIAtur(); a.ya.forEach(i => s.add(i)); a.tidak.forEach(i => s.delete(i)); return s; }
 const isAgamaNI = id => agamaNISet().has(id);
