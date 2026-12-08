@@ -18,6 +18,7 @@ const JEJAK = ['inputOleh', 'inputPada', 'ubahOleh', 'ubahPada'];
 const TABLES = {
   publikasiHumas: ['id','judul','tanggal','kanal','isi','tautan','izin','status','pembuatId','peninjauId','catatan','hapus'],
   layananHumas: ['id','jenis','tanggal','topik','uraian','status','tindak','nilai','pencatatId','hapus'],
+  sopHumas: ['id','kode','judul','versi','tujuan','langkah','penanggung','status','pembuatId','peninjauId','catatan','hapus'],
   adminHumas: ['id','jenis','tanggal','nama','instansi','tujuan','akhir','status','catatan','pencatatId','hapus'],
   suratHumas: ['id','jenis','tanggal','pihak','perihal','isi','status','pembuatId','pembuat','catatan','hapus'],
   suratTU: ['id','arah','tanggal','nomor','pihak','perihal','status','hapus'],
@@ -169,6 +170,10 @@ function handle_(p) {
       case 'simpanLayananHumas': {
         const row=withLock_(function(){const o=validasiLayananHumas_(p.row,siapa);upsert_('layananHumas',[o],siapa.nama);return o;});
         catat_(siapa.nama,'ubah layanan Humas',row.id);return out_({ok:true,row:row});
+      }
+      case 'simpanSopHumas': {
+        const row=withLock_(function(){const o=validasiSopHumas_(p.row,siapa);upsert_('sopHumas',[o],siapa.nama);return o;});
+        catat_(siapa.nama,'SOP Humas',row.id+' '+row.status);return out_({ok:true,row:row});
       }
       case 'simpanAdminHumas': {
         const row=withLock_(function(){const o=validasiAdminHumas_(p.row,siapa);upsert_('adminHumas',[o],siapa.nama);return o;});
@@ -406,6 +411,7 @@ function ambil_(siapa) {
     publikasiHumas: punya('Humas') || punya('Kepala Sekolah') ? baca_('publikasiHumas') : [],
     layananHumas: punya('Humas') ? baca_('layananHumas') : [],
     layananHumasRingkas: punya('Humas') || punya('Kepala Sekolah') ? ringkasLayananHumas_(baca_('layananHumas')) : null,
+    sopHumas: punya('Humas') || punya('Kepala Sekolah') ? baca_('sopHumas') : [],
     adminHumas: punya('Humas') || punya('Kepala Sekolah') ? baca_('adminHumas') : [],
     suratHumas: punya('Humas') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratHumas') : [],
     suratTU: punya('Admin Sistem') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratTU') : [],
@@ -872,4 +878,27 @@ function validasiLayananHumas_(r,siapa){
   if(old&&old.status==='Selesai'&&!samaBidang_(old,o,['tanggal','topik','uraian','status','tindak']))throw Error('Catatan selesai dikunci');
  }
  o.pencatatId=old?old.pencatatId:siapa.id;o.hapus='';return o;
+}
+
+function validasiSopHumas_(r,siapa){
+ const hum=siapa.peran.includes('Humas'),ks=siapa.peran.includes('Kepala Sekolah');
+ if(!hum&&!ks||!r||typeof r.id!=='string')throw Error('Akses SOP ditolak');
+ const L=baca_('sopHumas'),old=L.find(x=>x.id===r.id),o={};
+ const fields=['kode','judul','versi','tujuan','langkah','penanggung'];
+ ['id',...fields,'status','catatan'].forEach(k=>o[k]=String(r[k]??'').trim());
+ if(!o.id||o.id.length>200||fields.some(k=>!o[k])||!/^\d{1,4}$/.test(o.versi)||Number(o.versi)<1||o.kode.length>80||o.judul.length>200||o.tujuan.length>2000||o.langkah.length>12000||o.penanggung.length>300||o.catatan.length>1000)throw Error('Data SOP tidak lengkap');
+ if(L.some(x=>x.id!==o.id&&x.hapus!=='1'&&String(x.kode).toLowerCase()===o.kode.toLowerCase()&&Number(x.versi)===Number(o.versi)))throw Error('Kode dan versi sudah digunakan');
+ if(!old){if(!hum||o.status!=='Draft')throw Error('SOP baru harus Draft');o.pembuatId=siapa.id;o.peninjauId='';o.catatan='';}
+ else {
+ const edit=hum&&['Draft','Revisi'].includes(old.status)&&['Draft','Diajukan'].includes(o.status);
+ const review=ks&&old.status==='Diajukan'&&['Disetujui','Revisi'].includes(o.status);
+ const archive=ks&&old.status==='Disetujui'&&o.status==='Arsip';
+ if(!edit&&!review&&!archive)throw Error('Peralihan SOP ditolak');
+ if(!edit&&!samaBidang_(old,o,fields))throw Error('Isi SOP yang diperiksa tidak boleh diganti');
+ if(review&&old.pembuatId===siapa.id)throw Error('Tidak boleh menyetujui SOP sendiri');
+ if(o.status==='Revisi'&&!o.catatan)throw Error('Alasan revisi wajib');
+ o.pembuatId=old.pembuatId;o.peninjauId=review?siapa.id:edit?'':old.peninjauId||'';
+ if(!review)o.catatan=old.catatan||'';
+ }
+ o.hapus='';return o;
 }
