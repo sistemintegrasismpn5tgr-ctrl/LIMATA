@@ -308,7 +308,7 @@ function upsertLocal(t, rows, { undoLabel } = {}) {
   const list = S.d[t] = S.d[t] || [], prev = [];
   rows.forEach(r => { const i = list.findIndex(x => x.id === r.id); if (i >= 0) { prev.push(JSON.parse(JSON.stringify(list[i]))); list[i] = r; } else { prev.push({ id: r.id, __new: true }); list.push(r); } });
   if (undoLabel) pushUndo(undoLabel, () => { const back = prev.map(p => p.__new ? Object.assign({}, rows.find(r => r.id === p.id), { hapus: '1' }) : p); upsertLocal(t, back); });
-  Q[t] = Q[t] || {}; rows.forEach(r => Q[t][r.id] = r); LS.set(qKey(), Q); setSync(); scheduleFlush(600);
+  Q[t] = Q[t] || {}; rows.forEach(r => Q[t][r.id] = r); if (!LS.set(qKey(), Q)) toast('Antrean tidak dapat disimpan di perangkat. Jangan tutup halaman sebelum sinkronisasi.'); setSync(); scheduleFlush(600);
 }
 function scheduleFlush(ms) { clearTimeout(flushT); flushT = setTimeout(flush, ms); }
 const pending = () => Object.values(Q).reduce((s, o) => s + Object.keys(o).length, 0);
@@ -319,7 +319,8 @@ async function flush() {
     for (const t of ts) {
       const batch = Object.values(Q[t]).slice(0, 300);
       const r = await api('upsert', { table: t, rows: batch });
-      if (!r.ok) toast('Ditolak server: ' + r.error);
+      if (!r.ok) { toast('Belum tersimpan: ' + r.error); throw Error(r.error || 'Server menolak perubahan'); }
+      if (r.n !== batch.length) throw Error('Konfirmasi jumlah baris tidak cocok');
       batch.forEach(b => { if (Q[t][b.id] === b) delete Q[t][b.id]; });
       LS.set(qKey(), Q);
     }
@@ -365,7 +366,7 @@ async function doLogin(user, pin, masuk) {
   Q = LS.get(qKey(), {}); for (const t in Q) for (const id in Q[t]) { const row = Q[t][id], list = S.d[t] = S.d[t] || [], i = list.findIndex(x => x.id === id); if (i >= 0) list[i] = row; else list.push(row); }
   return r;
 }
-async function reloadData() { await flush(); await doLogin(S.user, S.pin); render(); }
+async function reloadData() { if(S.as)throw Error('Keluar dari pratinjau dahulu'); await flush(); if(pending())throw Error('Masih ada perubahan belum tersimpan'); await doLogin(S.user, S.pin); render(); }
 $('#fLogin').onsubmit = async e => {
   e.preventDefault(); const url = $('#iUrl').value.trim(); if (url) { S.url = url; LS.set('url', url); }
   const user = $('#iUser').value, pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
