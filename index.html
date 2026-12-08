@@ -175,8 +175,8 @@ table.jdg td{min-width:120px;vertical-align:top;font-size:.82rem}
 .cari-hasil button b{display:block;font-size:.9rem}.cari-hasil button span{font-size:.75rem;color:var(--muted)}
 .cari-hasil button.on,.cari-hasil button:hover{background:#f1f5ee}.cari-hasil .kosong{padding:10px;font-size:.85rem;color:var(--muted)}
 @media(max-width:860px){.cari-hasil{position:fixed;top:auto;left:8px;right:8px}}
-@media print{@page{size:215mm 330mm;margin:10mm 16mm}body.pr .rp-page:last-child{page-break-after:auto;break-after:auto}body.pr #pv{display:none!important}aside,.top .btns,.noprint{display:none!important}.app{display:block}body{background:#fff}.sheet{box-shadow:none}.sheet::before{display:none}
- body.pr #app,body.pr #login,body.pr .toast,body.pr .dlg{display:none!important}body.pr #printArea{display:block}body.pr .rp-page{min-height:0!important;box-shadow:none;margin:0;page-break-after:always;break-after:page;width:auto!important;padding:0!important}body.pr .rp-page:not(.dk){padding-top:4mm!important}
+@media print{@page{size:215mm 330mm;margin:0}body.pr .rp-page:last-child{page-break-after:auto;break-after:auto}body.pr #pv{display:none!important}aside,.top .btns,.noprint{display:none!important}.app{display:block}body{background:#fff}.sheet{box-shadow:none}.sheet::before{display:none}
+ body.pr #app,body.pr #login,body.pr .toast,body.pr .dlg{display:none!important}body.pr #printArea{display:block}body.pr .rp-page{min-height:0!important;box-shadow:none;margin:0;page-break-after:always;break-after:page}
  body.pr .rp-page thead{display:table-header-group}body.pr .rp-page tfoot{display:table-footer-group}body.pr .rp-page tr,body.pr .rp-page img{break-inside:avoid;page-break-inside:avoid}body.pr .rp-page .ttd,body.pr .rp-page .ttd1{break-inside:avoid;page-break-inside:avoid}}
 @media(prefers-reduced-motion:no-preference){main>section{animation:fi .25s ease-out}@keyframes fi{from{opacity:0;transform:translateY(5px)}}}
 .pw{position:relative;display:block}.pw input{width:100%;padding-right:96px}.pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:32px;padding:0 12px;border-radius:999px;border:1.5px solid #d9ccff;background:#f6f1ff;color:#5a4aa8;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
@@ -913,13 +913,44 @@ function pratinjau(judul, pages, { xlsx } = {}) {
    <div class="pvpg">${pages.join('')}</div>`;
   document.body.append(pv);
   $('#pvC').onclick = () => pv.remove();
-  $('#pvP').onclick = () => cetakHTML(pages);
+  const box = pv.querySelector('.pvpg'), siap = paginasiSiap(box).then(() => { const n = box.querySelectorAll('.rp-page').length, s = pv.querySelector('.pvbar .mut'); if (s) s.textContent = n + ' halaman · Folio/F4'; });
+  $('#pvP').onclick = () => siap.then(() => cetakHTML([...box.querySelectorAll('.rp-page')].map(e => e.outerHTML)));
   xlsx && ($('#pvX').onclick = xlsx);
+}
+/* pecah halaman yang melebihi F4 menjadi beberapa halaman, kepala tabel diulang — pratinjau = hasil cetak */
+async function paginasiSiap(box) {
+  const imgs = [...box.querySelectorAll('img')].filter(i => !i.complete);
+  await Promise.all(imgs.map(i => new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 4000); })));
+  try { await document.fonts.ready; } catch (e) { }
+  try { paginasi(box); } catch (e) { console.warn('paginasi', e); }
+}
+function paginasi(box) {
+  const MM = 96 / 25.4, bawah = el => el.getBoundingClientRect().bottom;
+  let pg = box.querySelector('.rp-page'), jaga = 0;
+  while (pg && jaga++ < 400) {
+    if (!pg.classList.contains('rp-page')) { pg = pg.nextElementSibling; continue; }
+    const cs = getComputedStyle(pg), pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0;
+    const top0 = pg.getBoundingClientRect().top + pt, batas = (pg.classList.contains('land') ? 215 : 330) * MM - pt - pb - 3;
+    const lewat = el => bawah(el) - top0 > batas, kids = [...pg.children], idx = kids.findIndex(lewat);
+    if (idx < 0) { pg = pg.nextElementSibling; continue; }
+    const k = kids[idx], tb = k.tagName === 'TABLE' ? k : k.querySelector('table');
+    let mulai = idx, potong = null;
+    if (tb && tb.tBodies.length) {
+      const rows = [...tb.tBodies].flatMap(b => [...b.rows]);
+      let cut = rows.findIndex(lewat);
+      for (let ulang = true; ulang && cut > 0;) { ulang = false; for (let i = 0; i < cut; i++) for (const c of rows[i].cells) if (c.rowSpan > 1 && i + c.rowSpan > cut) { cut = i; ulang = true; } }
+      if (cut > 0) { const kl = k.cloneNode(true), t2 = k === tb ? kl : kl.querySelector('table'), r2 = [...t2.tBodies].flatMap(b => [...b.rows]);
+        r2.slice(0, cut).forEach(r => r.remove()); rows.slice(cut).forEach(r => r.remove()); potong = kl; mulai = idx + 1; }
+    }
+    if (!potong && mulai === 0) { pg = pg.nextElementSibling; continue; }
+    const baru = pg.cloneNode(false); if (potong) baru.append(potong); kids.slice(mulai).forEach(c => baru.append(c));
+    pg.after(baru); pg = baru;
+  }
 }
 function cetakHTML(pages) {
   let st = $('#pgSize'); if (!st) { st = document.createElement('style'); st.id = 'pgSize'; document.head.append(st); }
   const nL = pages.filter(p => p.includes('rp-page dk land')).length;
-  st.textContent = !nL ? '' : nL === pages.length ? '@media print{@page{size:330mm 215mm;margin:9mm 11mm}}' : '@media print{@page land{size:330mm 215mm;margin:9mm 11mm}body.pr .rp-page.land{page:land}}';
+  st.textContent = !nL ? '' : nL === pages.length ? '@media print{@page{size:330mm 215mm;margin:0}}' : '@media print{@page land{size:330mm 215mm;margin:0}body.pr .rp-page.land{page:land}}';
   $('#printArea').innerHTML = pages.join('');
   document.body.classList.add('pr');
   let sudah = false; const done = () => { if (sudah) return; sudah = true; document.body.classList.remove('pr'); $('#printArea').innerHTML = ''; window.removeEventListener('afterprint', done); };
@@ -3529,7 +3560,7 @@ function rapatExcel(r, P, H) { const wb = XLSX.utils.book_new(); XLSX.utils.book
 function gDaftarHadir(o) {
   const P = o.peserta || [], kosong = !P.length, n = kosong ? (o.baris || 40) : P.length, H = o.hadir;
   const rows = Array.from({ length: n }, (_, i) => { const g = P[i] || {}, st = H ? (H[g.id] || {}).status : '', ttd = `<td style="padding-left:${i % 2 ? '24mm' : '2mm'}">${i + 1}.${H && st && st !== 'Hadir' ? ` <i style="font-size:9pt">(${esc(st)})</i>` : ''}</td>`;
-    return `<tr><td class="c">${i + 1}</td><td class="nm">${kosong ? '' : `${fitNama(g.nama, 36, 11)}<br><span class="np">NIP. ${esc(g.nip || '-')}</span>`}</td><td>${kosong ? '' : esc(g.jabatan || g.jabatanAkun || '')}</td>${ttd}</tr>`; }).join('');
+    return `<tr><td class="c">${i + 1}</td><td class="nm">${kosong ? '' : `${fitNama(g.nama, 36, 11)}<br><span class="np">NIP. ${esc(g.nip || '-')}</span>`}</td><td class="c">${kosong ? '' : esc(g.jabatan || g.jabatanAkun || '')}</td>${ttd}</tr>`; }).join('');
   const info = [['Hari, tanggal', o.tanggal ? tglID(o.tanggal) : ''], ['Waktu', o.waktu || ''], ['Tempat', o.tempat || ''], ['Acara', o.judul || '']];
   const nH = H ? P.filter(g => (H[g.id] || {}).status === 'Hadir').length : null;
   return halaman(`${kopImg()}<p class="jd">DAFTAR HADIR RAPAT</p><div style="height:6px"></div>

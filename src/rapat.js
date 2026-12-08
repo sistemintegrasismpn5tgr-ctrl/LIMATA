@@ -78,7 +78,7 @@ function rapatExcel(r, P, H) { const wb = XLSX.utils.book_new(); XLSX.utils.book
 function gDaftarHadir(o) {
   const P = o.peserta || [], kosong = !P.length, n = kosong ? (o.baris || 40) : P.length, H = o.hadir;
   const rows = Array.from({ length: n }, (_, i) => { const g = P[i] || {}, st = H ? (H[g.id] || {}).status : '', ttd = `<td style="padding-left:${i % 2 ? '24mm' : '2mm'}">${i + 1}.${H && st && st !== 'Hadir' ? ` <i style="font-size:9pt">(${esc(st)})</i>` : ''}</td>`;
-    return `<tr><td class="c">${i + 1}</td><td class="nm">${kosong ? '' : `${fitNama(g.nama, 36, 11)}<br><span class="np">NIP. ${esc(g.nip || '-')}</span>`}</td><td>${kosong ? '' : esc(g.jabatan || g.jabatanAkun || '')}</td>${ttd}</tr>`; }).join('');
+    return `<tr><td class="c">${i + 1}</td><td class="nm">${kosong ? '' : `${fitNama(g.nama, 36, 11)}<br><span class="np">NIP. ${esc(g.nip || '-')}</span>`}</td><td class="c">${kosong ? '' : esc(g.jabatan || g.jabatanAkun || '')}</td>${ttd}</tr>`; }).join('');
   const info = [['Hari, tanggal', o.tanggal ? tglID(o.tanggal) : ''], ['Waktu', o.waktu || ''], ['Tempat', o.tempat || ''], ['Acara', o.judul || '']];
   const nH = H ? P.filter(g => (H[g.id] || {}).status === 'Hadir').length : null;
   return halaman(`${kopImg()}<p class="jd">DAFTAR HADIR RAPAT</p><div style="height:6px"></div>

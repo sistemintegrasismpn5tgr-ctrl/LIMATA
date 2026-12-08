@@ -42,13 +42,44 @@ function pratinjau(judul, pages, { xlsx } = {}) {
    <div class="pvpg">${pages.join('')}</div>`;
   document.body.append(pv);
   $('#pvC').onclick = () => pv.remove();
-  $('#pvP').onclick = () => cetakHTML(pages);
+  const box = pv.querySelector('.pvpg'), siap = paginasiSiap(box).then(() => { const n = box.querySelectorAll('.rp-page').length, s = pv.querySelector('.pvbar .mut'); if (s) s.textContent = n + ' halaman · Folio/F4'; });
+  $('#pvP').onclick = () => siap.then(() => cetakHTML([...box.querySelectorAll('.rp-page')].map(e => e.outerHTML)));
   xlsx && ($('#pvX').onclick = xlsx);
+}
+/* pecah halaman yang melebihi F4 menjadi beberapa halaman, kepala tabel diulang — pratinjau = hasil cetak */
+async function paginasiSiap(box) {
+  const imgs = [...box.querySelectorAll('img')].filter(i => !i.complete);
+  await Promise.all(imgs.map(i => new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 4000); })));
+  try { await document.fonts.ready; } catch (e) { }
+  try { paginasi(box); } catch (e) { console.warn('paginasi', e); }
+}
+function paginasi(box) {
+  const MM = 96 / 25.4, bawah = el => el.getBoundingClientRect().bottom;
+  let pg = box.querySelector('.rp-page'), jaga = 0;
+  while (pg && jaga++ < 400) {
+    if (!pg.classList.contains('rp-page')) { pg = pg.nextElementSibling; continue; }
+    const cs = getComputedStyle(pg), pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0;
+    const top0 = pg.getBoundingClientRect().top + pt, batas = (pg.classList.contains('land') ? 215 : 330) * MM - pt - pb - 3;
+    const lewat = el => bawah(el) - top0 > batas, kids = [...pg.children], idx = kids.findIndex(lewat);
+    if (idx < 0) { pg = pg.nextElementSibling; continue; }
+    const k = kids[idx], tb = k.tagName === 'TABLE' ? k : k.querySelector('table');
+    let mulai = idx, potong = null;
+    if (tb && tb.tBodies.length) {
+      const rows = [...tb.tBodies].flatMap(b => [...b.rows]);
+      let cut = rows.findIndex(lewat);
+      for (let ulang = true; ulang && cut > 0;) { ulang = false; for (let i = 0; i < cut; i++) for (const c of rows[i].cells) if (c.rowSpan > 1 && i + c.rowSpan > cut) { cut = i; ulang = true; } }
+      if (cut > 0) { const kl = k.cloneNode(true), t2 = k === tb ? kl : kl.querySelector('table'), r2 = [...t2.tBodies].flatMap(b => [...b.rows]);
+        r2.slice(0, cut).forEach(r => r.remove()); rows.slice(cut).forEach(r => r.remove()); potong = kl; mulai = idx + 1; }
+    }
+    if (!potong && mulai === 0) { pg = pg.nextElementSibling; continue; }
+    const baru = pg.cloneNode(false); if (potong) baru.append(potong); kids.slice(mulai).forEach(c => baru.append(c));
+    pg.after(baru); pg = baru;
+  }
 }
 function cetakHTML(pages) {
   let st = $('#pgSize'); if (!st) { st = document.createElement('style'); st.id = 'pgSize'; document.head.append(st); }
   const nL = pages.filter(p => p.includes('rp-page dk land')).length;
-  st.textContent = !nL ? '' : nL === pages.length ? '@media print{@page{size:330mm 215mm;margin:9mm 11mm}}' : '@media print{@page land{size:330mm 215mm;margin:9mm 11mm}body.pr .rp-page.land{page:land}}';
+  st.textContent = !nL ? '' : nL === pages.length ? '@media print{@page{size:330mm 215mm;margin:0}}' : '@media print{@page land{size:330mm 215mm;margin:0}body.pr .rp-page.land{page:land}}';
   $('#printArea').innerHTML = pages.join('');
   document.body.classList.add('pr');
   let sudah = false; const done = () => { if (sudah) return; sudah = true; document.body.classList.remove('pr'); $('#printArea').innerHTML = ''; window.removeEventListener('afterprint', done); };
