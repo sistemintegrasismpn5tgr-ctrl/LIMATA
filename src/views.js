@@ -59,6 +59,7 @@ function startApp() {
   let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
   MENU.forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${m.t}</a>`; });
   $('#nav').innerHTML = html;
+  pasangCari();
   $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Lihat sebagai<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
   $('#asSel') && ($('#asSel').onchange = e => { S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });
   $('#asBar') && $('#asBar').remove();

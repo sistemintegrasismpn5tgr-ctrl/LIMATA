@@ -169,6 +169,12 @@ table.jdg td{min-width:120px;vertical-align:top;font-size:.82rem}
 .dk table.rkp th,.dk table.rkp td{font-size:11pt}
 .stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}.stat b{display:block;font-size:1.5rem}.stat span{font-size:.85rem;color:var(--mut,#667)}
 .preview{overflow:auto;background:#eee;border-radius:14px;padding:14px}
+.cari{position:relative}.cari input{width:100%;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:.9rem;background:#fff}
+.cari-hasil{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:60;background:#fff;border:1.5px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:60vh;overflow:auto;padding:4px}
+.cari-hasil button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:9px;cursor:pointer;font:inherit}
+.cari-hasil button b{display:block;font-size:.9rem}.cari-hasil button span{font-size:.75rem;color:var(--muted)}
+.cari-hasil button.on,.cari-hasil button:hover{background:#f1f5ee}.cari-hasil .kosong{padding:10px;font-size:.85rem;color:var(--muted)}
+@media(max-width:860px){.cari-hasil{position:fixed;top:auto;left:8px;right:8px}}
 @media print{@page{size:215mm 330mm;margin:0}body.pr .rp-page:last-child{page-break-after:auto;break-after:auto}body.pr #pv{display:none!important}aside,.top .btns,.noprint{display:none!important}.app{display:block}body{background:#fff}.sheet{box-shadow:none}.sheet::before{display:none}
  body.pr #app,body.pr #login,body.pr .toast,body.pr .dlg{display:none!important}body.pr #printArea{display:block}body.pr .rp-page{min-height:0!important;box-shadow:none;margin:0;page-break-after:always;break-after:page}}
 @media(prefers-reduced-motion:no-preference){main>section{animation:fi .25s ease-out}@keyframes fi{from{opacity:0;transform:translateY(5px)}}}
@@ -436,6 +442,7 @@ function startApp() {
   let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
   MENU.forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${m.t}</a>`; });
   $('#nav').innerHTML = html;
+  pasangCari();
   $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Lihat sebagai<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
   $('#asSel') && ($('#asSel').onchange = e => { S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });
   $('#asBar') && $('#asBar').remove();
@@ -529,6 +536,13 @@ VIEWS['admin-center'] = el => {
  if (!adminAsli() || S.as) { el.textContent = 'Akses khusus administrator.'; return; }
  el.innerHTML = '<div class="sheet"><span class="pill">Admin Control Center</span><h2 style="margin:10px 0">Pratinjau seluruh bidang</h2><p class="mut">Pilih peran untuk melihat menu. Mode ini tidak mengubah akun atau mengizinkan penyimpanan.</p><div class="cards" id="adminRoles"></div><p class="note small">BK: catatan kasus rahasia tidak termasuk. Modul yang belum dibangun tetap berupa peta pengembangan.</p></div>';
  const target = el.querySelector('#adminRoles');
+ const summary=document.createElement('div'); summary.className='cards'; summary.style.margin='12px 0';
+ [['Siswa aktif',live('siswa').filter(x=>!x.status||x.status==='Aktif').length],['Akun aktif',(S.d.users||[]).filter(x=>x.aktif!=='0'&&x.peran).length],['Peran tersedia',ADMIN_BIDANG.length],['Pengajuan menunggu',(S.d.pengajuan||[]).filter(x=>x.status==='Menunggu').length]].forEach(([label,n])=>{const c=document.createElement('div');c.className='card';const t=document.createElement('small');t.textContent=label;const v=document.createElement('h2');v.textContent=n;c.append(t,v);summary.append(c);});
+ target.before(summary);
+ const links=document.createElement('div');links.className='btns';links.style.margin='12px 0';
+ [['Pegawai & Akun','pegawai'],['Persetujuan Peran','setuju'],['Pemeliharaan & Backup','sistem'],['Log Aktivitas','log']].forEach(([label,key])=>{const a=document.createElement('a');a.className='btn';a.href='#'+key;a.textContent=label;links.append(a);});target.before(links);
+ const search=document.createElement('input');search.type='search';search.placeholder='Cari bidang atau peran…';search.setAttribute('aria-label','Cari bidang atau peran');search.style.margin='8px 0';target.before(search);
+ search.oninput=()=>{const q=search.value.trim().toLowerCase();Array.from(target.children).forEach(c=>{c.hidden=!c.textContent.toLowerCase().includes(q);c.style.display=c.hidden?'none':'';});};
  ADMIN_BIDANG.forEach(([role,desc]) => {
   const btn=document.createElement('button'); btn.type='button'; btn.className='card tile c-lilac'; btn.style.textAlign='left';
   const title=document.createElement('b'); title.textContent=role; const detail=document.createElement('small'); detail.textContent=desc;
@@ -3651,7 +3665,7 @@ function tampilPin(list) {
 VIEWS.setuju = el => {
   const all = live('pengajuan').slice().sort((a, b) => (b.status === 'Menunggu') - (a.status === 'Menunggu') || String(b.inputPada).localeCompare(a.inputPada));
   el.innerHTML = `<div class="sheet"><span class="pill">Persetujuan peran</span><p class="small mut">Peran BK dan keuangan (Bendahara, Petugas Kas, Pemeriksa Kas), serta peran yang diberikan Admin Sistem untuk akunnya sendiri, baru aktif setelah Bapak/Ibu setujui. Pengajuan untuk akun Bapak/Ibu sendiri tidak bisa disetujui sendiri.</p>
-   <div class="scroll"><table><thead><tr><th>Pegawai</th><th>Peran</th><th>Diajukan oleh</th><th>Alasan</th><th>Status</th><th></th></tr></thead><tbody>${all.map(q => `<tr><td><b>${esc(userName(q.userId))}</b></td><td>${esc(q.peran)}</td><td class="small">${esc(q.pengaju)}<br>${esc(q.inputPada || '')}</td><td class="small">${esc(q.alasan) || '–'}</td><td><span class="tag ${q.status === 'Disetujui' ? 'ok' : q.status === 'Menunggu' ? 'wait' : 'no'}">${esc(q.status)}</span>${q.pemutus ? `<br><span class="small mut">${esc(q.pemutus)}</span>` : ''}</td><td>${q.status === 'Menunggu' && (q.userId !== S.id || isAdmin()) ? `<div class="btns"><button class="btn pri sm" data-ok="${esc(q.id)}">Setujui</button><button class="btn sm dan" data-no="${esc(q.id)}">Tolak</button></div>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Belum ada pengajuan.</td></tr>'}</tbody></table></div></div>`;
+   <div class="scroll"><table><thead><tr><th>Pegawai</th><th>Peran</th><th>Diajukan oleh</th><th>Alasan</th><th>Status</th><th></th></tr></thead><tbody>${all.map(q => `<tr><td><b>${esc(userName(q.userId))}</b></td><td>${esc(q.peran)}</td><td class="small">${esc(q.pengaju)}<br>${esc(q.inputPada || '')}</td><td class="small">${esc(q.alasan) || '–'}</td><td><span class="tag ${q.status === 'Disetujui' ? 'ok' : q.status === 'Menunggu' ? 'wait' : 'no'}">${esc(q.status)}</span>${q.pemutus ? `<br><span class="small mut">${esc(q.pemutus)}</span>` : ''}</td><td>${q.status === 'Menunggu' && !S.as && has('Kepala Sekolah') && q.userId !== S.id && String(q.pengaju||'').trim().toLowerCase() !== String(S.nama||'').trim().toLowerCase() ? `<div class="btns"><button class="btn pri sm" data-ok="${esc(q.id)}">Setujui</button><button class="btn sm dan" data-no="${esc(q.id)}">Tolak</button></div>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Belum ada pengajuan.</td></tr>'}</tbody></table></div></div>`;
   const putus = async (id, setuju) => { try { const r = await api('putusPengajuan', { id, setuju }); if (!r.ok) throw new Error(r.error); await reloadData(); toast('Pengajuan ' + r.status.toLowerCase()); } catch (e) { toast('Gagal: ' + e.message); } };
   el.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => putus(b.dataset.ok, true));
   el.querySelectorAll('[data-no]').forEach(b => b.onclick = async () => { if (await ask('Tolak pengajuan ini?', 'Admin Sistem bisa mengajukan ulang bila perlu.', 'Tolak')) putus(b.dataset.no, false); });
@@ -3688,5 +3702,117 @@ VIEWS.akun = el => {
   if (S.url && au.user && au.pin) { try { await doLogin(au.user, au.pin); startApp(); return; } catch (e) { } }
   $('#login').hidden = false; loadNama();
 })();
+/* ===== CARI MENU: ketik apa yang dicari, langsung tahu letaknya & bisa dibuka ===== */
+/* [menu, kunci tab (LS), nilai tab, nama bagian, kata kunci tambahan] */
+const CARI_BAGIAN = [
+  ['siswa', 'siswaTab', 'data', 'Data Siswa', 'tambah siswa impor excel nisn nis biodata peserta didik dapodik sinkron bandingkan'],
+  ['siswa', 'siswaTab', 'rpel', 'Cover & Rapor Pelengkap', 'impor wali kelas data rapor pelengkap identitas cover sampul'],
+  ['siswa', 'siswaTab', 'daftar', 'Daftar Nama & Absensi', 'absen kelas daftar nama cetak blanko presensi'],
+  ['siswa', 'siswaTab', 'rekap', 'Rekap siswa', 'jumlah siswa laki perempuan agama rekap'],
+  ['guru', 'gTab', 'guru', 'Data Guru', 'pegawai nip nuptk pangkat golongan'],
+  ['guru', 'gTab', 'tendik', 'Data Tendik', 'tenaga kependidikan staf tu ob security satpam'],
+  ['guru', 'gTab', 'duk', 'DUK', 'daftar urut kepangkatan'],
+  ['pegawai', null, null, 'Pegawai & Akun', 'pin akun login peran reset pin tambah pegawai'],
+  ['rombel', null, null, 'Rombel & Penempatan', 'kelas wali kelas penempatan siswa rombongan belajar'],
+  ['tt', 'ttTab', 'input', 'Input Tugas Tambahan', 'wakasek wali kelas pembina'],
+  ['tt', 'ttTab', 'kelola', 'Kepanitiaan, POKJA & Tim', 'panitia tim pokja sk panitia'],
+  ['tt', 'ttTab', 'rekap', 'Rekap per Guru', 'jam tugas tambahan'],
+  ['tt', 'ttTab', 'kinerja', 'Penilaian Kinerja', 'nilai kinerja tugas tambahan skp'],
+  ['tt', 'ttTab', 'grafik', 'Grafik & Efektivitas', 'grafik kinerja'],
+  ['tt', 'ttTab', 'piket', 'Jadwal Piket', 'guru piket jadwal piket'],
+  ['tt', 'ttTab', 'tu', 'Tugas TU', 'tugas tata usaha'],
+  ['sk', null, null, 'SK Pembagian Tugas', 'surat keputusan lampiran sk mengajar'],
+  ['abk', null, null, 'Analisis Beban Kerja', 'abk jam mengajar 24 jam beban'],
+  ['jadwal', 'jdTab', 'kelas', 'Jadwal per kelas', 'jadwal pelajaran roster'],
+  ['jadwal', 'jdTab', 'guru', 'Jadwal per guru', 'jadwal mengajar saya'],
+  ['jadwal', 'jdTab', 'susun', 'Susun jadwal otomatis', 'buat jadwal otomatis generate'],
+  ['jadwal', 'jdTab', 'cek', 'Bentrok & kekurangan', 'jadwal bentrok tabrakan'],
+  ['jadwal', 'jdTab', 'waktu', 'Waktu pelajaran', 'jam pelajaran istirahat bel'],
+  ['jadwal', 'jdTab', 'cetak', 'Cetak jadwal & Excel', 'print jadwal'],
+  ['perangkat', null, null, 'Perangkat Pembelajaran', 'modul ajar atp cp prota promes rpp kumpul perangkat'],
+  ['skenario', null, null, 'Cadangan & Skenario', 'skenario cadangan simulasi'],
+  ['jurnal', 'jrTab', 'isi', 'Isi jurnal & presensi', 'agenda mengajar absen siswa per jam jurnal kelas'],
+  ['jurnal', 'jrTab', 'riwayat', 'Riwayat jurnal saya', 'jurnal lama'],
+  ['jurnal', 'jrTab', 'pantau', 'Pantauan pengisian jurnal', 'guru belum isi jurnal'],
+  ['jurnal', 'jrTab', 'wali', 'Rekap kehadiran kelas', 'rekap absen wali kelas'],
+  ['nilai', 'nlTab', 'buku', 'Buku nilai', 'input nilai sumatif formatif rapor'],
+  ['nilai', 'nlTab', 'leger', 'Leger kelas', 'leger rapor ranking peringkat'],
+  ['nilai', 'nlTab', 'atur', 'Bobot & KKTP', 'kktp kkm bobot sts sas'],
+  ['supervisi', null, null, 'Supervisi Akademik', 'supervisi kelas observasi guru instrumen'],
+  ['ujian', null, null, 'Ujian / Asesmen', 'asts asas sts sas pts pas ujian jadwal ujian ruang pengawas kartu peserta denah'],
+  ['kokurikuler', null, null, 'Kokurikuler', 'p5 projek tema kokurikuler'],
+  ['kalender', null, null, 'Kalender Akademik', 'hari libur agenda kalender pendidikan'],
+  ['piket', 'pkTab', 'siswa', 'Kehadiran siswa (piket)', 'siswa terlambat sakit izin alpa dispensasi'],
+  ['piket', 'pkTab', 'guru', 'Guru tidak hadir & pengganti', 'guru izin sakit dinas luar tanpa keterangan guru pengganti tugas pengganti jam kosong'],
+  ['piket', 'pkTab', 'rekap', 'Rekap & laporan piket', 'laporan harian piket'],
+  ['kesiswaan', 'ksTab', 'catat', 'Catat pelanggaran', 'tata tertib tatib poin pelanggaran atribut'],
+  ['kesiswaan', 'ksTab', 'riwayat', 'Riwayat & verifikasi pelanggaran', 'verifikasi pelanggaran'],
+  ['kesiswaan', 'ksTab', 'siswa', 'Rekap pelanggaran per siswa', 'surat panggilan orang tua poin siswa'],
+  ['kesiswaan', 'ksTab', 'kelas', 'Rekap pelanggaran per kelas', 'rekap kelas'],
+  ['kesiswaan', 'ksTab', 'prestasi', 'Prestasi siswa', 'juara lomba prestasi'],
+  ['kesiswaan', 'ksTab', 'atur', 'Jenis & poin pelanggaran', 'atur poin'],
+  ['ekskul', 'ekTab', 'eks', 'Ekstrakurikuler', 'ekskul pramuka anggota presensi ekskul pembina'],
+  ['ekskul', 'ekTab', 'osis', 'Program kerja OSIS', 'proker osis'],
+  ['bk', null, null, 'Layanan BK', 'konseling bimbingan konseling catatan bk rahasia'],
+  ['sarpras', 'spT', 'aset', 'Inventaris / aset', 'barang inventaris aset kondisi'],
+  ['sarpras', 'spT', 'pinjam', 'Peminjaman barang & buku', 'pinjam kembali buku perpustakaan'],
+  ['sarpras', 'spT', 'rusak', 'Laporan kerusakan', 'rusak perbaikan lapor kerusakan'],
+  ['sarpras', 'spT', 'kunjung', 'Kunjungan perpustakaan', 'pengunjung perpus'],
+  ['sarpras', 'spT', 'prekap', 'Rekap & laporan perpustakaan', 'laporan perpus'],
+  ['sarpras', 'spT', 'jurnal', 'Jurnal penggunaan lab', 'lab ipa lab komputer praktikum'],
+  ['kas', 'kasTab', 'input', 'Catat transaksi kas', 'pemasukan pengeluaran sumbangan sertifikasi kompensasi lsm ob security gaji kegiatan'],
+  ['kas', 'kasTab', 'amal', 'Amal Selasa per kelas', 'infak amal selasa'],
+  ['kas', 'kasTab', 'daftar', 'Daftar & verifikasi kas', 'verifikasi kas'],
+  ['kas', 'kasTab', 'data', 'Backup & impor Excel kas', 'laporan terdahulu upload excel kas'],
+  ['kas', 'kasTab', 'ref', 'Dana & kategori kas', 'kategori kas'],
+  ['kaslap', null, null, 'Laporan & Grafik Kas', 'grafik pemasukan pengeluaran laporan keuangan humas'],
+  ['surat-tu', null, null, 'Register Surat TU', 'agenda surat masuk keluar buku agenda'],
+  ['tu', 'tuTab', 'nomor', 'Nomor surat keluar', 'nomor surat otomatis'],
+  ['tu', 'tuTab', 'disposisi', 'Disposisi surat masuk', 'disposisi'],
+  ['tu', 'tuTab', 'mutasi', 'Mutasi siswa', 'pindah sekolah siswa masuk keluar'],
+  ['tu', 'tuTab', 'suket', 'Surat keterangan siswa', 'surat keterangan aktif pindah'],
+  ['tu', 'tuTab', 'alumni', 'Alumni', 'lulusan'],
+  ['rapat', null, null, 'Rapat & Daftar Hadir', 'daftar hadir rapat blanko notulen kode hadir'],
+  ['sistem', 'syTab', 'naik', 'Kenaikan kelas & TP baru', 'naik kelas lulus tahun pelajaran baru'],
+  ['sistem', 'syTab', 'backup', 'Backup data', 'cadangkan unduh semua data'],
+  ['sistem', 'syTab', 'arsip', 'Arsip data lama', 'arsip'],
+  ['sistem', 'syTab', 'aman', 'Keamanan & riwayat masuk', 'login gagal riwayat masuk'],
+  ['log', null, null, 'Log Aktivitas', 'riwayat perubahan siapa mengubah'],
+  ['atur', null, null, 'Pengaturan Sekolah', 'kop surat logo nama kepala sekolah nip semester tahun pelajaran'],
+  ['akun', null, null, 'Akun Saya', 'ganti pin ubah pin'],
+  ['kepsek', null, null, 'Dasbor Kepala Sekolah', 'ringkasan pimpinan'],
+  ['setuju', null, null, 'Persetujuan Peran', 'pengajuan peran setujui']
+];
+const normCari = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ');
+function hasilCari(q) {
+  const w = normCari(q).split(/\s+/).filter(Boolean); if (!w.length) return [];
+  const kel = {}; let sep = ''; MENU.forEach(m => { if (m.sep) sep = m.sep; else kel[m.k] = sep; });
+  const L = MENU.filter(m => m.k && lihatMenu(m) && VIEWS[m.k]).map(m => ({ k: m.k, menu: m.t, kel: kel[m.k], bagian: '', teks: m.t }));
+  CARI_BAGIAN.forEach(([k, key, val, bag, kata]) => { const m = MENU.find(x => x.k === k); if (!m || !lihatMenu(m) || !VIEWS[k]) return; L.push({ k, key, val, menu: m.t, kel: kel[k], bagian: bag === m.t ? '' : bag, teks: bag + ' ' + kata }); });
+  return L.map(x => { const t = normCari(x.teks + ' ' + x.menu), judul = normCari(x.bagian || x.menu);
+    if (!w.every(a => t.includes(a))) return null;
+    return Object.assign(x, { skor: (judul.startsWith(w[0]) ? 3 : 0) + (judul.includes(w.join(' ')) ? 2 : 0) + (x.bagian ? 0 : 1) }); })
+    .filter(Boolean).sort((a, b) => b.skor - a.skor).filter((x, i, A) => A.findIndex(y => y.k === x.k && (y.val || '') === (x.val || '')) === i).slice(0, 12);
+}
+function bukaHasil(x) { if (x.key) LS.set(x.key, x.val); const i = $('#cariMenu'); if (i) { i.value = ''; i.blur(); } $('#cariHasil') && ($('#cariHasil').hidden = true); if (location.hash.slice(1) === x.k) render(); else location.hash = x.k; }
+function pasangCari() {
+  if ($('#cariMenu')) return;
+  const box = document.createElement('div'); box.className = 'cari';
+  box.innerHTML = `<input id="cariMenu" type="search" placeholder="Cari menu… (mis. daftar hadir)" autocomplete="off" aria-label="Cari menu"><div id="cariHasil" class="cari-hasil" hidden></div>`;
+  $('#nav').before(box);
+  const inp = $('#cariMenu'), out = $('#cariHasil'); let H = [], pil = 0;
+  const tampil = () => { const q = inp.value.trim(); if (!q) { out.hidden = true; return; } H = hasilCari(q); pil = 0;
+    out.innerHTML = H.length ? H.map((x, i) => `<button type="button" data-i="${i}" class="${i === pil ? 'on' : ''}"><b>${esc(x.bagian || x.menu)}</b><span>${esc(x.kel ? x.kel + ' › ' : '')}${esc(x.menu)}${x.bagian ? ' › ' + esc(x.bagian) : ''}</span></button>`).join('')
+      : `<div class="kosong">Tidak ketemu "${esc(q)}". Coba kata lain (mis. <i>surat</i>, <i>nilai</i>, <i>absen</i>), atau menu itu memang bukan untuk peran Anda.</div>`; out.hidden = false; };
+  const tandai = () => out.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', +b.dataset.i === pil));
+  inp.oninput = tampil; inp.onfocus = () => inp.value.trim() && tampil();
+  inp.onkeydown = e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!H.length) return; pil = (pil + (e.key === 'ArrowDown' ? 1 : H.length - 1)) % H.length; tandai(); }
+    else if (e.key === 'Enter') { e.preventDefault(); H[pil] && bukaHasil(H[pil]); } else if (e.key === 'Escape') { inp.value = ''; out.hidden = true; inp.blur(); } };
+  out.onmousedown = e => e.preventDefault();
+  out.onclick = e => { const b = e.target.closest('[data-i]'); if (b) bukaHasil(H[+b.dataset.i]); };
+  inp.addEventListener('blur', () => setTimeout(() => { out.hidden = true; }, 150));
+}
+document.addEventListener('keydown', e => { if ($('#app') && $('#app').hidden) return; const t = e.target, ketik = t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable);
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' || (e.key === '/' && !ketik)) { const i = $('#cariMenu'); if (i) { e.preventDefault(); i.focus(); i.select(); } } });
 }</script>
 </body></html>

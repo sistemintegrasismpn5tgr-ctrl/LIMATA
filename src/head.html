@@ -169,6 +169,12 @@ table.jdg td{min-width:120px;vertical-align:top;font-size:.82rem}
 .dk table.rkp th,.dk table.rkp td{font-size:11pt}
 .stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}.stat b{display:block;font-size:1.5rem}.stat span{font-size:.85rem;color:var(--mut,#667)}
 .preview{overflow:auto;background:#eee;border-radius:14px;padding:14px}
+.cari{position:relative}.cari input{width:100%;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:.9rem;background:#fff}
+.cari-hasil{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:60;background:#fff;border:1.5px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:60vh;overflow:auto;padding:4px}
+.cari-hasil button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:9px;cursor:pointer;font:inherit}
+.cari-hasil button b{display:block;font-size:.9rem}.cari-hasil button span{font-size:.75rem;color:var(--muted)}
+.cari-hasil button.on,.cari-hasil button:hover{background:#f1f5ee}.cari-hasil .kosong{padding:10px;font-size:.85rem;color:var(--muted)}
+@media(max-width:860px){.cari-hasil{position:fixed;top:auto;left:8px;right:8px}}
 @media print{@page{size:215mm 330mm;margin:0}body.pr .rp-page:last-child{page-break-after:auto;break-after:auto}body.pr #pv{display:none!important}aside,.top .btns,.noprint{display:none!important}.app{display:block}body{background:#fff}.sheet{box-shadow:none}.sheet::before{display:none}
  body.pr #app,body.pr #login,body.pr .toast,body.pr .dlg{display:none!important}body.pr #printArea{display:block}body.pr .rp-page{min-height:0!important;box-shadow:none;margin:0;page-break-after:always;break-after:page}}
 @media(prefers-reduced-motion:no-preference){main>section{animation:fi .25s ease-out}@keyframes fi{from{opacity:0;transform:translateY(5px)}}}
