@@ -129,7 +129,7 @@ function setup() {
   if (!props.getProperty('PIN_ADMIN')) props.setProperty('PIN_ADMIN', '123456');
 }
 
-function doGet(e) { return handle_(e.parameter || {}); }
+function doGet(e) { const p = (e && e.parameter) || {}; return p.action === 'daftarNama' ? handle_({action:'daftarNama'}) : out_({ok:false,error:'Gunakan POST untuk permintaan terautentikasi'}); }
 function doPost(e) {
   let p = {};
   try { p = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'Data tidak valid' }); }
@@ -169,8 +169,9 @@ function handle_(p) {
         if (t === 'kas' && !TULIS.kas.some(punya)) throw new Error('Kas Humas hanya diubah oleh Humas, Petugas Kas, Pemeriksa Kas, atau Kepala Sekolah');
         if (t === 'bk' && !punya('BK')) throw new Error('Catatan BK hanya bisa diubah oleh Guru BK');
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
+        if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { return upsert_(t, rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { return upsert_(t, t === 'bk' ? validasiBK_(rows, siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -408,8 +409,9 @@ function ambil_(siapa) {
     kokTema: baca_('kokTema'), kokNilai: baca_('kokNilai'), nilai: baca_('nilai'),
     rapat: baca_('rapat'), hadirRapat: baca_('hadirRapat'),
     kas: punya('Humas') || punya('Petugas Kas') || punya('Pemeriksa Kas') || punya('Kepala Sekolah') ? baca_('kas') : [],
-    /* catatan BK rahasia: isi hanya untuk BK & Kepala Sekolah; Admin hanya melihat data pokok untuk membantu mencari/merapikan */
-    bk: punya('BK') || punya('Kepala Sekolah') ? baca_('bk') : punya('Admin Sistem') ? baca_('bk').map(function (r) { return { id: r.id, tp: r.tp, tanggal: r.tanggal, siswaId: r.siswaId, kelas: r.kelas, layanan: r.layanan, status: r.status, konselor: r.konselor, hapus: r.hapus, rahasia: '1' }; }) : [],
+    /* BK: konselor pemilik saja; pimpinan dan admin hanya agregat tanpa identitas. */
+    bk: punya('BK') ? baca_('bk').filter(function(r){return milikBK_(r, siapa);}) : [],
+    bkRingkas: punya('Admin Sistem') || punya('Kepala Sekolah') ? ringkasBK_(baca_('bk')) : [],
     rpel: baca_('rpel'),
     users: baca_('users').map(function (u) { return { id: u.id, nama: u.nama, nip: u.nip, jabatan: u.jabatan, jenis: u.jenis, peran: u.peran, aktif: u.aktif, adaPin: u.pinHash ? '1' : '', batch: u.batch, inputPada: u.inputPada }; }),
     pengajuan: baca_('pengajuan').filter(function (q) { return punya('Admin Sistem') || punya('Kepala Sekolah') || q.userId === siapa.id; })
@@ -536,4 +538,28 @@ function validSuratTU_(p) {
   const d=new Date(r.tanggal+'T00:00:00Z');
   if(isNaN(d.getTime())||d.toISOString().slice(0,10)!==r.tanggal) throw new Error('Tanggal tidak valid');
   r.hapus='0';return r;
+}
+
+function milikBK_(r, siapa) {
+  if (!siapa || siapa.peran.indexOf('BK') < 0) return false;
+  if (r.konselor === siapa.id) return true;
+  if (!r.konselor || r.konselor !== siapa.nama) return false;
+  // Catatan lama menggunakan nama; jangan membuka jika nama pegawai tidak unik.
+  const cocok = baca_('users').filter(function(u){return u.nama===r.konselor;});
+  return cocok.length===1 && cocok[0].id===siapa.id;
+}
+function ringkasBK_(rows) {
+  const m = Object.create(null);
+  rows.forEach(function(r){if(r.hapus==='1')return; const tp=String(r.tp||''); if(!m[tp])m[tp]={tp:tp,total:0,selesai:0}; m[tp].total++; if(r.status==='Selesai')m[tp].selesai++;});
+  return Object.keys(m).map(function(tp){return m[tp];});
+}
+function validasiBK_(rows, siapa) {
+  if(siapa.peran.indexOf('BK')<0)throw new Error('Hanya Guru BK');
+  const lama=baca_('bk'), ids=new Set();
+  return rows.map(function(r){
+    if(ids.has(r.id))throw new Error('ID BK ganda'); ids.add(r.id);
+    const x=lama.find(function(a){return a.id===r.id;});
+    if(x&&!milikBK_(x,siapa))throw new Error('Catatan milik konselor lain');
+    const o=bersih_(r); o.konselor=siapa.id; return o;
+  });
 }

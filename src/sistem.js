@@ -34,12 +34,12 @@ function syNaik(el) {
         if (can('config') && $('#syAk') && $('#syAk').checked !== false) { upsertLocal('config', [{ id: 'tp', value: tb }, { id: 'sem', value: 'Ganjil' }], { undoLabel: 'x' }); parts.push(UNDO.pop()); }
         pushUndo('kenaikan kelas ' + tp, () => parts.reverse().forEach(u => u.fn())); LS.set('syTinggal', []); render(); toast(`Selesai: ${nNaik} naik, ${nLulus} lulus`, true); }; }); };
 }
-function backupSemua() { const wb = XLSX.utils.book_new(); let n = 0;
+function backupSemua() { if(S.as){toast('Ekspor diblokir dalam pratinjau');return;} const wb = XLSX.utils.book_new(); let n = 0;
   Object.keys(S.d || {}).sort().forEach(t => { const L = (S.d[t] || []); if (!Array.isArray(L) || !L.length) return; const H = uniq(L.flatMap(r => Object.keys(r))); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([H, ...L.map(r => H.map(h => r[h] ?? ''))]), shName(t)); n += L.length; });
   saveFile(`Backup LIMATA ${todayISO()}.xlsx`, xlsxBlob(wb)); LS.set('backupTerakhir', todayISO()); toast(`${n} baris dibackup`, true); }
 function syBackup(el) {
   const t = LS.get('backupTerakhir', ''), hari = t ? Math.round((new Date(todayISO()) - new Date(t)) / 864e5) : null, tabel = Object.keys(S.d || {}).filter(k => Array.isArray(S.d[k]) && S.d[k].length);
-  el.innerHTML = `<p class="small">Unduh semua data yang bisa diakses akun ini (${tabel.length} tabel, ${tabel.reduce((a, k) => a + S.d[k].length, 0).toLocaleString('id-ID')} baris) ke satu file Excel, satu lembar per tabel. Data rahasia hanya ikut bila akun Anda memang berhak membacanya (isi catatan BK hanya BK/Kepala Sekolah; kas hanya peran kas/Kepala Sekolah).</p>
+  el.innerHTML = `<p class="small">Unduh semua data yang bisa diakses akun ini (${tabel.length} tabel, ${tabel.reduce((a, k) => a + S.d[k].length, 0).toLocaleString('id-ID')} baris) ke satu file Excel, satu lembar per tabel. Data rahasia hanya ikut bila akun Anda memang berhak membacanya (isi catatan BK hanya konselor pemilik; kas hanya peran kas/Kepala Sekolah).</p>
    <p>${t ? `Backup terakhir dari perangkat ini: <b>${tgl2(t)}</b> (${hari} hari lalu).` : 'Belum pernah backup dari perangkat ini.'} ${hari == null || hari > 7 ? '<span class="tag wait">Disarankan backup sekarang</span>' : ''}</p>
    <button class="btn pri" id="buGo">Unduh backup (Excel)</button>
    <p class="small mut" style="margin-top:10px">Data utama tetap tersimpan di Google Sheet sekolah. Untuk cadangan lengkap tingkat server, Admin juga bisa membuat salinan Google Sheet (File → Buat salinan) secara berkala.</p>`;

@@ -121,15 +121,19 @@ const BK_LAYANAN = ['Konseling individual', 'Konseling kelompok', 'Bimbingan kel
 const bkTP = () => live('bk').filter(x => x.tp === tpAktif());
 VIEWS.bk = el => {
   if (perluGS(el, 'bk')) return;
-  const isi = has('BK', 'Kepala Sekolah'), w = has('BK'), L = bkTP().sort((a, b) => String(b.tanggal).localeCompare(a.tanggal));
+  const isi = !S.as && S.peran.includes('BK'), w = isi, L = bkTP().sort((a, b) => String(b.tanggal).localeCompare(a.tanggal));
+  if(!isi){
+    const a=(S.d.bkRingkas||[]).find(x=>x.tp===tpAktif());
+    el.innerHTML='<div class="sheet"><span class="pill">Layanan BK · ringkasan</span><h2>Statistik layanan</h2><p class="note">Catatan individual hanya dapat dibuka konselor pemilik. Pratinjau tidak membuka data kasus.</p>'+(a?'<div class="cards"><div class="card"><b>'+esc(a.total)+'</b><small>Total layanan</small></div><div class="card"><b>'+esc(a.selesai)+'</b><small>Selesai</small></div></div>':'<p class="mut">Ringkasan belum tersedia.</p>')+'</div>';return;
+  }
   const cari = LS.get('bkQ', ''), F = L.filter(x => !cari || normH(sNama(x.siswaId) + ' ' + x.kelas).includes(normH(cari)));
-  if (!isi && !isAdmin()) { el.innerHTML = '<div class="sheet"><p class="mut">Catatan BK hanya untuk Guru BK dan Kepala Sekolah.</p></div>'; return; }
+  if (!isi && !isAdmin()) { el.innerHTML = '<div class="sheet"><p class="mut">Catatan BK hanya untuk konselor pemilik.</p></div>'; return; }
   el.innerHTML = `<div class="sheet"><span class="pill">Layanan BK · rahasia · TP ${esc(tpAktif())}</span>
    ${isi ? '' : '<p class="note small">Admin Sistem hanya melihat data pokok (tanggal, siswa, layanan, status) untuk membantu mencari dan merapikan. Isi catatan tidak dikirim ke akun ini.</p>'}
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0"><div class="stat"><b>${L.length}</b><span>layanan tahun ini</span></div><div class="stat"><b>${uniq(L.map(x => x.siswaId)).length}</b><span>siswa dilayani</span></div><div class="stat"><b>${L.filter(x => x.status !== 'Selesai').length}</b><span>belum selesai</span></div></div>
    <div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Cari siswa / kelas<input id="bkQ" value="${esc(cari)}"></label>${w ? '<button class="btn pri" id="bkN" style="align-self:end">+ Catatan layanan</button><button class="btn" id="bkU" style="align-self:end">Surat panggilan orang tua</button>' : ''}<button class="btn" id="bkR" style="align-self:end">Rekap layanan (tanpa isi)</button></div>
    <div class="scroll" style="max-height:60vh"><table><thead><tr><th>Tanggal</th><th>Siswa</th><th>Kelas</th><th>Layanan</th>${isi ? '<th>Permasalahan</th><th>Tindak lanjut</th>' : ''}<th>Status</th><th>Konselor</th><th></th></tr></thead><tbody>
-   ${F.map(x => `<tr><td class="small">${tgl2(x.tanggal)}</td><td><b>${esc(sNama(x.siswaId))}</b></td><td>${esc(x.kelas)}</td><td>${esc(x.layanan)}</td>${isi ? `<td class="small" style="max-width:260px;white-space:pre-line">${esc(x.masalah)}</td><td class="small" style="max-width:220px;white-space:pre-line">${esc(x.tindak)}</td>` : ''}<td><span class="tag ${x.status === 'Selesai' ? 'ok' : x.status === 'Dirujuk' ? 'no' : 'wait'}">${esc(x.status || 'Proses')}</span></td><td class="small">${esc(x.konselor)}</td><td>${w ? `<button class="btn sm" data-e="${x.id}">Ubah</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="mut">Belum ada catatan.</td></tr>'}</tbody></table></div></div>`;
+   ${F.map(x => `<tr><td class="small">${tgl2(x.tanggal)}</td><td><b>${esc(sNama(x.siswaId))}</b></td><td>${esc(x.kelas)}</td><td>${esc(x.layanan)}</td>${isi ? `<td class="small" style="max-width:260px;white-space:pre-line">${esc(x.masalah)}</td><td class="small" style="max-width:220px;white-space:pre-line">${esc(x.tindak)}</td>` : ''}<td><span class="tag ${x.status === 'Selesai' ? 'ok' : x.status === 'Dirujuk' ? 'no' : 'wait'}">${esc(x.status || 'Proses')}</span></td><td class="small">${esc(userName(x.konselor) || x.konselor)}</td><td>${w ? `<button class="btn sm" data-e="${x.id}">Ubah</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="mut">Belum ada catatan.</td></tr>'}</tbody></table></div></div>`;
   $('#bkQ').onchange = e => { LS.set('bkQ', e.target.value.trim()); render(); };
   $('#bkR').onclick = bkRekap;
   if (!w) return;
@@ -137,8 +141,9 @@ VIEWS.bk = el => {
   el.querySelectorAll('[data-e]').forEach(b => b.onclick = () => bkForm(bkTP().find(x => x.id === b.dataset.e)));
 };
 function bkForm(x) {
+  if(S.as || !S.peran.includes('BK'))return;
   const kls = kelasAll(), k0 = x ? x.kelas : LS.get('bkK', kls[0]), o = x || { tanggal: todayISO(), layanan: BK_LAYANAN[0], status: 'Proses' };
-  dialog(`<h2 data-wide>${x ? 'Ubah' : 'Tambah'} catatan layanan BK</h2><p class="small mut">Rahasia: hanya Guru BK dan Kepala Sekolah yang bisa membaca isinya.</p>
+  dialog(`<h2 data-wide>${x ? 'Ubah' : 'Tambah'} catatan layanan BK</h2><p class="small mut">Rahasia: hanya konselor pemilik yang bisa membaca isinya.</p>
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"><label class="f">Kelas<select id="bfK">${optHtml(kls, k0)}</select></label><label class="f">Siswa<select id="bfS"></select></label><label class="f">Tanggal<input type="date" id="bfD" value="${esc(o.tanggal)}"></label>
     <label class="f">Layanan<select id="bfL">${optHtml(uniq([...BK_LAYANAN, o.layanan]), o.layanan)}</select></label><label class="f">Status<select id="bfT">${optHtml(['Proses', 'Selesai', 'Dirujuk'], o.status || 'Proses')}</select></label></div>
    <p class="small" id="bfI" style="margin:8px 0"></p>
@@ -149,7 +154,7 @@ function bkForm(x) {
     isiS(); $('#bfK').onchange = () => { LS.set('bkK', $('#bfK').value); o.siswaId = ''; isiS(); }; $('#bfS').onchange = info; $('#bfX').onclick = close;
     $('#bfH') && ($('#bfH').onclick = () => { close(); upsertLocal('bk', [Object.assign({}, x, { hapus: '1' })], { undoLabel: 'hapus catatan BK' }); render(); });
     $('#bfOk').onclick = () => { if (!$('#bfS').value) { toast('Pilih siswa'); return; } close();
-      upsertLocal('bk', [Object.assign({ id: uid('bk'), tp: tpAktif(), konselor: S.nama }, x || {}, { tanggal: $('#bfD').value || todayISO(), siswaId: $('#bfS').value, kelas: $('#bfK').value, layanan: $('#bfL').value, status: $('#bfT').value, masalah: $('#bfM').value.trim(), tindak: $('#bfN').value.trim(), hapus: '' })], { undoLabel: 'simpan catatan BK' }); render(); toast('Tersimpan', true); };
+      upsertLocal('bk', [Object.assign({ id: uid('bk'), tp: tpAktif(), konselor: S.id }, x || {}, { tanggal: $('#bfD').value || todayISO(), siswaId: $('#bfS').value, kelas: $('#bfK').value, layanan: $('#bfL').value, status: $('#bfT').value, masalah: $('#bfM').value.trim(), tindak: $('#bfN').value.trim(), hapus: '' })], { undoLabel: 'simpan catatan BK' }); render(); toast('Tersimpan', true); };
   });
 }
 function bkSurat() {
