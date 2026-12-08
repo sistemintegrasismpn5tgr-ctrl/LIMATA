@@ -171,7 +171,7 @@ function handle_(p) {
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { return upsert_(t, t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { return upsert_(t, t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -597,5 +597,44 @@ function validasiNilai_(rows, siapa) {
       });
     });
     const o=bersih_(r);o.guruId=penugasan.some(function(x){return x.guruId===r.guruId;})?r.guruId:penugasan[0].guruId;return o;
+  });
+}
+
+/* Buku kas: persetujuan terpisah dan transaksi terverifikasi tidak diubah. */
+function validasiKas_(rows, siapa) {
+  const peran=siapa.peran||[], bisa=peran.some(function(p){return ['Humas','Petugas Kas','Pemeriksa Kas','Kepala Sekolah'].includes(p);});
+  if(!bisa)throw Error('Tidak memiliki akses kas');
+  const periksa=peran.includes('Pemeriksa Kas')||peran.includes('Kepala Sekolah');
+  const fields=['tanggal','dana','arah','kategori','uraian','kelas','jumlah','bukti','batch'];
+  const lama=baca_('kas'), ids=new Set();
+  return rows.map(function(r){
+    if(ids.has(r.id))throw Error('ID transaksi ganda');ids.add(r.id);
+    const old=lama.find(function(x){return x.id===r.id;});
+    const o=bersih_(r), status=String(o.status||'Draft');
+    if(!['Draft','Terverifikasi','Ditolak'].includes(status))throw Error('Status transaksi tidak valid');
+    if(old&&old.status==='Terverifikasi'){
+      if(fields.concat(['status','hapus','pencatat','pemeriksa']).some(function(f){return String(old[f]||'')!==String(o[f]||'');}))throw Error('Transaksi terverifikasi terkunci; gunakan prosedur koreksi terpisah');
+      return bersih_(old);
+    }
+    if(old&&old.hapus==='1')throw Error('Transaksi yang dihapus tidak dapat dibuka kembali; buat transaksi baru');
+    const milik=old&&(old.pencatat===siapa.nama||old.pencatat===siapa.id);
+    if(!old){
+      if(status!=='Draft'||o.hapus==='1')throw Error('Transaksi baru harus Draft');
+      o.pencatat=siapa.nama;o.pemeriksa='';
+    }else if(status==='Terverifikasi'||status==='Ditolak'){
+      if(!periksa||milik||!old.pencatat)throw Error('Pemeriksa harus berbeda dari pencatat');
+      if(!['Draft','Ditolak'].includes(old.status||'Draft')||o.hapus==='1'||fields.some(function(f){return String(old[f]||'')!==String(o[f]||'');}))throw Error('Verifikasi tidak boleh sekaligus mengubah transaksi');
+      o.pencatat=old.pencatat;o.pemeriksa=siapa.nama;
+    }else{
+      if(!milik)throw Error('Hanya pencatat yang dapat mengubah Draft');
+      o.pencatat=old.pencatat;o.pemeriksa='';o.batch=old.batch||'';
+    }
+    o.status=status;
+    if(o.hapus==='1')return o;
+    const j=Number(o.jumlah), t=String(o.tanggal||'');
+    if(!Number.isSafeInteger(j)||j<=0||!String(o.dana||'').trim()||!['Masuk','Keluar','Saldo awal'].includes(o.arah)||!/^\d{4}-\d{2}-\d{2}$/.test(t)||!Number.isFinite(Date.parse(t))||new Date(t).toISOString().slice(0,10)!==t)throw Error('Tanggal, dana, jenis, atau jumlah transaksi tidak valid');
+    if(o.arah==='Saldo awal'&&lama.some(function(x){return x.id!==o.id&&x.hapus!=='1'&&x.status!=='Ditolak'&&x.arah==='Saldo awal'&&x.dana===o.dana;}))throw Error('Saldo awal dana sudah tercatat');
+    if(o.arah==='Saldo awal'&&rows.some(function(x){return x.id!==o.id&&x.hapus!=='1'&&x.status!=='Ditolak'&&x.arah==='Saldo awal'&&x.dana===o.dana;}))throw Error('Saldo awal ganda dalam impor');
+    return o;
   });
 }

@@ -12,7 +12,7 @@ const kasOk = x => x.status === 'Terverifikasi';
 const bisaPeriksa = () => has('Pemeriksa Kas', 'Kepala Sekolah');
 const bisaInputKas = () => has('Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah');
 const ARAH = ['Masuk', 'Keluar', 'Saldo awal'];
-function kasStatusAwal() { return has('Pemeriksa Kas', 'Kepala Sekolah') ? 'Terverifikasi' : 'Draft'; }
+function kasStatusAwal() { return 'Draft'; }
 function kasBaris(o) { return Object.assign({ id: uid('ks'), tanggal: todayISO(), dana: '', arah: 'Masuk', kategori: '', uraian: '', kelas: '', jumlah: '0', bukti: '', pencatat: S.nama, status: kasStatusAwal(), pemeriksa: kasStatusAwal() === 'Terverifikasi' ? S.nama : '', batch: '', hapus: '' }, o); }
 const tanpaAkses = el => { el.innerHTML = '<div class="sheet"><p class="mut">Menu keuangan Humas hanya untuk Humas, Petugas Kas, Pemeriksa Kas, dan Kepala Sekolah.</p></div>'; };
 
@@ -22,7 +22,7 @@ VIEWS.kas = el => {
   let tab = LS.get('kasTab', 'input'); if (!TAB.some(t => t[0] === tab)) tab = 'input';
   const draft = kasLive().filter(x => (x.status || 'Draft') === 'Draft').length;
   el.innerHTML = `<div class="sheet"><span class="pill">Kas Humas · empat dana</span>
-   <p class="small mut" style="margin-top:8px">Transaksi dari Humas/Petugas Kas masuk sebagai <b>Draft</b> dan baru dihitung di laporan setelah diverifikasi Pemeriksa Kas. Tidak ada potongan otomatis antardana. Laporan &amp; grafik hanya dibuka Kepala Sekolah.${draft ? ` <b style="color:var(--bad)">${draft} transaksi menunggu verifikasi.</b>` : ''}</p>
+   <p class="small mut" style="margin-top:8px">Semua transaksi baru masuk sebagai <b>Draft</b> dan baru dihitung di laporan setelah diverifikasi Pemeriksa Kas. Tidak ada potongan otomatis antardana. Laporan &amp; grafik hanya dibuka Kepala Sekolah.${draft ? ` <b style="color:var(--bad)">${draft} transaksi menunggu verifikasi.</b>` : ''}</p>
    <div class="chips" id="kasT" style="margin:10px 0 12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="kasB"></div></div>`;
   $('#kasT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('kasTab', b.dataset.k); render(); } };
   ({ input: kasInput, amal: kasAmal, daftar: kasDaftar, data: kasData, ref: kasRef })[tab]($('#kasB'));
@@ -39,7 +39,7 @@ function kasInput(el) {
    <h3 style="margin-top:16px">Dicatat oleh Anda hari ini</h3>${kasTabel(hariIni, false)}`;
   $('#kiA').onchange = e => { LS.set('kiA', e.target.value); render(); }; $('#kiD').onchange = e => LS.set('kiD', e.target.value);
   $('#kiJ').oninput = e => { $('#kiR').textContent = nRp(e.target.value) ? rp(nRp(e.target.value)) : ''; };
-  $('#kiGo').onclick = () => { const j = nRp($('#kiJ').value); if (!j) { toast('Isi jumlah'); return; }
+  $('#kiGo').onclick = () => { const j = nRp($('#kiJ').value); if (j <= 0) { toast('Isi jumlah positif'); return; }
     upsertLocal('kas', [kasBaris({ tanggal: $('#kiT').value || todayISO(), dana: $('#kiD').value, arah, kategori: $('#kiK').value, uraian: $('#kiU').value.trim(), jumlah: String(j), bukti: $('#kiB').value.trim() })], { undoLabel: `catat ${arah.toLowerCase()} ${rp(j)}` }); render(); toast('Tersimpan', true); };
   kasBind(el);
 }
@@ -48,7 +48,7 @@ function kasTabel(L, aksi) {
   return `<div class="scroll" style="max-height:56vh"><table><thead><tr><th>Tanggal</th><th>Dana</th><th>Jenis</th><th>Kategori</th><th>Uraian</th><th class="c">Jumlah</th><th>Pencatat</th><th>Status</th>${aksi ? '<th></th>' : ''}</tr></thead><tbody>
    ${L.map(x => `<tr${x.status === 'Ditolak' ? ' style="opacity:.55"' : ''}><td class="small">${tgl2(x.tanggal)}</td><td class="small">${esc(x.dana)}</td><td><span class="tag ${x.arah === 'Keluar' ? 'no' : 'ok'}">${esc(x.arah)}</span></td><td class="small">${esc(x.kategori)}${x.kelas ? ' · ' + esc(x.kelas) : ''}</td><td class="small">${esc(x.uraian)}${x.bukti ? `<div class="mut">bukti ${esc(x.bukti)}</div>` : ''}</td><td class="c" style="white-space:nowrap">${rp(x.jumlah)}</td><td class="small">${esc(x.pencatat)}</td>
     <td><span class="tag ${x.status === 'Terverifikasi' ? 'ok' : x.status === 'Ditolak' ? 'no' : 'wait'}">${esc(x.status || 'Draft')}</span>${x.pemeriksa && x.status !== 'Draft' ? `<div class="small mut">${esc(x.pemeriksa)}</div>` : ''}</td>
-    ${aksi ? `<td style="white-space:nowrap">${v && x.status !== 'Terverifikasi' && x.pencatat !== S.nama ? `<button class="btn sm" data-kv="${x.id}">Verifikasi</button> ` : ''}${v && (x.status || 'Draft') === 'Draft' && x.pencatat !== S.nama ? `<button class="btn sm" data-kt="${x.id}">Tolak</button> ` : ''}${(x.status || 'Draft') !== 'Terverifikasi' && x.pencatat === S.nama || has('Kepala Sekolah') ? `<button class="btn sm" data-kh="${x.id}">Hapus</button>` : ''}</td>` : ''}</tr>`).join('') || `<tr><td colspan="${aksi ? 9 : 8}" class="mut">Tidak ada transaksi.</td></tr>`}</tbody></table></div>`;
+    ${aksi ? `<td style="white-space:nowrap">${v && x.status !== 'Terverifikasi' && x.pencatat !== S.nama ? `<button class="btn sm" data-kv="${x.id}">Verifikasi</button> ` : ''}${v && (x.status || 'Draft') === 'Draft' && x.pencatat !== S.nama ? `<button class="btn sm" data-kt="${x.id}">Tolak</button> ` : ''}${(x.status || 'Draft') !== 'Terverifikasi' && x.pencatat === S.nama ? `<button class="btn sm" data-kh="${x.id}">Hapus</button>` : ''}</td>` : ''}</tr>`).join('') || `<tr><td colspan="${aksi ? 9 : 8}" class="mut">Tidak ada transaksi.</td></tr>`}</tbody></table></div>`;
 }
 function kasBind(el) {
   const set = (id, o, l) => { const x = kasLive().find(y => y.id === id); upsertLocal('kas', [Object.assign({}, x, o)], { undoLabel: l }); render(); };
@@ -64,13 +64,13 @@ function kasAmal(el) {
   const tot = Object.values(ada).reduce((s, x) => s + nRp(x.jumlah), 0), mx = Math.max(1, ...Object.values(perKelas));
   el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Tanggal (Selasa)<input type="date" id="amT" value="${selasa}"></label><span class="small" style="align-self:end">Dana <b>${esc(dana)}</b> · total tanggal ini <b>${rp(tot)}</b> dari ${Object.keys(ada).length} kelas</span></div>
    <p class="small mut">Isi nominal tiap kelas lalu klik di luar kotak; tersimpan otomatis. Mengosongkan nominal menghapus catatan kelas itu.</p>
-   <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">${kls.map(k => `<label class="f">${esc(k)} ${ada[k] ? `<span class="tag ${ada[k].status === 'Terverifikasi' ? 'ok' : 'wait'}" style="font-size:.7rem">${esc(ada[k].status || 'Draft')}</span>` : ''}<input data-am="${esc(k)}" inputmode="numeric" value="${ada[k] ? nRp(ada[k].jumlah) : ''}" ${ada[k] && ada[k].status === 'Terverifikasi' && !bisaPeriksa() ? 'disabled' : ''}></label>`).join('')}</div>
+   <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">${kls.map(k => `<label class="f">${esc(k)} ${ada[k] ? `<span class="tag ${ada[k].status === 'Terverifikasi' ? 'ok' : 'wait'}" style="font-size:.7rem">${esc(ada[k].status || 'Draft')}</span>` : ''}<input data-am="${esc(k)}" inputmode="numeric" value="${ada[k] ? nRp(ada[k].jumlah) : ''}" ${ada[k] && (ada[k].status === 'Terverifikasi' || ada[k].pencatat !== S.nama) ? 'disabled' : ''}></label>`).join('')}</div>
    <h3 style="margin-top:16px">Amal Selasa per kelas · ${esc(new Date(bln + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }))}</h3>
    <div style="display:grid;grid-template-columns:60px 1fr 110px;gap:3px 10px;align-items:center;font-size:.82rem;max-width:720px">${Object.entries(perKelas).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<b>${esc(k)}</b><div style="height:13px;width:${v / mx * 100}%;background:var(--deep,#1d6b34);border-radius:0 4px 4px 0"></div><div class="c">${rp(v)}</div>`).join('') || '<span class="mut">Belum ada.</span>'}</div>`;
   $('#amT').onchange = e => { LS.set('amT', e.target.value); render(); };
   el.querySelectorAll('[data-am]').forEach(i => i.onchange = () => { const k = i.dataset.am, j = nRp(i.value), aid = 'am|' + selasa + '|' + k, lama = kasLive().find(x => x.id === aid) || kasLive().find(x => x.dana === dana && x.arah === 'Masuk' && x.kelas === k && x.tanggal === selasa);
-    if (!j && !lama) return; if (!j) upsertLocal('kas', [Object.assign({}, lama, { hapus: '1' })], { undoLabel: `hapus amal ${k}` });
-    else upsertLocal('kas', [lama ? Object.assign({}, lama, { jumlah: String(j), pencatat: S.nama }) : kasBaris({ id: aid, tanggal: selasa, dana, arah: 'Masuk', kategori: kat, kelas: k, uraian: 'Amal Selasa kelas ' + k, jumlah: String(j) })], { undoLabel: `amal ${k} ${rp(j)}` });
+    if (j < 0) { toast('Jumlah tidak boleh negatif'); render(); return; } if (!j && !lama) return; if (!j) upsertLocal('kas', [Object.assign({}, lama, { hapus: '1' })], { undoLabel: `hapus amal ${k}` });
+    else upsertLocal('kas', [lama ? Object.assign({}, lama, { jumlah: String(j), status: 'Draft', pemeriksa: '' }) : kasBaris({ id: aid, tanggal: selasa, dana, arah: 'Masuk', kategori: kat, kelas: k, uraian: 'Amal Selasa kelas ' + k, jumlah: String(j) })], { undoLabel: `amal ${k} ${rp(j)}` });
     render(); toast('Tersimpan', true); });
 }
 function kasDaftar(el) {
@@ -101,14 +101,14 @@ async function kasImpor(f) {
     const H = a[hi].map(normH), c = l => H.indexOf(normH(l));
     a.slice(hi + 1).forEach((r, i) => { const g = l => { const j = c(l); return j >= 0 ? String(r[j] ?? '').trim() : ''; }; if (!g('Dana') && !g('Jumlah')) return;
       const tgl = normTgl(g('Tanggal')), arah = (ARAH.find(x => normH(x) === normH(g('Jenis'))) || (/keluar/i.test(g('Jenis')) ? 'Keluar' : /saldo/i.test(g('Jenis')) ? 'Saldo awal' : /masuk/i.test(g('Jenis')) ? 'Masuk' : '')), dana = K.dana.find(d => normH(d) === normH(g('Dana'))), j = nRp(g('Jumlah'));
-      const err = [!tgl && 'tanggal', !arah && 'jenis', !dana && 'dana', !j && 'jumlah'].filter(Boolean); if (err.length) { salah.push(`${sh} baris ${hi + i + 2}: ${err.join(', ')} tidak valid`); return; }
-      const id = g('ID (jangan diubah)') || g('ID'), lama = id && ada.has(id);
-      ok.push(kasBaris({ id: id || uid('ks'), tanggal: tgl, dana, arah, kategori: g('Kategori') || (arah === 'Saldo awal' ? 'Saldo awal' : 'Lain-lain'), uraian: g('Uraian'), kelas: g('Kelas'), jumlah: String(j), bukti: g('No. bukti'), pencatat: g('Pencatat') || S.nama,
-        status: bisaPeriksa() ? (g('Status') || 'Terverifikasi') : 'Draft', pemeriksa: bisaPeriksa() ? (g('Pemeriksa') || S.nama) : '', batch: lama ? '' : batch, _lama: lama })); }); });
+      const err = [!tgl && 'tanggal', !arah && 'jenis', !dana && 'dana', j <= 0 && 'jumlah'].filter(Boolean); if (err.length) { salah.push(`${sh} baris ${hi + i + 2}: ${err.join(', ')} tidak valid`); return; }
+      const id = g('ID (jangan diubah)') || g('ID'), lama = id && ada.has(id); if(lama){salah.push(sh+' baris '+(hi+i+2)+': ID sudah tercatat, tidak ditimpa');return;}
+      ok.push(kasBaris({ id: id || uid('ks'), tanggal: tgl, dana, arah, kategori: g('Kategori') || (arah === 'Saldo awal' ? 'Saldo awal' : 'Lain-lain'), uraian: g('Uraian'), kelas: g('Kelas'), jumlah: String(j), bukti: g('No. bukti'), pencatat: S.nama,
+        status: 'Draft', pemeriksa: '', batch: lama ? '' : batch, _lama: lama })); }); });
   const tot = a => a.reduce((s, x) => s + nRp(x.jumlah), 0), M = ok.filter(x => x.arah === 'Masuk'), Kl = ok.filter(x => x.arah === 'Keluar');
   dialog(`<h2 data-wide>Impor transaksi kas</h2><p class="small mut">${esc(f.name)}</p>
-   <p><b>${ok.length}</b> baris siap diimpor (${ok.filter(x => x._lama).length} memperbarui data yang sudah ada lewat kolom ID). Masuk ${rp(tot(M))} · keluar ${rp(tot(Kl))} · saldo awal ${rp(tot(ok.filter(x => x.arah === 'Saldo awal')))}.</p>
-   <p class="small">${bisaPeriksa() ? 'Baris diimpor sebagai <b>Terverifikasi</b> (atau sesuai kolom Status bila ada).' : 'Baris diimpor sebagai <b>Draft</b> dan perlu diverifikasi Pemeriksa Kas.'}</p>
+   <p><b>${ok.length}</b> baris siap diimpor (ID lama dilewati untuk mencegah penimpaan). Masuk ${rp(tot(M))} · keluar ${rp(tot(Kl))} · saldo awal ${rp(tot(ok.filter(x => x.arah === 'Saldo awal')))}.</p>
+   <p class="small">Semua baris diimpor sebagai <b>Draft</b> dan perlu diverifikasi petugas lain. ID yang sudah ada dilewati.</p>
    ${salah.length ? `<p class="note small"><b>${salah.length} baris dilewati:</b><br>${salah.slice(0, 25).map(esc).join('<br>')}${salah.length > 25 ? '<br>…' : ''}</p>` : ''}
    <div class="btns" style="justify-content:flex-end"><button class="btn" id="kiX">Batal</button><button class="btn pri" id="kiOk" ${ok.length ? '' : 'disabled'}>Impor</button></div>`, close => {
     $('#kiX').onclick = close; $('#kiOk').onclick = () => { close(); upsertLocal('kas', ok.map(x => { const o = Object.assign({}, x); delete o._lama; return o; }), { undoLabel: `impor ${ok.length} transaksi kas` }); render(); toast(`${ok.length} transaksi diimpor`, true); }; });
@@ -120,7 +120,7 @@ function kasData(el) {
    ${B.length ? `<h3 style="margin-top:14px">Riwayat impor</h3><div class="scroll"><table><thead><tr><th>Impor</th><th class="c">Baris</th><th class="c">Total</th><th></th></tr></thead><tbody>${B.map(b => { const a = kasLive().filter(x => x.batch === b); return `<tr><td class="small">${esc(b)} · ${esc(a[0].pencatat)}</td><td class="c">${a.length}</td><td class="c">${rp(a.reduce((s, x) => s + nRp(x.jumlah), 0))}</td><td><button class="btn sm" data-bb="${esc(b)}">Batalkan impor ini</button></td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
   $('#kbB').onclick = kasBackup; $('#kbT').onclick = kasTemplate;
   $('#kbI').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await kasImpor(f); } catch (er) { toast('Gagal membaca file: ' + er.message); } };
-  el.querySelectorAll('[data-bb]').forEach(b => b.onclick = () => { const a = kasLive().filter(x => x.batch === b.dataset.bb); upsertLocal('kas', a.map(x => Object.assign({}, x, { hapus: '1' })), { undoLabel: `batalkan impor (${a.length} baris)` }); render(); });
+  el.querySelectorAll('[data-bb]').forEach(b => b.onclick = () => { const a = kasLive().filter(x => x.batch === b.dataset.bb && x.status !== 'Terverifikasi' && x.pencatat === S.nama); if(!a.length){toast('Tidak ada Draft milik Anda yang dapat dibatalkan');return;} upsertLocal('kas', a.map(x => Object.assign({}, x, { hapus: '1' })), { undoLabel: `batalkan impor (${a.length} baris)` }); render(); });
 }
 function kasRef(el) {
   const K = KAS(), w = has('Kepala Sekolah', 'Humas', 'Pemeriksa Kas');
