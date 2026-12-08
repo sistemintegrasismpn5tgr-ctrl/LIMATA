@@ -38,7 +38,7 @@ function pratinjau(judul, pages, { xlsx } = {}) {
   let pv = $('#pv'); if (pv) pv.remove();
   pv = document.createElement('div'); pv.id = 'pv'; pv.className = 'pv';
   pv.innerHTML = `<div class="pvbar"><b>${esc(judul)}</b><span class="mut small">${pages.length} halaman · Folio/F4</span><span style="flex:1"></span>${xlsx ? '<button class="btn sm" id="pvX">Unduh Excel</button>' : ''}<button class="btn pri sm" id="pvP">Cetak / Simpan PDF</button><button class="btn sm" id="pvC">Tutup</button></div>
-   <p class="small mut pvtip">Untuk menyimpan sebagai PDF: klik Cetak, lalu pilih tujuan <b>Simpan sebagai PDF</b> dan ukuran kertas <b>F4/Folio</b> (atau 215 × 330 mm), margin <b>Tidak ada</b>.</p>
+   <p class="small mut pvtip">Untuk menyimpan sebagai PDF: klik Cetak, lalu pilih tujuan <b>Simpan sebagai PDF</b> dan ukuran kertas <b>F4/Folio</b> (atau 215 × 330 mm), margin <b>Tidak ada</b>, dan hilangkan centang <b>Header dan footer</b> bila masih muncul tanggal/judul di atas kertas.</p>
    <div class="pvpg">${pages.join('')}</div>`;
   document.body.append(pv);
   $('#pvC').onclick = () => pv.remove();
