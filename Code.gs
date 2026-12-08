@@ -16,6 +16,7 @@
 
 const JEJAK = ['inputOleh', 'inputPada', 'ubahOleh', 'ubahPada'];
 const TABLES = {
+  publikasiHumas: ['id','judul','tanggal','kanal','isi','tautan','izin','status','pembuatId','peninjauId','catatan','hapus'],
   adminHumas: ['id','jenis','tanggal','nama','instansi','tujuan','akhir','status','catatan','pencatatId','hapus'],
   suratHumas: ['id','jenis','tanggal','pihak','perihal','isi','status','pembuatId','pembuat','catatan','hapus'],
   suratTU: ['id','arah','tanggal','nomor','pihak','perihal','status','hapus'],
@@ -160,6 +161,10 @@ function handle_(p) {
     const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
     const admin = punya('Admin Sistem');
     switch (p.action) {
+      case 'simpanPublikasiHumas': {
+        const row=withLock_(function(){const o=validasiPublikasiHumas_(p.row,siapa);upsert_('publikasiHumas',[o],siapa.nama);return o;});
+        catat_(siapa.nama,'publikasi Humas',row.id+' '+row.status);return out_({ok:true,row:row});
+      }
       case 'simpanAdminHumas': {
         const row=withLock_(function(){const o=validasiAdminHumas_(p.row,siapa);upsert_('adminHumas',[o],siapa.nama);return o;});
         catat_(siapa.nama,'administrasi Humas',row.id);return out_({ok:true,row:row});
@@ -393,6 +398,7 @@ function ambil_(siapa) {
   const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
   const tugasNilai=baca_('tugas'), rombelNilai=baca_('rombel'), anggotaPrivasi=baca_('anggota');
   const d = {
+    publikasiHumas: punya('Humas') || punya('Kepala Sekolah') ? baca_('publikasiHumas') : [],
     adminHumas: punya('Humas') || punya('Kepala Sekolah') ? baca_('adminHumas') : [],
     suratHumas: punya('Humas') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratHumas') : [],
     suratTU: punya('Admin Sistem') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratTU') : [],
@@ -806,9 +812,33 @@ function validasiAdminHumas_(r,siapa){
  if(!siapa.peran.includes('Humas'))throw Error('Hanya Humas berwenang mencatat');
  const o={},old=baca_('adminHumas').find(x=>x.id===r.id);
  ['id','jenis','tanggal','nama','instansi','tujuan','akhir','status','catatan'].forEach(k=>o[k]=String(r[k]??'').trim());
- const states={'Kemitraan':['Usulan','Penjajakan','Aktif','Evaluasi','Berakhir'],'Buku tamu':['Datang','Selesai'],'Program kerja':['Rencana','Berjalan','Selesai','Evaluasi']};
+ const states={'Kemitraan':['Usulan','Penjajakan','Aktif','Evaluasi','Berakhir'],'Buku tamu':['Datang','Selesai'],'Program kerja':['Rencana','Berjalan','Selesai','Evaluasi'],'Orang tua & komite':['Rencana','Dilaksanakan','Tindak lanjut','Selesai'],'Agenda Humas':['Rencana','Terjadwal','Selesai','Dibatalkan'],'Alumni':['Rencana','Dilaksanakan','Evaluasi','Selesai']};
  if(!o.id||o.id.length>200||!Object.prototype.hasOwnProperty.call(states,o.jenis)||!states[o.jenis].includes(o.status)||!tanggalSah_(o.tanggal)||!o.nama||!o.tujuan||o.nama.length>200||o.instansi.length>200||o.tujuan.length>1000||o.catatan.length>2000)throw Error('Data administrasi tidak valid');
  if(o.akhir&&(!tanggalSah_(o.akhir)||o.akhir<o.tanggal))throw Error('Tanggal akhir tidak valid');
  if(old&&old.jenis!==o.jenis)throw Error('Jenis catatan tidak dapat diubah');
  o.pencatatId=old?old.pencatatId:siapa.id;o.hapus='';return o;
+}
+
+function validasiPublikasiHumas_(r,siapa){
+ const hum=siapa.peran.includes('Humas'),ks=siapa.peran.includes('Kepala Sekolah');
+ if(!hum&&!ks)throw Error('Akses publikasi ditolak');
+ if(!r||typeof r.id!=='string')throw Error('ID tidak valid');
+ const old=baca_('publikasiHumas').find(x=>x.id===r.id),o={};
+ ['id','judul','tanggal','kanal','isi','tautan','izin','status','catatan'].forEach(k=>o[k]=String(r[k]??'').trim());
+ if(!o.id||o.id.length>200||!o.judul||o.judul.length>200||!tanggalSah_(o.tanggal)||!['Website','Media sosial','Majalah sekolah','Pengumuman','Dokumentasi internal'].includes(o.kanal)||!o.isi||o.isi.length>10000||o.catatan.length>1000||o.tautan.length>1000||o.tautan&&!/^https:\/\/[^\s]+$/i.test(o.tautan)||!['Belum diperiksa','Tidak memuat identitas pribadi','Izin penggunaan telah diperiksa'].includes(o.izin))throw Error('Data publikasi tidak valid');
+ if(!old){if(!hum||o.status!=='Draft')throw Error('Publikasi baru harus Draft Humas');o.pembuatId=siapa.id;o.peninjauId='';o.catatan='';}
+ else{
+ const edit=hum&&['Draft','Revisi'].includes(old.status)&&['Draft','Diajukan'].includes(o.status);
+ const review=ks&&old.status==='Diajukan'&&['Disetujui','Revisi'].includes(o.status);
+ const publish=hum&&old.status==='Disetujui'&&o.status==='Terbit';
+ if(!edit&&!review&&!publish)throw Error('Peralihan status tidak diizinkan');
+ if(!edit&&!samaBidang_(old,o,['judul','tanggal','kanal','isi','izin']))throw Error('Isi yang diperiksa tidak boleh diganti');
+ if(!edit&&!publish&&o.tautan!==String(old.tautan||''))throw Error('Tautan tidak boleh diganti pada tahap ini');
+ if(review&&old.pembuatId===siapa.id)throw Error('Tidak boleh menyetujui konten sendiri');
+ if(o.status==='Revisi'&&!o.catatan)throw Error('Isi alasan revisi');
+ if(['Diajukan','Disetujui','Terbit'].includes(o.status)&&o.izin==='Belum diperiksa')throw Error('Periksa izin dan privasi sebelum pengajuan');
+ if(publish&&o.kanal!=='Dokumentasi internal'&&!o.tautan)throw Error('Isi tautan publikasi yang sudah diterbitkan manual');
+ o.pembuatId=old.pembuatId;o.peninjauId=review?siapa.id:edit?'':old.peninjauId||'';if(!review)o.catatan=old.catatan||'';
+ }
+ o.hapus='';return o;
 }
