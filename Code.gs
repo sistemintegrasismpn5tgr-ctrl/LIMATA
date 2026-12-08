@@ -34,6 +34,7 @@ const TABLES = {
   tatib:     ['id', 'tp', 'tanggal', 'jam', 'siswaId', 'kelas', 'jenis', 'poin', 'ket', 'pencatat', 'status', 'verifikator', 'hapus'],
   prestasi:  ['id', 'tp', 'tanggal', 'siswaId', 'kelas', 'lomba', 'bidang', 'tingkat', 'juara', 'penyelenggara', 'ket', 'pencatat', 'status', 'verifikator', 'hapus'],
   bk:        ['id', 'tp', 'tanggal', 'siswaId', 'kelas', 'layanan', 'masalah', 'tindak', 'status', 'konselor', 'hapus'],
+  ruangAset: ['id','unit','kode','nama','gedung','lantai','kapasitas','pjId','ket','hapus'],
   aset:      ['id', 'unit', 'kode', 'nama', 'kategori', 'lokasi', 'jumlah', 'baik', 'rusakRingan', 'rusakBerat', 'tahun', 'sumber', 'ket', 'hapus'],
   pinjam:    ['id', 'unit', 'asetId', 'peminjamJenis', 'peminjamId', 'peminjamNama', 'kelas', 'jumlah', 'tglPinjam', 'tglKembali', 'tglDikembalikan', 'status', 'ket', 'hapus'],
   kerusakan: ['id', 'unit', 'asetId', 'tanggal', 'pelapor', 'uraian', 'tingkat', 'status', 'tindak', 'hapus'],
@@ -91,6 +92,7 @@ const TULIS = {
   tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'],
   prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'],
   bk: ['BK'],
+  ruangAset: ['Sarpras','Lab IPA','Lab Komputer','Perpustakaan'],
   aset: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'],
   pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'],
   kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'],
@@ -175,7 +177,7 @@ function handle_(p) {
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { return upsert_(t, t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { return upsert_(t, t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -397,6 +399,7 @@ function ambil_(siapa) {
     perangkat: baca_('perangkat'),
     tatib: baca_('tatib'),
     prestasi: baca_('prestasi'),
+    ruangAset: baca_('ruangAset'),
     aset: baca_('aset'),
     pinjam: baca_('pinjam'),
     kerusakan: baca_('kerusakan'),
@@ -726,6 +729,23 @@ function validasiSarpras_(t,rows,siapa){
    else{if(o.status!=='Dilaporkan'||o.hapus==='1'||(!o.asetId&&!String(o.uraian||'').trim()))throw Error('Laporan awal tidak valid');o.pelapor=siapa.nama;o.tindak='';}
    if(o.status==='Selesai'&&!String(o.tindak||'').trim())throw Error('Isi tindak lanjut sebelum menyelesaikan laporan');
   }
+  return o;
+ });
+}
+
+function validasiRuang_(rows,siapa){
+ const units=['Sarpras','Lab IPA','Lab Komputer','Perpustakaan'], lama=baca_('ruangAset'), aset=baca_('aset'), merged=new Map(lama.map(x=>[x.id,x])), ids=new Set();
+ const norm=s=>String(s||'').trim().toLowerCase();
+ rows.forEach(r=>{if(ids.has(r.id))throw Error('ID ruangan ganda');ids.add(r.id);merged.set(r.id,r);});
+ return rows.map(r=>{
+  const o=bersih_(r),old=lama.find(x=>x.id===o.id);
+  if(!units.includes(o.unit)||!siapa.peran.some(p=>p==='Admin Sistem'||p===o.unit)||old&&old.unit!==o.unit)throw Error('Tidak berwenang pada unit ruangan');
+  if(old&&(o.hapus==='1'||norm(old.nama)!==norm(o.nama))&&aset.some(a=>a.hapus!=='1'&&a.unit===old.unit&&norm(a.lokasi)===norm(old.nama)))throw Error('Ruangan masih terkait inventaris; pindahkan lokasi barang terlebih dahulu');
+  if(o.hapus==='1')return o;
+  o.kode=String(o.kode||'').trim();o.nama=String(o.nama||'').trim();
+  if(!o.kode||!o.nama||o.kode.length>80||o.nama.length>160)throw Error('Kode dan nama ruangan wajib diisi');
+  if(o.kapasitas!==''&&o.kapasitas!=null&&(!/^\d+$/.test(String(o.kapasitas))||!Number.isSafeInteger(Number(o.kapasitas))))throw Error('Kapasitas harus bilangan bulat nonnegatif');
+  if(Array.from(merged.values()).some(x=>x.id!==o.id&&x.hapus!=='1'&&x.unit===o.unit&&(norm(x.kode)===norm(o.kode)||norm(x.nama)===norm(o.nama))))throw Error('Kode atau nama ruangan sudah digunakan dalam unit');
   return o;
  });
 }

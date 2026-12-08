@@ -275,7 +275,7 @@ function normTgl(v) { const s = String(v ?? '').trim(); if (!s) return ''; let y
 /* ===== Peran ===== */
 const PERAN = ['Admin Sistem', 'Kepala Sekolah', 'TU', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas', 'Guru', 'Wali Kelas', 'BK', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer'];
 const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
-const TULIS = { siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], profil: ['TU', 'Kurikulum'], tt: ['Kurikulum'], tu: ['TU', 'Kurikulum'], jadwal: ['Kurikulum'], tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'], prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'], bk: ['BK'], aset: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'], kunjungan: ['Perpustakaan'], kas: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah'], disposisi: ['Kepala Sekolah', 'TU', 'Guru', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'BK', 'Wali Kelas', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer', 'Bendahara'], mutasi: ['TU', 'Kesiswaan'], jurnalLab: ['Lab IPA', 'Lab Komputer', 'Guru'], jurnal: ['Guru', 'Kurikulum', 'Wali Kelas'], presMapel: ['Guru', 'Kurikulum', 'Wali Kelas'], supervisi: ['Kurikulum', 'Kepala Sekolah'], kalender: ['Kurikulum', 'Kepala Sekolah', 'TU', 'Kesiswaan'], ujian: ['Kurikulum'], ekskul: ['Kesiswaan', 'OSIS', 'Kurikulum'], anggotaEks: ['Kesiswaan', 'OSIS', 'Guru'], presEks: ['Kesiswaan', 'OSIS', 'Guru'], proker: ['Kesiswaan', 'OSIS'], kokTema: ['Kurikulum'], kokNilai: ['Kurikulum', 'Guru', 'Wali Kelas'], nilai: ['Guru', 'Kurikulum', 'Wali Kelas'], rapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'], hadirRapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'], presensi: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], absenGuru: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], pengganti: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], skenario: ['Kurikulum'], perangkat: ['Kurikulum', 'Kepala Sekolah'], pk: ['Kurikulum', 'Kepala Sekolah'], rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
+const TULIS = { ruangAset: ['Sarpras','Lab IPA','Lab Komputer','Perpustakaan'], siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], profil: ['TU', 'Kurikulum'], tt: ['Kurikulum'], tu: ['TU', 'Kurikulum'], jadwal: ['Kurikulum'], tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'], prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'], bk: ['BK'], aset: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'], kunjungan: ['Perpustakaan'], kas: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah'], disposisi: ['Kepala Sekolah', 'TU', 'Guru', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'BK', 'Wali Kelas', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer', 'Bendahara'], mutasi: ['TU', 'Kesiswaan'], jurnalLab: ['Lab IPA', 'Lab Komputer', 'Guru'], jurnal: ['Guru', 'Kurikulum', 'Wali Kelas'], presMapel: ['Guru', 'Kurikulum', 'Wali Kelas'], supervisi: ['Kurikulum', 'Kepala Sekolah'], kalender: ['Kurikulum', 'Kepala Sekolah', 'TU', 'Kesiswaan'], ujian: ['Kurikulum'], ekskul: ['Kesiswaan', 'OSIS', 'Kurikulum'], anggotaEks: ['Kesiswaan', 'OSIS', 'Guru'], presEks: ['Kesiswaan', 'OSIS', 'Guru'], proker: ['Kesiswaan', 'OSIS'], kokTema: ['Kurikulum'], kokNilai: ['Kurikulum', 'Guru', 'Wali Kelas'], nilai: ['Guru', 'Kurikulum', 'Wali Kelas'], rapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'], hadirRapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'], presensi: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], absenGuru: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], pengganti: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], skenario: ['Kurikulum'], perangkat: ['Kurikulum', 'Kepala Sekolah'], pk: ['Kurikulum', 'Kepala Sekolah'], rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
 
 /* ===== Keadaan ===== */
 const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: '', peran: [], d: null, as: '' };
@@ -2518,7 +2518,7 @@ const KOND = [['baik', 'Baik'], ['rusakRingan', 'Rusak ringan'], ['rusakBerat', 
 VIEWS.sarpras = el => {
   if (perluGS(el, 'aset')) return;
   const US = unitSaya(), semua = UNIT.map(u => u[0]); let u = LS.get('spU', US[0] || 'Sarpras'); if (!semua.includes(u)) u = semua[0];
-  const TAB = [['aset', u === 'Perpustakaan' ? 'Koleksi' : 'Inventaris'], ['pinjam', 'Peminjaman'], ['rusak', 'Laporan kerusakan'], ...(u === 'Perpustakaan' ? [['kunjung', 'Kunjungan'], ['prekap', 'Rekap & laporan']] : /^Lab/.test(u) ? [['jurnal', 'Jurnal penggunaan lab']] : [])];
+  const TAB = [['aset', u === 'Perpustakaan' ? 'Koleksi' : 'Inventaris'], ['ruang','Gedung & Ruangan'], ['kir','KIR'], ['pinjam', 'Peminjaman'], ['rusak', 'Laporan kerusakan'], ...(u === 'Perpustakaan' ? [['kunjung', 'Kunjungan'], ['prekap', 'Rekap & laporan']] : /^Lab/.test(u) ? [['jurnal', 'Jurnal penggunaan lab']] : [])];
   let tab = LS.get('spT', 'aset'); if (!TAB.some(t => t[0] === tab)) tab = 'aset';
   const A = live('aset').filter(x => x.unit === u), P = live('pinjam').filter(x => x.unit === u && x.status !== 'Kembali'), R = live('kerusakan').filter(x => x.unit === u && x.status !== 'Selesai');
   const tot = k => A.reduce((s, x) => s + nNum(x[k]), 0), telat = P.filter(x => x.tglKembali && x.tglKembali < todayISO()).length;
@@ -2528,7 +2528,7 @@ VIEWS.sarpras = el => {
    <div class="chips" id="spT" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="spB"></div></div>`;
   $('#spU').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('spU', b.dataset.k); render(); } };
   $('#spT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('spT', b.dataset.k); render(); } };
-  ({ aset: spAset, pinjam: spPinjam, rusak: spRusak, kunjung: spKunjung, jurnal: spJurnal, prekap: spPRekap })[tab]($('#spB'), u, bisaUnit(u));
+  ({ aset: spAset, ruang: spRuang, kir: spKIR, pinjam: spPinjam, rusak: spRusak, kunjung: spKunjung, jurnal: spJurnal, prekap: spPRekap })[tab]($('#spB'), u, bisaUnit(u));
 };
 function spAset(el, u, w) {
   const q = LS.get('spQ', ''), A = live('aset').filter(x => x.unit === u && (!q || normH(x.nama + ' ' + x.kode + ' ' + x.lokasi + ' ' + x.kategori).includes(normH(q)))).sort((a, b) => String(a.kode || a.nama).localeCompare(b.kode || b.nama, 'id', { numeric: true }));
@@ -2645,6 +2645,41 @@ function spPRekap(el, u) {
      <table class="t" style="font-size:11pt"><tr><td>Jumlah koleksi</td><td class="c">${A.length} judul / ${A.reduce((s, x) => s + nNum(x.jumlah), 0)} eksemplar</td></tr><tr><td>Jumlah peminjaman</td><td class="c">${P.length}</td></tr><tr><td>Jumlah kunjungan</td><td class="c">${K.length}</td></tr></table>
      ${t('Buku paling sering dipinjam', buku)}${t('Kelas paling sering berkunjung', kelas)}${t('Peminjam teraktif', pembaca)}`
      + ttdDua('Mengetahui,<br>Kepala Sekolah,', cfg('kepsek'), cfg('nipKepsek'), `${esc(cfg('kota') || 'Tangerang')}, ${tglHariIni()}<br>Kepala Perpustakaan,`, pj.nama, pj.nip))]); };
+}
+
+/* ===== Ruangan dan KIR: pemetaan berdasarkan lokasi inventaris lama ===== */
+function spNormLokasi(v){return String(v||'').trim().toLowerCase();}
+function spKelompokRuang(aset,ruang,u){
+ const groups=new Map(), norm=spNormLokasi;
+ ruang.filter(r=>r.unit===u&&r.hapus!=='1').forEach(r=>groups.set(norm(r.nama),{key:norm(r.nama),nama:r.nama,ruang:r,aset:[]}));
+ aset.filter(a=>a.unit===u&&a.hapus!=='1').forEach(a=>{
+  const k=norm(a.lokasi);if(!groups.has(k))groups.set(k,{key:k,nama:String(a.lokasi||'').trim()||'Lokasi belum diisi',ruang:null,aset:[]});
+  groups.get(k).aset.push(a);
+ });
+ return Array.from(groups.values()).sort((a,b)=>a.nama.localeCompare(b.nama,'id',{numeric:true}));
+}
+function spRuang(el,u,w){
+ if(!Array.isArray(S.d.ruangAset)){el.innerHTML='<p class="note">Backend ruangan belum tersedia. Inventaris lama tetap dapat digunakan.</p>';return;}
+ const R=live('ruangAset').filter(r=>r.unit===u), G=spKelompokRuang(live('aset'),R,u);
+ el.innerHTML='<p class="small mut">Daftarkan ruangan dengan nama lokasi inventaris yang sudah digunakan. Ruangan tidak sama dengan rombel. Lokasi lama tidak diubah otomatis.</p>'+(w?'<button class="btn pri" id="srAdd">+ Ruangan</button>':'')+'<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Kode</th><th>Ruangan</th><th>Gedung / lantai</th><th>Kapasitas</th><th>Penanggung jawab</th><th>Jenis aset</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'+G.map((g,i)=>'<tr><td>'+esc(g.ruang?.kode||'-')+'</td><td><b>'+esc(g.nama)+'</b></td><td>'+esc([g.ruang?.gedung,g.ruang?.lantai].filter(Boolean).join(' / '))+'</td><td>'+esc(g.ruang?.kapasitas||'')+'</td><td>'+esc(userName(g.ruang?.pjId||''))+'</td><td>'+g.aset.length+'</td><td>'+ (g.ruang?'Terdaftar':'Lokasi lama')+'</td><td>'+(w&&(g.ruang||g.key)?'<button class="btn sm" data-sr="'+i+'">'+(g.ruang?'Ubah':'Daftarkan')+'</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
+ if(!w)return;
+ const form=(r,nama)=>{const o=r||{nama:nama||''};dialog('<h2>Data ruangan · '+esc(u)+'</h2><form id="srForm"><div class="grid2">'+[['kode','Kode ruangan'],['nama','Nama / lokasi inventaris'],['gedung','Gedung'],['lantai','Lantai'],['kapasitas','Kapasitas'],['ket','Keterangan']].map(([k,l])=>'<label class="f">'+l+'<input name="'+k+'" '+(['kode','nama'].includes(k)?'required':'')+' '+(k==='kapasitas'?'type="number" min="0" step="1"':'')+' value="'+esc(o[k]||'')+'"></label>').join('')+'<label class="f">Penanggung jawab<select name="pjId"><option value="">— pilih —</option>'+optHtml((S.d.users||[]).filter(x=>x.aktif!=='0').map(x=>[x.id,x.nama]),o.pjId||'')+'</select></label></div><div class="btns" style="margin-top:12px"><button class="btn pri" type="submit">Simpan</button><button class="btn" type="button" id="srNo">Batal</button></div></form>',close=>{
+  $('#srNo').onclick=close;$('#srForm').onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget));upsertLocal('ruangAset',[{id:o.id||uid('ra'),unit:u,...v,hapus:''}],{undoLabel:'data ruangan'});close();render();};
+ });};
+ $('#srAdd').onclick=()=>form(null,'');el.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>{const g=G[Number(b.dataset.sr)];form(g.ruang,g.nama);});
+}
+function spKIR(el,u){
+ const groups=spKelompokRuang(live('aset'),live('ruangAset'),u);
+ if(!groups.length){el.innerHTML='<p class="mut">Belum ada inventaris atau ruangan.</p>';return;}
+ el.innerHTML='<p class="small mut">KIR internal bersumber langsung dari inventaris. Lokasi yang belum terdaftar tetap tampil; format resmi perlu dicocokkan dengan ketentuan aset sekolah.</p><div class="row"><label class="f">Ruangan<select id="kirR">'+groups.map((g,i)=>'<option value="'+i+'">'+esc(g.nama)+'</option>').join('')+'</select></label><button class="btn" id="kirX">Unduh Excel</button><button class="btn pri" id="kirP">Cetak F4</button></div><div id="kirB"></div>';
+ const headers=['No','Kode','Nama barang','Jumlah','Baik','Rusak ringan','Rusak berat','Tahun'];
+ const rows=g=>g.aset.map((a,i)=>[i+1,a.kode,a.nama,a.jumlah,a.baik,a.rusakRingan||'0',a.rusakBerat||'0',a.tahun]);
+ const current=()=>groups[Number($('#kirR').value)]||groups[0];
+ const table=rr=>'<table><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rr.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ const draw=()=>{const g=current();$('#kirB').innerHTML='<h3 style="margin-top:12px">'+esc(g.nama)+'</h3><p class="small mut">'+(g.ruang?'Kode '+esc(g.ruang.kode):'Lokasi belum terdaftar sebagai ruangan')+' · '+g.aset.length+' jenis barang</p><div class="scroll">'+table(rows(g))+'</div>';};
+ $('#kirR').onchange=draw;draw();
+ $('#kirX').onclick=()=>{const g=current(),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['KARTU INVENTARIS RUANGAN (INTERNAL)'],[u,g.nama],headers,...rows(g)]),'KIR');saveFile('KIR '+g.nama+'.xlsx',xlsxBlob(wb));};
+ $('#kirP').onclick=()=>{const g=current(),R=rows(g),pages=[];for(let i=0;i<Math.max(R.length,1);i+=15)pages.push(halaman(kopImg()+'<p class="jd">KARTU INVENTARIS RUANGAN (INTERNAL)</p><p>Unit: '+esc(u)+' · Ruangan: '+esc(g.nama)+'</p>'+table(R.slice(i,i+15))+'<p class="small">Penanggung jawab: '+esc(userName(g.ruang?.pjId||'')||'________________')+'</p>'));pratinjau('KIR '+g.nama,pages);};
 }
 /* ===== DASBOR GURU PIKET: kehadiran siswa & guru, tugas/guru pengganti ===== */
 const ST_SIS = [['T', 'Terlambat', 'wait'], ['S', 'Sakit', 'wait'], ['I', 'Izin', 'wait'], ['A', 'Alpa', 'no'], ['D', 'Dispensasi', 'ok']];
