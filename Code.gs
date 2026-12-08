@@ -16,6 +16,7 @@
 
 const JEJAK = ['inputOleh', 'inputPada', 'ubahOleh', 'ubahPada'];
 const TABLES = {
+  suratHumas: ['id','jenis','tanggal','pihak','perihal','isi','status','pembuatId','pembuat','catatan','hapus'],
   suratTU: ['id','arah','tanggal','nomor','pihak','perihal','status','hapus'],
   siswa:     ['id', 'nis', 'nisn', 'nama', 'jk', 'agama', 'tempatLahir', 'tglLahir', 'ortu', 'hpOrtu', 'alamat', 'kelas', 'status', 'batch', 'hapus'],
   rombel:    ['id', 'nama', 'tp', 'waliId', 'hapus'],
@@ -158,6 +159,10 @@ function handle_(p) {
     const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
     const admin = punya('Admin Sistem');
     switch (p.action) {
+      case 'simpanSuratHumas': {
+        const row=withLock_(function(){const o=validasiSuratHumas_(p.surat,siapa);upsert_('suratHumas',[o],siapa.nama);return o;});
+        catat_(siapa.nama,'surat Humas',row.id+' '+row.status);return out_({ok:true,surat:row});
+      }
       case 'simpanSuratTU': {
         if (!admin && !punya('TU')) throw new Error('Hanya TU atau Admin Sistem');
         const row = validSuratTU_(p.surat);
@@ -383,6 +388,7 @@ function ambil_(siapa) {
   const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
   const tugasNilai=baca_('tugas'), rombelNilai=baca_('rombel'), anggotaPrivasi=baca_('anggota');
   const d = {
+    suratHumas: punya('Humas') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratHumas') : [],
     suratTU: punya('Admin Sistem') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratTU') : [],
     config: baca_('config'),
     siswa: baca_('siswa').map(function(r){return siswaAman_(r,siapa,rombelNilai,anggotaPrivasi);}),
@@ -768,4 +774,24 @@ function validasiRawat_(rows,siapa){
   if(o.status!=='Selesai'){o.tanggalSelesai='';o.hasil='';}
   return o;
  });
+}
+
+function validasiSuratHumas_(r,siapa){
+ const p=siapa.peran,old=baca_('suratHumas').find(x=>x.id===r.id), hum=p.includes('Humas'),tu=p.includes('TU'),ks=p.includes('Kepala Sekolah');
+ if(!hum&&!tu&&!ks)throw Error('Akses surat Humas ditolak');
+ const o={};['id','jenis','tanggal','pihak','perihal','isi','status','catatan'].forEach(k=>o[k]=String(r[k]??'').trim());
+ if(!o.id||o.id.length>200||!['Undangan','Pemberitahuan','Permohonan','Ucapan','Kerja sama','Surat tugas','Lainnya'].includes(o.jenis)||!tanggalSah_(o.tanggal)||!o.pihak||!o.perihal||!o.isi||o.isi.length>12000||o.pihak.length>250||o.perihal.length>500||o.catatan.length>1000)throw Error('Data surat tidak lengkap atau terlalu panjang');
+ if(!old){if(!hum||o.status!=='Draft')throw Error('Surat baru harus Draft Humas');o.pembuatId=siapa.id;o.pembuat=siapa.nama;o.catatan='';}
+ else{
+  o.pembuatId=old.pembuatId;o.pembuat=old.pembuat;
+  const dari=old.status,ke=o.status,edit=hum&&['Draft','Revisi'].includes(dari)&&['Draft','Diajukan'].includes(ke);
+  if(!edit&&!samaBidang_(old,o,['jenis','tanggal','pihak','perihal','isi']))throw Error('Isi surat tidak dapat diubah pada tahap ini');
+  const review=tu&&dari==='Diajukan'&&['Diperiksa TU','Revisi'].includes(ke);
+  const approve=ks&&dari==='Diperiksa TU'&&['Disetujui','Revisi'].includes(ke);
+  if(!edit&&!review&&!approve)throw Error('Peralihan status tidak diizinkan');
+  if((review||approve)&&old.pembuatId===siapa.id)throw Error('Pemeriksa tidak boleh menyetujui surat sendiri');
+  if(ke==='Revisi'&&!o.catatan)throw Error('Isi alasan revisi');
+  if(edit)o.catatan=old.catatan||'';
+ }
+ o.hapus='';return o;
 }
