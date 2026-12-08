@@ -171,7 +171,7 @@ function handle_(p) {
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { return upsert_(t, t === 'bk' ? validasiBK_(rows, siapa) : rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { return upsert_(t, t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -373,6 +373,7 @@ function putus_(id, setuju, siapa, admin) {
 /** Data yang dikirim ke aplikasi, disesuaikan peran. */
 function ambil_(siapa) {
   const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
+  const tugasNilai=baca_('tugas'), rombelNilai=baca_('rombel');
   const d = {
     suratTU: punya('Admin Sistem') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratTU') : [],
     config: baca_('config'),
@@ -406,7 +407,7 @@ function ambil_(siapa) {
     jurnal: baca_('jurnal'), presMapel: baca_('presMapel'),
     supervisi: punya('Admin Sistem') || punya('Kurikulum') || punya('Kepala Sekolah') ? baca_('supervisi') : baca_('supervisi').filter(function (x) { return x.guruId === siapa.id; }),
     kalender: baca_('kalender'), ujian: baca_('ujian'), ekskul: baca_('ekskul'), anggotaEks: baca_('anggotaEks'), presEks: baca_('presEks'), proker: baca_('proker'),
-    kokTema: baca_('kokTema'), kokNilai: baca_('kokNilai'), nilai: baca_('nilai'),
+    kokTema: baca_('kokTema'), kokNilai: baca_('kokNilai'), nilai: baca_('nilai').filter(function(r){return aksesNilai_(r,siapa,false,tugasNilai,rombelNilai);}),
     rapat: baca_('rapat'), hadirRapat: baca_('hadirRapat'),
     kas: punya('Humas') || punya('Petugas Kas') || punya('Pemeriksa Kas') || punya('Kepala Sekolah') ? baca_('kas') : [],
     /* BK: konselor pemilik saja; pimpinan dan admin hanya agregat tanpa identitas. */
@@ -561,5 +562,40 @@ function validasiBK_(rows, siapa) {
     const x=lama.find(function(a){return a.id===r.id;});
     if(x&&!milikBK_(x,siapa))throw new Error('Catatan milik konselor lain');
     const o=bersih_(r); o.konselor=siapa.id; return o;
+  });
+}
+
+/* Otorisasi nilai mengikuti penugasan, bukan guruId dari permintaan. */
+function aksesNilai_(r, siapa, tulis, tugas, rombel) {
+  const p=siapa.peran||[];
+  if(p.includes('Admin Sistem')||p.includes('Kurikulum'))return true;
+  if(!tulis&&p.includes('Kepala Sekolah'))return true;
+  if(!tulis&&p.includes('Wali Kelas')&&(rombel||baca_('rombel')).some(function(x){return x.hapus!=='1'&&x.id===r.rombelId&&x.tp===r.tp&&x.waliId===siapa.id;}))return true;
+  return p.includes('Guru')&&(tugas||baca_('tugas')).some(function(x){return x.hapus!=='1'&&x.tp===r.tp&&x.sem===r.sem&&x.rombelId===r.rombelId&&x.mapelId===r.mapelId&&x.guruId===siapa.id;});
+}
+function validasiNilai_(rows, siapa) {
+  const tugas=baca_('tugas'), rombel=baca_('rombel'), lama=baca_('nilai'), anggota=baca_('anggota'), ids=new Set();
+  return rows.map(function(r){
+    if(ids.has(r.id))throw Error('ID nilai ganda');ids.add(r.id);
+    if(!r.tp||!r.sem||!r.rombelId||!r.mapelId||r.id!==[r.tp,r.sem,r.rombelId,r.mapelId].join('|'))throw Error('Identitas buku nilai tidak valid');
+    if(!aksesNilai_(r,siapa,true,tugas,rombel))throw Error('Tidak berwenang mengubah buku nilai kelas/mapel ini');
+    const old=lama.find(function(x){return x.id===r.id;});
+    if(old&&(!aksesNilai_(old,siapa,true,tugas,rombel)||['tp','sem','rombelId','mapelId'].some(function(k){return old[k]!==r[k];})))throw Error('Identitas buku nilai tidak boleh berubah');
+    const penugasan=tugas.filter(function(x){return x.hapus!=='1'&&x.tp===r.tp&&x.sem===r.sem&&x.rombelId===r.rombelId&&x.mapelId===r.mapelId;});
+    if(!penugasan.length)throw Error('Pembagian tugas belum tersedia');
+    let d;try{d=JSON.parse(r.data);}catch(e){throw Error('Format nilai tidak valid');}
+    if(!d||!Array.isArray(d.kol)||!d.kol.length||d.kol.length>100||d.kol.some(function(k){return !k||typeof k.n!=='string'||!k.n.trim()||!['SLM','STS','SAS'].includes(k.j);}))throw Error('Kolom penilaian tidak valid');
+    const allowed=new Set(anggota.filter(function(a){return a.tp===r.tp&&a.rombelId===r.rombelId&&a.hapus!=='1';}).map(function(a){return a.siswaId;}));
+    // Pertahankan nilai historis siswa yang pernah tercantum; perubahan baru hanya untuk anggota kelas.
+    let prev={};try{prev=JSON.parse(old&&old.data||'{}')||{};}catch(e){}
+    ['v','desk'].forEach(function(k){
+      if(!d[k]||typeof d[k]!=='object'||Array.isArray(d[k]))throw Error('Isi nilai tidak valid');
+      Object.keys(d[k]).forEach(function(sid){
+        if(!allowed.has(sid)&&JSON.stringify(d[k][sid])!==JSON.stringify((prev[k]||{})[sid]))throw Error('Siswa bukan anggota rombel');
+        if(k==='v'&&(!Array.isArray(d.v[sid])||d.v[sid].some(function(x){return x!==null&&x!==''&&(typeof x!=='number'||!Number.isFinite(x)||x<0||x>100);})))throw Error('Nilai harus 0–100 atau kosong');
+        if(k==='desk'&&typeof d.desk[sid]!=='string')throw Error('Deskripsi tidak valid');
+      });
+    });
+    const o=bersih_(r);o.guruId=penugasan.some(function(x){return x.guruId===r.guruId;})?r.guruId:penugasan[0].guruId;return o;
   });
 }
