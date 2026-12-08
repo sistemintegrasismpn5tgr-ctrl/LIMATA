@@ -152,6 +152,13 @@ VIEWS['admin-center'] = el => {
  if (!adminAsli() || S.as) { el.textContent = 'Akses khusus administrator.'; return; }
  el.innerHTML = '<div class="sheet"><span class="pill">Admin Control Center</span><h2 style="margin:10px 0">Pratinjau seluruh bidang</h2><p class="mut">Pilih peran untuk melihat menu. Mode ini tidak mengubah akun atau mengizinkan penyimpanan.</p><div class="cards" id="adminRoles"></div><p class="note small">BK: catatan kasus rahasia tidak termasuk. Modul yang belum dibangun tetap berupa peta pengembangan.</p></div>';
  const target = el.querySelector('#adminRoles');
+ const summary=document.createElement('div'); summary.className='cards'; summary.style.margin='12px 0';
+ [['Siswa aktif',live('siswa').filter(x=>!x.status||x.status==='Aktif').length],['Akun aktif',(S.d.users||[]).filter(x=>x.aktif!=='0'&&x.peran).length],['Peran tersedia',ADMIN_BIDANG.length],['Pengajuan menunggu',(S.d.pengajuan||[]).filter(x=>x.status==='Menunggu').length]].forEach(([label,n])=>{const c=document.createElement('div');c.className='card';const t=document.createElement('small');t.textContent=label;const v=document.createElement('h2');v.textContent=n;c.append(t,v);summary.append(c);});
+ target.before(summary);
+ const links=document.createElement('div');links.className='btns';links.style.margin='12px 0';
+ [['Pegawai & Akun','pegawai'],['Persetujuan Peran','setuju'],['Pemeliharaan & Backup','sistem'],['Log Aktivitas','log']].forEach(([label,key])=>{const a=document.createElement('a');a.className='btn';a.href='#'+key;a.textContent=label;links.append(a);});target.before(links);
+ const search=document.createElement('input');search.type='search';search.placeholder='Cari bidang atau peran…';search.setAttribute('aria-label','Cari bidang atau peran');search.style.margin='8px 0';target.before(search);
+ search.oninput=()=>{const q=search.value.trim().toLowerCase();Array.from(target.children).forEach(c=>{c.hidden=!c.textContent.toLowerCase().includes(q);c.style.display=c.hidden?'none':'';});};
  ADMIN_BIDANG.forEach(([role,desc]) => {
   const btn=document.createElement('button'); btn.type='button'; btn.className='card tile c-lilac'; btn.style.textAlign='left';
   const title=document.createElement('b'); title.textContent=role; const detail=document.createElement('small'); detail.textContent=desc;
