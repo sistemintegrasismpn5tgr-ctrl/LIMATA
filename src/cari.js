@@ -80,32 +80,58 @@ const CARI_BAGIAN = [
   ['setuju', null, null, 'Persetujuan Peran', 'pengajuan peran setujui']
 ];
 const normCari = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ');
+/* tiap kata dicocokkan dengan awal kata ("eko" tidak cocok dengan "sekolah"); angka boleh di tengah (NISN/NIP) */
+function cocokKata(teks, w) { const n = normCari(teks), tk = n.split(/\s+/); return w.every(a => tk.some(t => t.startsWith(a)) || (/^\d{3,}$/.test(a) && n.replace(/ /g, '').includes(a))); }
 function hasilCari(q) {
   const w = normCari(q).split(/\s+/).filter(Boolean); if (!w.length) return [];
   const kel = {}; let sep = ''; MENU.forEach(m => { if (m.sep) sep = m.sep; else kel[m.k] = sep; });
   const L = MENU.filter(m => m.k && lihatMenu(m) && VIEWS[m.k]).map(m => ({ k: m.k, menu: m.t, kel: kel[m.k], bagian: '', teks: m.t }));
   CARI_BAGIAN.forEach(([k, key, val, bag, kata]) => { const m = MENU.find(x => x.k === k); if (!m || !lihatMenu(m) || !VIEWS[k]) return; L.push({ k, key, val, menu: m.t, kel: kel[k], bagian: bag === m.t ? '' : bag, teks: bag + ' ' + kata }); });
   return L.map(x => { const t = normCari(x.teks + ' ' + x.menu), judul = normCari(x.bagian || x.menu);
-    if (!w.every(a => t.includes(a))) return null;
+    if (!cocokKata(t, w)) return null;
     return Object.assign(x, { skor: (judul.startsWith(w[0]) ? 3 : 0) + (judul.includes(w.join(' ')) ? 2 : 0) + (x.bagian ? 0 : 1) }); })
-    .filter(Boolean).sort((a, b) => b.skor - a.skor).filter((x, i, A) => A.findIndex(y => y.k === x.k && (y.val || '') === (x.val || '')) === i).slice(0, 12);
+    .filter(Boolean).sort((a, b) => b.skor - a.skor).filter((x, i, A) => A.findIndex(y => y.k === x.k && (y.val || '') === (x.val || '')) === i).slice(0, 8);
 }
+/* cari orang: siswa (nama/NISN/NIS) & guru/tendik (nama/NIP) */
+function cariOrang(q) {
+  const w = normCari(q).split(/\s+/).filter(Boolean); if (!w.length || normCari(q).replace(/ /g, '').length < 2) return [];
+  const cocok = t => cocokKata(t, w);
+  const sis = siswaAktifAll().filter(s => cocok(`${s.nama} ${s.nisn || ''} ${s.nis || ''} ${s.kelas || ''}`)).sort(urutNama).slice(0, 8)
+    .map(s => ({ tipe: 'siswa', id: s.id, judul: s.nama, ket: `Siswa · kelas ${s.kelas || '–'}${s.nisn ? ' · NISN ' + s.nisn : ''}` }));
+  const peg = ['Guru', 'Tendik'].flatMap(j => pegawaiP(j).map(g => Object.assign({}, g, { _j: j }))).filter(g => cocok(`${g.nama} ${g.nip || ''}`)).sort(urutNama).slice(0, 8)
+    .map(g => ({ tipe: 'pegawai', id: g.id, jenis: g._j, judul: g.nama, ket: `${g._j === 'Guru' ? 'Guru' : 'Tendik'}${g.nip ? ' · NIP ' + g.nip : ''}${g.status ? ' · ' + g.status : ''}` }));
+  return [...sis, ...peg];
+}
+function infoSiswa(id) {
+  const s = live('siswa').find(x => x.id === id); if (!s) return; const wk = s.kelas ? waliOf(s.kelas) : null, bisaPiket = MENU.some(m => m.k === 'piket' && lihatMenu(m));
+  const baris = [['Kelas', s.kelas], ['NISN', s.nisn], ['NIS', s.nis], ['L/P', s.jk], ['Agama', s.agama], ['Tempat, tgl lahir', [s.tempatLahir, s.tglLahir ? tglID(s.tglLahir) : ''].filter(Boolean).join(', ')], ['Wali kelas', wk && wk.nama], ['Orang tua', s.ortu], ['HP orang tua', s.hpOrtu]].filter(b => b[1]);
+  dialog(`<h2>${esc(s.nama)}</h2><table class="small" style="width:100%">${baris.map(([a, b]) => `<tr><td class="mut" style="width:38%">${a}</td><td><b>${esc(b)}</b></td></tr>`).join('')}</table>
+   <div class="btns" style="justify-content:flex-end;margin-top:12px">${bisaPiket && s.kelas ? '<button class="btn" id="isP">Buka di Dasbor Piket</button>' : ''}<button class="btn pri" id="isX">Tutup</button></div>`, close => {
+    $('#isX').onclick = close;
+    $('#isP') && ($('#isP').onclick = () => { close(); LS.set('pkTab', 'siswa'); LS.set('pkK', s.kelas); LS.set('pkSorot', s.id); if (location.hash.slice(1) === 'piket') render(); else location.hash = 'piket'; });
+  });
+}
+function bukaOrang(x) { const i = $('#cariMenu'); if (i) { i.value = ''; i.blur(); } $('#cariHasil') && ($('#cariHasil').hidden = true); if (x.tipe === 'siswa') infoSiswa(x.id); else formProf(x.id, x.jenis); }
 function bukaHasil(x) { if (x.key) LS.set(x.key, x.val); const i = $('#cariMenu'); if (i) { i.value = ''; i.blur(); } $('#cariHasil') && ($('#cariHasil').hidden = true); if (location.hash.slice(1) === x.k) render(); else location.hash = x.k; }
 function pasangCari() {
   if ($('#cariMenu')) return;
   const box = document.createElement('div'); box.className = 'cari';
-  box.innerHTML = `<input id="cariMenu" type="search" placeholder="Cari menu… (mis. daftar hadir)" autocomplete="off" aria-label="Cari menu"><div id="cariHasil" class="cari-hasil" hidden></div>`;
+  box.innerHTML = `<input id="cariMenu" type="search" placeholder="Cari menu, siswa, guru…" autocomplete="off" aria-label="Cari menu, siswa, atau guru"><div id="cariHasil" class="cari-hasil" hidden></div>`;
   $('#nav').before(box);
   const inp = $('#cariMenu'), out = $('#cariHasil'); let H = [], pil = 0;
-  const tampil = () => { const q = inp.value.trim(); if (!q) { out.hidden = true; return; } H = hasilCari(q); pil = 0;
-    out.innerHTML = H.length ? H.map((x, i) => `<button type="button" data-i="${i}" class="${i === pil ? 'on' : ''}"><b>${esc(x.bagian || x.menu)}</b><span>${esc(x.kel ? x.kel + ' › ' : '')}${esc(x.menu)}${x.bagian ? ' › ' + esc(x.bagian) : ''}</span></button>`).join('')
-      : `<div class="kosong">Tidak ketemu "${esc(q)}". Coba kata lain (mis. <i>surat</i>, <i>nilai</i>, <i>absen</i>), atau menu itu memang bukan untuk peran Anda.</div>`; out.hidden = false; };
+  const tampil = () => { const q = inp.value.trim(); if (!q) { out.hidden = true; return; } const M = hasilCari(q), O = cariOrang(q); H = [...M, ...O]; pil = 0;
+    const btn = (x, i) => x.tipe ? `<button type="button" data-i="${i}" class="${i === pil ? 'on' : ''}"><b>${esc(x.judul)}</b><span>${esc(x.ket)}</span></button>`
+      : `<button type="button" data-i="${i}" class="${i === pil ? 'on' : ''}"><b>${esc(x.bagian || x.menu)}</b><span>${esc(x.kel ? x.kel + ' › ' : '')}${esc(x.menu)}${x.bagian ? ' › ' + esc(x.bagian) : ''}</span></button>`;
+    const grup = (lbl, a, b) => b > a ? `<div class="cari-grup">${lbl}</div>` + H.slice(a, b).map((x, j) => btn(x, a + j)).join('') : '';
+    const nS = O.filter(x => x.tipe === 'siswa').length;
+    out.innerHTML = H.length ? grup('Menu', 0, M.length) + grup('Siswa', M.length, M.length + nS) + grup('Guru & Tendik', M.length + nS, H.length)
+      : `<div class="kosong">Tidak ketemu "${esc(q)}". Coba nama, NISN/NIP, atau kata lain (mis. <i>surat</i>, <i>nilai</i>, <i>absen</i>), atau menu itu memang bukan untuk peran Anda.</div>`; out.hidden = false; };
   const tandai = () => out.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', +b.dataset.i === pil));
   inp.oninput = tampil; inp.onfocus = () => inp.value.trim() && tampil();
   inp.onkeydown = e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!H.length) return; pil = (pil + (e.key === 'ArrowDown' ? 1 : H.length - 1)) % H.length; tandai(); }
-    else if (e.key === 'Enter') { e.preventDefault(); H[pil] && bukaHasil(H[pil]); } else if (e.key === 'Escape') { inp.value = ''; out.hidden = true; inp.blur(); } };
+    else if (e.key === 'Enter') { e.preventDefault(); H[pil] && (H[pil].tipe ? bukaOrang(H[pil]) : bukaHasil(H[pil])); } else if (e.key === 'Escape') { inp.value = ''; out.hidden = true; inp.blur(); } };
   out.onmousedown = e => e.preventDefault();
-  out.onclick = e => { const b = e.target.closest('[data-i]'); if (b) bukaHasil(H[+b.dataset.i]); };
+  out.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { const x = H[+b.dataset.i]; x.tipe ? bukaOrang(x) : bukaHasil(x); } };
   inp.addEventListener('blur', () => setTimeout(() => { out.hidden = true; }, 150));
 }
 document.addEventListener('keydown', e => { if ($('#app') && $('#app').hidden) return; const t = e.target, ketik = t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable);

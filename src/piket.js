@@ -34,14 +34,22 @@ function pkSiswa(el, t, w) {
   const kls = kelasAll(); if (!kls.length) { el.innerHTML = '<p class="mut">Belum ada siswa berkelas.</p>'; return; }
   let k = LS.get('pkK', kls[0]); if (!kls.includes(k)) k = kls[0]; const ss = kelasMap()[k] || [], P = {}; presHari(t).forEach(x => P[x.siswaId] = x);
   const perK = kk => presHari(t).filter(x => x.kelas === kk).length, tb = LS.get('pkTb', '1') === '1';
-  el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px;flex-wrap:wrap"><label class="f">Kelas<select id="pkK">${kls.map(x => `<option value="${esc(x)}" ${x === k ? 'selected' : ''}>${esc(x)}${perK(x) ? ` (${perK(x)} tercatat)` : ''}</option>`).join('')}</select></label>
+  el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px;flex-wrap:wrap"><label class="f">Kelas<select id="pkK">${kls.map(x => `<option value="${esc(x)}" ${x === k ? 'selected' : ''}>${esc(x)}${perK(x) ? ` (${perK(x)} tercatat)` : ''}</option>`).join('')}</select></label><label class="f cari" style="min-width:240px">Cari siswa (semua kelas)<input id="pkCari" type="search" placeholder="ketik nama / NISN" autocomplete="off"><div id="pkHasil" class="cari-hasil" hidden></div></label>
     ${w ? `<label class="small" style="align-self:end"><input type="checkbox" id="pkTb" ${tb ? 'checked' : ''}> Siswa terlambat ikut dicatat ke Tata Tertib (Draft, diverifikasi Kesiswaan)</label>` : ''}</div>
    <p class="small mut">Siswa yang tidak diubah dianggap hadir. Klik status untuk mencatat, klik lagi untuk membatalkan. Tersimpan otomatis.</p>
    <div class="scroll" style="max-height:60vh"><table><thead><tr><th>No</th><th>Nama</th><th>Status</th><th>Jam datang</th><th>Keterangan</th></tr></thead><tbody>
-   ${ss.map((s, i) => { const p = P[s.id] || {}; return `<tr><td>${i + 1}</td><td style="min-width:200px"><b>${esc(s.nama)}</b></td><td style="white-space:nowrap">${ST_SIS.map(([kk, l, c]) => w ? `<button class="chip ${p.status === kk ? 'on' : ''}" data-ps="${s.id}" data-k="${kk}" title="${l}" style="min-width:34px;padding:4px 8px">${kk}</button>` : p.status === kk ? `<span class="tag ${c}">${l}</span>` : '').join(' ')}</td>
+   ${ss.map((s, i) => { const p = P[s.id] || {}; return `<tr data-sr="${s.id}"><td>${i + 1}</td><td style="min-width:200px"><b>${esc(s.nama)}</b></td><td style="white-space:nowrap">${ST_SIS.map(([kk, l, c]) => w ? `<button class="chip ${p.status === kk ? 'on' : ''}" data-ps="${s.id}" data-k="${kk}" title="${l}" style="min-width:34px;padding:4px 8px">${kk}</button>` : p.status === kk ? `<span class="tag ${c}">${l}</span>` : '').join(' ')}</td>
     <td>${w && p.status === 'T' ? `<input data-pj="${s.id}" value="${esc(p.jam)}" placeholder="07.15" style="width:80px;min-height:30px">` : esc(p.jam || '')}</td><td>${w && p.status ? `<input data-pk="${s.id}" value="${esc(p.ket)}" style="width:200px;min-height:30px">` : esc(p.ket || '')}</td></tr>`; }).join('')}</tbody></table></div>
    <p class="small mut" style="margin-top:6px">T = Terlambat · S = Sakit · I = Izin · A = Alpa · D = Dispensasi</p>`;
   $('#pkK').onchange = e => { LS.set('pkK', e.target.value); render(); };
+  { const inp = $('#pkCari'), out = $('#pkHasil'); let L = [];
+    const pilih = s => { LS.set('pkK', s.kelas); LS.set('pkSorot', s.id); render(); };
+    inp.oninput = () => { const q = inp.value.trim(); L = q.replace(/\s/g, '').length < 2 ? [] : cariOrang(q).filter(x => x.tipe === 'siswa').map(x => siswaAktifAll().find(s => s.id === x.id)).filter(s => s && s.kelas);
+      out.innerHTML = L.length ? L.map((s, i) => `<button type="button" data-i="${i}"><b>${esc(s.nama)}</b><span>Kelas ${esc(s.kelas)}${s.nisn ? ' · NISN ' + esc(s.nisn) : ''}</span></button>`).join('') : `<div class="kosong">${q ? 'Tidak ketemu.' : ''}</div>`; out.hidden = !q; };
+    inp.onkeydown = e => { if (e.key === 'Enter' && L[0]) { e.preventDefault(); pilih(L[0]); } if (e.key === 'Escape') { inp.value = ''; out.hidden = true; } };
+    out.onmousedown = e => e.preventDefault(); out.onclick = e => { const b = e.target.closest('[data-i]'); if (b) pilih(L[+b.dataset.i]); };
+    inp.addEventListener('blur', () => setTimeout(() => out.hidden = true, 150)); }
+  { const sid = LS.get('pkSorot', ''); if (sid) { LS.set('pkSorot', ''); const tr = el.querySelector(`tr[data-sr="${CSS.escape(sid)}"]`); if (tr) { tr.style.background = '#fff4c2'; setTimeout(() => tr.scrollIntoView({ block: 'center' }), 50); setTimeout(() => tr.style.background = '', 4000); } } }
   if (!w) return;
   $('#pkTb').onchange = e => LS.set('pkTb', e.target.checked ? '1' : '0');
   const id = sid => t + '|' + sid, simpan = (sid, o, lbl) => { const lama = P[sid] || { id: id(sid), tanggal: t, siswaId: sid, kelas: k, jam: '', ket: '' }; upsertLocal('presensi', [Object.assign({}, lama, o, { pencatat: S.nama })], { undoLabel: lbl }); };
