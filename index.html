@@ -3182,10 +3182,12 @@ const kodeSaja = k => String(k).split('–')[0].trim();
 function nomorBerikut(kode, tgl) { const th = String(tgl || todayISO()).slice(0, 4), keluar = live('suratTU').filter(x => x.arah === 'Keluar' && String(x.tanggal).startsWith(th));
   const urut = keluar.reduce((m, x) => { const a = String(x.nomor).match(/\/(\d{1,4})\//); return a ? Math.max(m, +a[1]) : m; }, 0) + 1, d = new Date((tgl || todayISO()) + 'T00:00:00');
   return NOMOR().format.replace('{kode}', kodeSaja(kode)).replace('{urut}', String(urut).padStart(3, '0')).replace('{tahun}', th).replace('{bulan}', ROM_BLN[d.getMonth()]); }
-async function catatSuratKeluar(nomor, tgl, pihak, perihal) {
+/* kode diisi → nomor diambil terpusat di server (anti nomor ganda); tanpa kode → nomor manual dicatat apa adanya */
+async function catatSuratKeluar(nomor, tgl, pihak, perihal, kode, kategori) {
+  if (kode && typeof ambilNomor === 'function') return await ambilNomor({ kode, tanggal: tgl, pihak, perihal, kategori: kategori || 'umum', modul: 'layanan-tu' });
   const row = { id: 'sur' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), arah: 'Keluar', tanggal: tgl, nomor, pihak, perihal, status: 'Selesai' };
   if (S.as) { toast('Mode pratinjau: tidak disimpan'); return null; }
-  const r = await api('simpanSuratTU', { surat: row }); if (!r.ok) throw Error(r.error); S.d.suratTU = S.d.suratTU || []; S.d.suratTU.push(row); return row; }
+  const r = await api('simpanSuratTU', { surat: row }); if (!r.ok) throw Error(r.error); S.d.suratTU = S.d.suratTU || []; S.d.suratTU.push(row); return nomor; }
 const tuBoleh = () => isAdmin() || has('TU', 'Kepala Sekolah');
 
 VIEWS.tu = el => {
@@ -3207,8 +3209,8 @@ function tuNomor(el) {
   if (!w) return;
   const upd = () => { $('#nkN').textContent = nomorBerikut($('#nkK').value, $('#nkD').value); };
   $('#nkK').onchange = () => { LS.set('nkK', $('#nkK').value); upd(); }; $('#nkD').onchange = upd;
-  $('#nkGo').onclick = async () => { const p = $('#nkP').value.trim(), h = $('#nkH').value.trim(); if (!p || !h) { toast('Isi tujuan dan perihal'); return; } const n = nomorBerikut($('#nkK').value, $('#nkD').value);
-    try { await catatSuratKeluar(n, $('#nkD').value || todayISO(), p, h); render(); dialog(`<h2>Nomor surat</h2><p style="font-size:1.4rem"><b>${esc(n)}</b></p><p class="small mut">Sudah tercatat di Register Surat.</p><div class="btns" style="justify-content:flex-end"><button class="btn" id="nkC">Salin</button><button class="btn pri" id="nkOk">Tutup</button></div>`, close => { $('#nkOk').onclick = close; $('#nkC').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(n); toast('Disalin', true); }; }); } catch (e) { toast('Gagal: ' + e.message); } };
+  $('#nkGo').onclick = async () => { const p = $('#nkP').value.trim(), h = $('#nkH').value.trim(); if (!p || !h) { toast('Isi tujuan dan perihal'); return; } let n = nomorBerikut($('#nkK').value, $('#nkD').value);
+    try { n = await catatSuratKeluar(n, $('#nkD').value || todayISO(), p, h, $('#nkK').value) || n; render(); dialog(`<h2>Nomor surat</h2><p style="font-size:1.4rem"><b>${esc(n)}</b></p><p class="small mut">Sudah tercatat di Register Surat.</p><div class="btns" style="justify-content:flex-end"><button class="btn" id="nkC">Salin</button><button class="btn pri" id="nkOk">Tutup</button></div>`, close => { $('#nkOk').onclick = close; $('#nkC').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(n); toast('Disalin', true); }; }); } catch (e) { toast('Gagal: ' + e.message); } };
   $('#nkS').onclick = () => { upsertLocal('config', [{ id: 'nomorSurat', value: JSON.stringify({ format: $('#nkF').value.trim() || NOMOR_DEF.format, kode: $('#nkL').value.split('\n').map(x => x.trim()).filter(Boolean) }) }], { undoLabel: 'ubah format nomor surat' }); render(); toast('Tersimpan', true); };
 }
 /* ---------- disposisi ---------- */
@@ -3262,7 +3264,7 @@ async function ambilNomorDialog(judul, pihak, perihal, lanjut) {
   dialog(`<h2>${esc(judul)}</h2><div class="grid2" style="gap:10px"><label class="f">Kode klasifikasi<select id="anK" ${bisa ? '' : 'disabled'}>${optHtml(N.kode, LS.get('nkK', N.kode[0]))}</select></label><label class="f">Nomor surat<input id="anN" value="${bisa ? esc(nomorBerikut(LS.get('nkK', N.kode[0]))) : ''}" placeholder="isi manual"></label></div>
    <p class="small mut">${bisa ? 'Nomor otomatis akan dicatat ke Register Surat (keluar). Boleh diganti manual.' : 'Akun ini tidak membuka Register Surat; isi nomor manual.'}</p><div class="btns" style="justify-content:flex-end"><button class="btn" id="anX">Batal</button><button class="btn pri" id="anOk">Buat surat</button></div>`, close => {
     $('#anX').onclick = close; $('#anK').onchange = () => { $('#anN').value = nomorBerikut($('#anK').value); };
-    $('#anOk').onclick = async () => { const n = $('#anN').value.trim(); close(); if (bisa && n) { try { await catatSuratKeluar(n, todayISO(), pihak, perihal); } catch (e) { toast('Nomor tidak tercatat: ' + e.message); } } lanjut(n); }; }); }
+    $('#anOk').onclick = async () => { let n = $('#anN').value.trim(); const kode = $('#anK').value, otomatis = n === nomorBerikut(kode); close(); if (bisa && n) { try { n = await catatSuratKeluar(n, todayISO(), pihak, perihal, otomatis ? kode : '', 'siswa') || n; } catch (e) { toast('Nomor tidak tercatat: ' + e.message); } } lanjut(n); }; }); }
 function suratPindah(m) { const s = live('siswa').find(z => z.id === m.siswaId) || {};
   ambilNomorDialog('Surat keterangan pindah', m.sekolah || 'Orang tua/wali', 'Surat keterangan pindah ' + s.nama, n => {
     if (n) upsertLocal('mutasi', [Object.assign({}, m, { nomorSurat: n })], { undoLabel: 'nomor surat pindah' });

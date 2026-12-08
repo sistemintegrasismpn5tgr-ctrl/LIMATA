@@ -28,7 +28,7 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Format resmi dokumen (surat tugas, SKUMPTK, SKL, dll.) masih DRAF — tinggal diubah di menu Template bila sekolah memberi format.
 - Kolom "Susunan kolom" template untuk dokumen tabel (daftar hadir, laporan) masih tetap di kode; template mengatur teks/kertas/huruf/penandatangan.
 - Arsip digital berkas (unggah PDF/scan) belum ada — butuh penyimpanan Drive & kuota; saat ini arsip = register + status.
-- Perpindahan nomor surat lama di modul TU lama (`catatSuratKeluar`) ke `ambilNomorSurat` (server) — modul baru sudah memakai server; modul lama masih menghitung di klien lalu `simpanSuratTU` (server menolak nomor ganda).
+- Nomor surat di Layanan TU lama kini juga diambil terpusat di server (nomor manual yang diketik sendiri tetap dicatat apa adanya, server menolak nomor ganda).
 - Optimasi lanjutan: `getAll` masih mengirim semua tabel sekaligus; rencana: lazy-load tabel besar per menu + cache per peran.
 - Uji perangkat seluler menyeluruh untuk menu TU baru (tata letak dasar responsif sudah ikut gaya lama).
 - Gerbang launching di `docs/PETA-KELAYAKAN.md` masih terbuka.
