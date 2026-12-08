@@ -207,7 +207,7 @@ function handle_(p) {
         return out_({ ok: true });
       }
       case 'putusPengajuan': {
-        if (!punya('Kepala Sekolah') && !admin) throw new Error('Hanya Kepala Sekolah atau Admin Sistem');
+        if (!punya('Kepala Sekolah')) throw new Error('Hanya Kepala Sekolah');
         const r = withLock_(function () { return putus_(p.id, p.setuju === true, siapa, admin); });
         return out_({ ok: true, status: r });
       }
@@ -308,7 +308,7 @@ function simpanPegawai_(list, siapa, admin, batch) {
       const lama = peranOf_(u), langsung = [];
       mau.forEach(function (r) {
         if (lama.indexOf(r) >= 0) { langsung.push(r); return; }
-        if (!admin && (SENSITIF.indexOf(r) >= 0 || u.id === siapa.id)) {
+        if (SENSITIF.indexOf(r) >= 0 || u.id === siapa.id) {
           if (!antre.some(function (q) { return q.userId === u.id && q.peran === r; })) {
             const q = { id: 'q' + Utilities.getUuid().slice(0, 8), userId: u.id, peran: r, alasan: String(g.alasan || ''), status: 'Menunggu', pengaju: siapa.nama, pemutus: '' };
             upsert_('pengajuan', [q], siapa.nama); antre.push(q); diajukan.push(u.nama + ' → ' + r);
@@ -318,7 +318,7 @@ function simpanPegawai_(list, siapa, admin, batch) {
       if (lama.indexOf('Admin Sistem') >= 0 && langsung.indexOf('Admin Sistem') < 0 && jumlahAdmin_(ada) <= 1) throw new Error('Tidak bisa mencabut Admin Sistem terakhir');
       u.peran = langsung.join(', ');
     }
-    if (!u.pinHash && peranOf_(u).length) { const pin = pinAcak_(); u.pinHash = hash_(u.id, pin); pins.push({ id: u.id, nama: u.nama, pin: pin }); }
+    if (!u.pinHash && (peranOf_(u).length || antre.some(function(q) { return q.userId === u.id; }))) { const pin = pinAcak_(); u.pinHash = hash_(u.id, pin); pins.push({ id: u.id, nama: u.nama, pin: pin }); }
     upsert_('users', [u], siapa.nama);
   });
   catat_(siapa.nama, 'simpan pegawai/akun', list.length + ' orang' + (diajukan.length ? '; diajukan: ' + diajukan.join('; ') : ''));
@@ -356,7 +356,7 @@ function resetPin_(id, oleh) {
 function putus_(id, setuju, siapa, admin) {
   const q = baca_('pengajuan').filter(function (x) { return x.id === id && x.status === 'Menunggu'; })[0];
   if (!q) throw new Error('Pengajuan tidak ditemukan atau sudah diputuskan');
-  if (!admin && (q.userId === siapa.id || norm_(q.pengaju) === norm_(siapa.nama))) throw new Error('Pengajuan ini harus diputuskan Kepala Sekolah lain (Anda pengaju atau pemilik akun)');
+  if (q.userId === siapa.id || norm_(q.pengaju) === norm_(siapa.nama)) throw new Error('Pengajuan ini harus diputuskan Kepala Sekolah lain (Anda pengaju atau pemilik akun)');
   q.status = setuju ? 'Disetujui' : 'Ditolak'; q.pemutus = siapa.nama;
   upsert_('pengajuan', [q], siapa.nama);
   if (setuju) {
