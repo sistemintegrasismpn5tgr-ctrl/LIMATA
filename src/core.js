@@ -117,7 +117,7 @@ $('#fLogin').onsubmit = async e => {
   const user = $('#iUser').value, pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
   if (!S.url) { $('#loginMsg').textContent = 'Isi alamat server.'; return; }
   if (!user || !pin) { if (!user && url) await loadNama(); $('#loginMsg').textContent = !user ? 'Pilih nama Anda.' : 'Isi PIN.'; return; }
-  try { $('#loginMsg').textContent = 'Memuat…'; await doLogin(user, pin, true); LS.set('auth', $('#iRem').checked ? { user, pin } : { user }); startApp(); jagaDiam(!$('#iRem').checked); }
+  try { $('#loginMsg').textContent = 'Memuat…'; await doLogin(user, pin, true); LS.set('auth', $('#iRem').checked ? { user } : {}); $('#iPin').value=''; startApp(); jagaDiam(true); }
   catch (er) { $('#loginMsg').textContent = /Terlalu/.test(er.message) ? er.message : /PIN|Nama/.test(er.message) ? 'Nama atau PIN salah. Setelah 5 kali salah, akun dikunci 15 menit.' : 'Gagal: ' + er.message; }
 };
 $('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; LS.set('auth', { user: S.user }); location.reload(); };
@@ -125,6 +125,6 @@ $('#reloadBtn').onclick = async () => { try { await reloadData(); toast('Data te
 $('#undoBtn').onclick = doUndo; $('#toastBtn').onclick = doUndo;
 $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').classList.remove('show'); });
 
-/* keluar otomatis setelah 30 menit tidak ada aktivitas (bila tidak memilih 'Ingat saya') */
+/* keluar otomatis setelah 30 menit tidak ada aktivitas untuk seluruh akun */
 function jagaDiam(aktif) { if (!aktif) return; let t = Date.now(); ['click', 'keydown', 'touchstart', 'scroll'].forEach(ev => addEventListener(ev, () => t = Date.now(), { passive: true }));
-  setInterval(async () => { if (Date.now() - t > 30 * 60000) { try { await flush(); } catch (e) { } if (!pending()) { LS.set('auth', { user: S.user }); location.reload(); } } }, 60000); }
+  setInterval(async () => { if (Date.now() - t > 30 * 60000) { try { await flush(); } catch (e) { } if (!pending() || LS.set(qKey(), Q)) { S.pin=''; S.d=null; location.reload(); } else { toast('Antrean belum aman disimpan. Segera selesaikan sinkronisasi sebelum meninggalkan perangkat.'); } } }, 60000); }

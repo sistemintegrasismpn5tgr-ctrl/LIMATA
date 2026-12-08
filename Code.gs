@@ -142,10 +142,14 @@ function handle_(p) {
       const list = baca_('users').filter(function (u) { return u.aktif !== '0' && peranOf_(u).length; }).map(function (u) { return u.nama; }).sort();
       return out_({ ok: true, nama: list });
     }
-    if (terkunci_(p.user)) return out_({ ok: false, error: 'Terlalu banyak PIN salah. Coba lagi 15 menit lagi.' });
-    const siapa = siapa_(p.user, p.pin);
-    if (!siapa) { gagalMasuk_(p.user); return out_({ ok: false, error: 'Nama atau PIN salah' }); }
-    gagalMasuk_(p.user, true);
+    const auth = withLock_(function(){
+      if (terkunci_(p.user)) return {error:'Terlalu banyak PIN salah. Coba lagi 15 menit lagi.'};
+      const u=siapa_(p.user,p.pin);
+      if(!u){gagalMasuk_(p.user);return {error:'Nama atau PIN salah'};}
+      gagalMasuk_(p.user,true);return {user:u};
+    });
+    if(!auth.user)return out_({ok:false,error:auth.error});
+    const siapa=auth.user;
     if (p.action === 'getAll' && p.masuk) catat_(siapa.nama, 'masuk', String(p.perangkat || '').slice(0, 120));
     const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
     const admin = punya('Admin Sistem');
@@ -198,7 +202,7 @@ function handle_(p) {
       }
       case 'gantiPin': {
         const baru = String(p.baru || '');
-        if (!/^\d{6,8}$/.test(baru)) throw new Error('PIN baru harus 6–8 angka');
+        if (!pinLayak_(baru)) throw new Error('PIN harus 6–8 angka dan bukan kombinasi mudah ditebak');
         if (siapa.utama) { PropertiesService.getScriptProperties().setProperty('PIN_ADMIN', baru); catat_(siapa.nama, 'ganti PIN utama', ''); return out_({ ok: true }); }
         withLock_(function () {
           const u = baca_('users').filter(function (x) { return x.id === siapa.id; })[0];
@@ -637,4 +641,8 @@ function validasiKas_(rows, siapa) {
     if(o.arah==='Saldo awal'&&rows.some(function(x){return x.id!==o.id&&x.hapus!=='1'&&x.status!=='Ditolak'&&x.arah==='Saldo awal'&&x.dana===o.dana;}))throw Error('Saldo awal ganda dalam impor');
     return o;
   });
+}
+
+function pinLayak_(p) {
+  return /^\d{6,8}$/.test(p) && !/^(\d)\1+$/.test(p) && !'01234567890123456789'.includes(p) && !'98765432109876543210'.includes(p) && !['121212','123123','112233','123321','654321','000000'].includes(p);
 }

@@ -230,7 +230,7 @@ th{background:#f7f9f7}tr.click:hover td{background:#f1f7f2}
    <label class="f" id="lUrl" hidden>Alamat server (URL Apps Script)<input id="iUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
    <label class="f">Nama<select id="iUser"><option value="">Memuat daftar nama…</option></select></label>
    <label class="f">PIN<span class="pw"><input id="iPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN dari Admin Sistem"><button type="button" class="eye" aria-label="Tampilkan PIN">Lihat</button></span></label>
-   <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="iRem" checked style="min-height:0;width:18px;height:18px"> Ingat saya di perangkat ini</label>
+   <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="iRem" checked style="min-height:0;width:18px;height:18px"> Ingat nama saja (PIN tidak disimpan)</label>
    <button class="btn pri" style="justify-content:center">Masuk</button>
    <p id="loginMsg" class="small" style="color:var(--bad);margin:0;min-height:1.2em"></p>
   </form>
@@ -372,7 +372,7 @@ $('#fLogin').onsubmit = async e => {
   const user = $('#iUser').value, pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
   if (!S.url) { $('#loginMsg').textContent = 'Isi alamat server.'; return; }
   if (!user || !pin) { if (!user && url) await loadNama(); $('#loginMsg').textContent = !user ? 'Pilih nama Anda.' : 'Isi PIN.'; return; }
-  try { $('#loginMsg').textContent = 'Memuat…'; await doLogin(user, pin, true); LS.set('auth', $('#iRem').checked ? { user, pin } : { user }); startApp(); jagaDiam(!$('#iRem').checked); }
+  try { $('#loginMsg').textContent = 'Memuat…'; await doLogin(user, pin, true); LS.set('auth', $('#iRem').checked ? { user } : {}); $('#iPin').value=''; startApp(); jagaDiam(true); }
   catch (er) { $('#loginMsg').textContent = /Terlalu/.test(er.message) ? er.message : /PIN|Nama/.test(er.message) ? 'Nama atau PIN salah. Setelah 5 kali salah, akun dikunci 15 menit.' : 'Gagal: ' + er.message; }
 };
 $('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; LS.set('auth', { user: S.user }); location.reload(); };
@@ -380,9 +380,9 @@ $('#reloadBtn').onclick = async () => { try { await reloadData(); toast('Data te
 $('#undoBtn').onclick = doUndo; $('#toastBtn').onclick = doUndo;
 $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').classList.remove('show'); });
 
-/* keluar otomatis setelah 30 menit tidak ada aktivitas (bila tidak memilih 'Ingat saya') */
+/* keluar otomatis setelah 30 menit tidak ada aktivitas untuk seluruh akun */
 function jagaDiam(aktif) { if (!aktif) return; let t = Date.now(); ['click', 'keydown', 'touchstart', 'scroll'].forEach(ev => addEventListener(ev, () => t = Date.now(), { passive: true }));
-  setInterval(async () => { if (Date.now() - t > 30 * 60000) { try { await flush(); } catch (e) { } if (!pending()) { LS.set('auth', { user: S.user }); location.reload(); } } }, 60000); }
+  setInterval(async () => { if (Date.now() - t > 30 * 60000) { try { await flush(); } catch (e) { } if (!pending() || LS.set(qKey(), Q)) { S.pin=''; S.d=null; location.reload(); } else { toast('Antrean belum aman disimpan. Segera selesaikan sinkronisasi sebelum meninggalkan perangkat.'); } } }, 60000); }
 /* ===== Menu (muncul sesuai peran) ===== */
 const SEMUA = PERAN;
 const MENU = [
@@ -3785,13 +3785,14 @@ VIEWS.akun = el => {
   el.innerHTML = `<div class="sheet" style="max-width:560px"><span class="pill">Akun saya</span><p><b>${esc(S.nama)}</b></p><div class="chips" style="margin-bottom:10px">${S.peran.map(r => `<span class="tag">${esc(r)}</span>`).join('')}${q.map(x => `<span class="tag wait">${esc(x.peran)} · menunggu persetujuan</span>`).join('')}</div>
    <p class="small mut">Menu di samping muncul sesuai peran Anda. Bila tugas Anda memerlukan peran lain, hubungi Admin Sistem.</p>
    <h3 style="margin:16px 0 8px">Ganti PIN</h3><form id="pinF" class="row" style="flex-direction:column;align-items:stretch;max-width:320px"><label class="f">PIN baru (6–8 angka)<span class="pw"><input id="pin1" type="password" inputmode="numeric" autocomplete="new-password"><button type="button" class="eye">Lihat</button></span></label><label class="f">Ulangi PIN baru<input id="pin2" type="password" inputmode="numeric" autocomplete="new-password"></label><button class="btn pri">Simpan PIN</button></form></div>`;
-  $('#pinF').onsubmit = async e => { e.preventDefault(); const a = $('#pin1').value.trim(), b = $('#pin2').value.trim(); if (!/^\d{6,8}$/.test(a)) { toast('PIN harus 6–8 angka'); return; } if (a !== b) { toast('Ulangan PIN tidak sama'); return; } try { const r = await api('gantiPin', { baru: a }); if (!r.ok) throw new Error(r.error); S.pin = a; const au = LS.get('auth', {}); if (au.pin) LS.set('auth', { user: S.user, pin: a }); toast('PIN berhasil diganti'); $('#pinF').reset(); } catch (er) { toast('Gagal: ' + er.message); } };
+  $('#pinF').onsubmit = async e => { e.preventDefault(); const a = $('#pin1').value.trim(), b = $('#pin2').value.trim(); if (!/^\d{6,8}$/.test(a)) { toast('PIN harus 6–8 angka'); return; } if (a !== b) { toast('Ulangan PIN tidak sama'); return; } try { const r = await api('gantiPin', { baru: a }); if (!r.ok) throw new Error(r.error); S.pin = a; const au = LS.get('auth', {}); LS.set('auth', au.user ? { user: au.user } : {}); toast('PIN berhasil diganti'); $('#pinF').reset(); } catch (er) { toast('Gagal: ' + er.message); } };
 };
 
 /* ===== Mulai ===== */
 (async () => {
   const au = LS.get('auth', {});
-  if (S.url && au.user && au.pin) { try { await doLogin(au.user, au.pin); startApp(); return; } catch (e) { } }
+  // Hapus PIN yang tersimpan dari versi lama; pengguna wajib memasukkan PIN kembali.
+  LS.set('auth', au.user ? { user: au.user } : {});
   $('#login').hidden = false; loadNama();
 })();
 /* ===== CARI MENU: ketik apa yang dicari, langsung tahu letaknya & bisa dibuka ===== */
