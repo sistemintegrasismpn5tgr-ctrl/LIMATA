@@ -60,6 +60,12 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - **Profil digital pegawai**: identitas, tugas mengajar & tambahan, ketidakhadiran, rekap, cuti, pengingat, dokumen; tautan ubah data & personal record.
 - `docs/PETA-KELAYAKAN.md` diberi tabel pembaruan per peran (yang sudah & yang masih terbuka).
 
+### Tahap 10 — Pengujian & kesiapan launching ✅ (otomatis) / ⏳ (bersama sekolah)
+- **`tests/peran.cjs`** (baru, ikut CI): menjalankan Code.gs asli di tiruan Apps Script; membuat 1 akun per peran (17 peran, peran sensitif disetujui KS kedua), lalu menguji **986 pemeriksaan**: hak tulis setiap tabel × peran sesuai matriks, tabel rahasia (gaji, kas, isi BK, dokumen pribadi) hanya terbaca peran berhak, fileId dokumen tidak pernah terkirim. Hasil: lulus.
+- `tests/regression.cjs` ditambah: subbidang TU, gaji (final/koreksi/finalisasi KS), cuti mandiri, formula injection, lazy `ambil_`, akses dokumen, transisi Smart Workflow.
+- Uji E2E emulator (di luar repo) diulang setelah semua tahap: alur TU, kepegawaian, gaji, persuratan, Dapodik, template, dokumen, workflow, notifikasi, menu builder, pemulihan, kesehatan, profil, responsif 390/820 px — tanpa galat JS.
+- Gerbang yang masih perlu sekolah: UAT dengan data simulasi, panduan/SOP disetujui, persetujuan launching, aktivasi izin Drive, penugasan subbidang TU, format resmi dokumen.
+
 ## Sesi 9 Des 2026 — Tata Usaha (instruksi lanjutan)
 
 ### Selesai (kode tersimpan & teruji E2E dengan data fiktif)

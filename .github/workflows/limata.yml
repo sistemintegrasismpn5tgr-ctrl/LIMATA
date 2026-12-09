@@ -21,6 +21,7 @@ jobs:
         run: |
           node -e "new Function(require('fs').readFileSync('Code.gs','utf8'))"
           node tests/regression.cjs
+          node tests/peran.cjs
           sh build.sh
           git diff --exit-code -- index.html
   deploy:
