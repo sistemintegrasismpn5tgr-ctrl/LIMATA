@@ -55,6 +55,11 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Audit otomatis semua menu untuk 4 peran (Admin, Koordinator TU, Kepala Sekolah, Guru) pada lebar 390 px (HP) & 820 px (tablet): **tidak ada halaman yang meluber mendatar, tidak ada galat JS**. Dasbor TU yang sempat meluber sudah dibungkus gulir.
 - Tombol **☰ Menu** di HP/tablet membuka daftar semua menu per kelompok (strip menu mendatar tetap ada). Dialog menyesuaikan lebar layar; tombol ≥39 px.
 
+### Tahap 9 — Audit PETA-KELAYAKAN & Digital Profile ✅ (sebagian)
+- **Profil digital siswa** (dari pencarian): biodata ringkas sesuai hak akses, wali, kehadiran harian & per jam, tatib & poin, prestasi, ekskul, mutasi, surat, dokumen; cetak; tautan piket & buku induk. Catatan BK tidak ditampilkan.
+- **Profil digital pegawai**: identitas, tugas mengajar & tambahan, ketidakhadiran, rekap, cuti, pengingat, dokumen; tautan ubah data & personal record.
+- `docs/PETA-KELAYAKAN.md` diberi tabel pembaruan per peran (yang sudah & yang masih terbuka).
+
 ## Sesi 9 Des 2026 — Tata Usaha (instruksi lanjutan)
 
 ### Selesai (kode tersimpan & teruji E2E dengan data fiktif)

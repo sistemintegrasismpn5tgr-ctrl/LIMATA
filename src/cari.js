@@ -136,7 +136,7 @@ function infoSiswa(id) {
     $('#isP') && ($('#isP').onclick = () => { close(); LS.set('pkTab', 'siswa'); LS.set('pkK', s.kelas); LS.set('pkSorot', s.id); if (location.hash.slice(1) === 'piket') render(); else location.hash = 'piket'; });
   });
 }
-function bukaOrang(x) { const i = $('#cariMenu'); if (i) { i.value = ''; i.blur(); } $('#cariHasil') && ($('#cariHasil').hidden = true); if (x.tipe === 'siswa') infoSiswa(x.id); else formProf(x.id, x.jenis); }
+function bukaOrang(x) { const i = $('#cariMenu'); if (i) { i.value = ''; i.blur(); } $('#cariHasil') && ($('#cariHasil').hidden = true); if (x.tipe === 'siswa') profilSiswa(x.id); else profilPegawai(x.id); }
 function bukaHasil(x) { if (x.key) LS.set(x.key, x.val); const i = $('#cariMenu'); if (i) { i.value = ''; i.blur(); } $('#cariHasil') && ($('#cariHasil').hidden = true); if (location.hash.slice(1) === x.k) render(); else location.hash = x.k; }
 function pasangCari() {
   if ($('#cariMenu')) return;

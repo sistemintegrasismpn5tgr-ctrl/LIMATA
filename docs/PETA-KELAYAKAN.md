@@ -38,3 +38,18 @@ Acuan awal pengembangan, bukan hasil UAT. Rancangan awal tetap menjadi target mi
 ## Target lintas bidang
 
 Student/Employee/Asset Digital Profile, Smart Scheduler, Smart Workflow, Smart Notification, Smart Print, Document Center, SOP Center, Dynamic Menu Builder. Lengkapi katalog granular dari master blueprint, jangan menganggap ringkasan ini sebagai pengganti rancangan lengkap.
+
+## Pembaruan 9 Des 2026 (hasil audit & penyempurnaan)
+
+| Kode | Sudah ditambahkan | Masih terbuka |
+|---|---|---|
+| ADM | Dynamic Menu Builder, matriks akses (tulis × peran + baca khusus, Excel), pemulihan dengan simulasi, kesehatan sistem, log audit berhalaman, uji akses 17 peran otomatis | UAT Admin |
+| KS | Kotak persetujuan lintas bidang (Smart Workflow + tautan cuti/gaji/surat Humas/peran), finalisasi gaji, lonceng pemberitahuan | KPI & rencana strategis, evaluasi program |
+| TU | Arsip digital (Document Center), layanan permohonan (Smart Workflow), template berversi DRAF/Resmi + kolom dinamis, register legalisasi, kepegawaian, gaji, adm. kesiswaan TU, operator Dapodik, nomor surat terpusat | Format resmi dokumen dari sekolah; aktivasi izin Drive |
+| KES/WK | Profil digital siswa (kehadiran, tatib, prestasi, ekskul, mutasi, surat, dokumen) | MPLS, distribusi kelas, komunikasi orang tua |
+| SAR | Pengajuan pengadaan/perbaikan berjenjang (Sarpras → Bendahara → KS) | Stok opname, KIB lengkap |
+| GR | Kepegawaian Saya (cuti, rekap, slip final, unggah berkas), profil digital pegawai, pengajuan | Remedial, penguncian nilai |
+| Lintas bidang | Smart Notification, Smart Workflow, Document Center, Dynamic Menu Builder, Student/Employee Digital Profile, lazy loading + cache server | Smart Scheduler lanjutan, SOP Center lintas bidang (SOP Humas sudah ada), Asset Digital Profile |
+
+Gerbang launching yang kini punya alat uji: uji akses peran di server (otomatis, `tests/regression.cjs` + uji 17 peran), backup terpisah & simulasi pemulihan (menu Pemulihan data), uji cetak F4/A4 (pratinjau = cetak), uji HP/tablet (audit lebar layar). Gerbang tetap belum dicentang sampai diuji bersama sekolah dengan data simulasi.
+
