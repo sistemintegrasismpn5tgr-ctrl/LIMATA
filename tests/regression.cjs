@@ -166,4 +166,12 @@ const kb=g.slice(g.indexOf('function keBaris_'),g.indexOf('\n',g.indexOf('functi
 assert.equal(kc.keBaris_('x',{id:'1',a:'=IMPORTXML(1)'})[1],"'=IMPORTXML(1)");
 assert.equal(kc.keBaris_('x',{id:'1',a:'-5'})[1],'-5');
 
+/* lazy loading: ambil_ hanya membaca tabel yang diminta */
+{ const dibaca=[];const asli=ctx.baca_;ctx.baca_=t=>{dibaca.push(t);return asli(t);};
+  const d=ctx.ambil_(tu('g1',['Guru']),['rapat']);
+  assert.equal(JSON.stringify(Object.keys(d)),'["rapat"]');
+  assert.ok(!dibaca.includes('gaji')&&!dibaca.includes('nilai')&&!dibaca.includes('jurnal'));
+  assert.ok(ctx.daftarAmbil_.includes('gaji')&&ctx.daftarAmbil_.length>50);
+  ctx.baca_=asli; }
+
 (async()=>{let response={ok:false,error:'denied'};const q=vm.createContext({S:{as:''},Q:{siswa:{a:{id:'a'}}},flushing:false,setSync:()=>{},scheduleFlush:()=>{},toast:()=>{},LS:{set:()=>true},qKey:()=>'',pending:()=>1,api:async()=>response});vm.runInContext(c.slice(c.indexOf('async function flush()'),c.indexOf('function setSync(')),q);await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:0};await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:1};await q.flush();assert.equal(Object.keys(q.Q.siswa).length,0);console.log('107 pemeriksaan regresi: lulus');})().catch(e=>{console.error(e);process.exitCode=1});

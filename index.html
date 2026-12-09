@@ -364,12 +364,37 @@ async function loadNama() {
   try { const r = await api('daftarNama'); const saved = LS.get('auth', {}).user; sel.innerHTML = '<option value="">— pilih nama —</option>' + r.nama.map(n => `<option ${n === saved ? 'selected' : ''}>${esc(n)}</option>`).join('') + `<option ${saved === ADMIN_UTAMA ? 'selected' : ''}>${ADMIN_UTAMA}</option>`; }
   catch (e) { sel.innerHTML = '<option value="">Server tidak terjangkau</option>'; $('#loginMsg').textContent = 'Tidak bisa terhubung ke server. Periksa internet atau alamat server.'; $('#lUrl').hidden = false; }
 }
+/* ===== Lazy loading per modul: saat masuk hanya data inti; tabel lain diambil otomatis saat pertama dipakai menu ===== */
+const BELUM = new WeakSet(); let ANTRI_MUAT = new Set(), tMuat = null, MUAT_JALAN = 0;
+function terapkanQ(t) { const L = S.d[t]; if (!Q[t] || !Array.isArray(L)) return; for (const id in Q[t]) { const row = Q[t][id], i = L.findIndex(x => x.id === id); if (i >= 0) L[i] = row; else L.push(row); } }
+function bungkusData(raw, tersedia) {
+  S.tersedia = new Set(tersedia || []); S.raw = raw;
+  return new Proxy(raw, {
+    get(o, k) { if (typeof k === 'string' && !(k in o) && S.tersedia.has(k)) { o[k] = []; BELUM.add(o[k]); antriMuat(k); } return o[k]; },
+    has(o, k) { return k in o || S.tersedia.has(k); }
+  });
+}
+function antriMuat(t) { ANTRI_MUAT.add(t); clearTimeout(tMuat); tMuat = setTimeout(muatAntrian, 20); }
+function gabungMuat(data, T) { T.forEach(t => { const srv = data[t] || [], lokal = (S.raw && S.raw[t]) || [], ada = new Set(srv.map(x => x.id)); S.d[t] = srv.concat(lokal.filter(x => !ada.has(x.id))); terapkanQ(t); }); }
+/* untuk backup/ekspor lengkap: pastikan semua tabel yang boleh dibaca sudah dimuat (batch per 25 tabel) */
+async function muatSemua() { if (!S.raw) return; const T = [...(S.tersedia || [])].filter(t => !(t in S.raw) || BELUM.has(S.raw[t]));
+  for (let i = 0; i < T.length; i += 25) { const b = T.slice(i, i + 25), r = await api('getAll', { tabel: b }); if (!r.ok) throw Error(r.error); gabungMuat(r.data, b); } }
+const sedangMuat = () => MUAT_JALAN > 0 || ANTRI_MUAT.size > 0;
+async function muatAntrian() {
+  const T = [...ANTRI_MUAT]; ANTRI_MUAT = new Set(); if (!T.length || S.as) return; MUAT_JALAN++; const sy = $('#sync'), lama = sy && sy.textContent; if (sy) sy.textContent = 'Memuat…';
+  try { const r = await api('getAll', { tabel: T }); if (!r.ok) throw Error(r.error);
+    gabungMuat(r.data, T);
+  } catch (e) { T.forEach(t => { const L = S.d[t]; if (L && BELUM.has(L)) delete S.d[t]; }); toast('Gagal memuat data: ' + (e.message || e)); }
+  finally { MUAT_JALAN--; if (sy && sy.textContent === 'Memuat…') sy.textContent = lama || ''; }
+  if (!ANTRI_MUAT.size && typeof render === 'function' && S.d) { const a = document.activeElement, ketik = a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && !$('#dlg.show'); if (!ketik) render(); else setTimeout(() => { if (!sedangMuat()) render(); }, 1200); }
+}
 async function doLogin(user, pin, masuk) {
   S.user = user; S.pin = pin;
-  const r = await api('getAll', masuk ? { masuk: true, perangkat: navigator.userAgent } : {});
+  const r = await api('getAll', Object.assign({ inti: 1 }, masuk ? { masuk: true, perangkat: navigator.userAgent } : {}));
   if (!r.ok) throw new Error(r.error);
-  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.data, pinAwal: !!r.pinAwal });
-  Q = LS.get(qKey(), {}); for (const t in Q) for (const id in Q[t]) { const row = Q[t][id], list = S.d[t] = S.d[t] || [], i = list.findIndex(x => x.id === id); if (i >= 0) list[i] = row; else list.push(row); }
+  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.sebagian ? bungkusData(r.data, r.tersedia) : r.data, pinAwal: !!r.pinAwal });
+  if (!r.sebagian) S.tersedia = new Set();
+  Q = LS.get(qKey(), {}); for (const t in Q) { if (!r.sebagian || t in r.data) { S.d[t] = S.d[t] || []; terapkanQ(t); } }
   return r;
 }
 async function reloadData() { if(S.as)throw Error('Keluar dari pratinjau dahulu'); await flush(); if(pending())throw Error('Masih ada perubahan belum tersimpan'); await doLogin(S.user, S.pin); render(); }
@@ -3699,7 +3724,7 @@ function syNaik(el) {
         if (can('config') && $('#syAk') && $('#syAk').checked !== false) { upsertLocal('config', [{ id: 'tp', value: tb }, { id: 'sem', value: 'Ganjil' }], { undoLabel: 'x' }); parts.push(UNDO.pop()); }
         pushUndo('kenaikan kelas ' + tp, () => parts.reverse().forEach(u => u.fn())); LS.set('syTinggal', []); render(); toast(`Selesai: ${nNaik} naik, ${nLulus} lulus`, true); }; }); };
 }
-function backupSemua() { if(S.as){toast('Ekspor diblokir dalam pratinjau');return;} const wb = XLSX.utils.book_new(); let n = 0;
+async function backupSemua() { if(S.as){toast('Ekspor diblokir dalam pratinjau');return;} try { toast('Menyiapkan backup lengkap…'); await muatSemua(); } catch (e) { toast('Gagal memuat semua data: ' + e.message); return; } const wb = XLSX.utils.book_new(); let n = 0;
   Object.keys(S.d || {}).sort().forEach(t => { const L = (S.d[t] || []); if (!Array.isArray(L) || !L.length) return; const H = uniq(L.flatMap(r => Object.keys(r))); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([H, ...L.map(r => H.map(h => r[h] ?? ''))]), shName(t)); n += L.length; });
   saveFile(`Backup LIMATA ${todayISO()}.xlsx`, xlsxBlob(wb)); LS.set('backupTerakhir', todayISO()); toast(`${n} baris dibackup`, true); }
 function syBackup(el) {
@@ -3726,7 +3751,7 @@ async function syAman(el) {
   el.innerHTML = `${S.pinAwal ? '<p class="note warn">PIN Admin Sistem masih <b>123456</b> (bawaan). Segera ganti di menu Akun Saya, karena PIN bawaan tertulis di kode yang publik.</p>' : '<p class="note">PIN Admin Sistem sudah bukan PIN bawaan.</p>'}
    <ul class="small"><li>Setelah 5 kali PIN salah, nama tersebut dikunci 15 menit.</li><li>Bila tidak memilih "Ingat saya", aplikasi keluar sendiri setelah 30 menit tanpa aktivitas.</li><li>Setiap kali masuk tercatat di bawah (nama, waktu, perangkat).</li></ul>
    <h3>Riwayat masuk terakhir</h3><div id="amL" class="small mut">Memuat…</div>`;
-  try { const r = await api('log'); if (!r.ok) throw Error(r.error); const L = r.log.filter(x => x.aksi === 'masuk').slice(0, 100);
+  try { const r = await api('log', { aksi: 'masuk', jumlah: 100 }); if (!r.ok) throw Error(r.error); const L = r.log.filter(x => x.aksi === 'masuk').slice(0, 100);
     $('#amL').innerHTML = `<div class="scroll" style="max-height:50vh"><table><thead><tr><th>Waktu</th><th>Nama</th><th>Perangkat</th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(x.waktu)}</td><td>${esc(x.oleh)}</td><td class="small mut">${esc(/Android|iPhone|iPad/.test(x.ket) ? 'HP/tablet' : /Windows/.test(x.ket) ? 'Windows' : /Mac/.test(x.ket) ? 'Mac' : x.ket.slice(0, 40))}</td></tr>`).join('') || '<tr><td colspan="3">Belum ada.</td></tr>'}</tbody></table></div>`; } catch (e) { $('#amL').textContent = 'Gagal memuat: ' + e.message; }
 }
 /* ===== RAPAT: daftar hadir (blanko kosong, terisi urut DUK, centang di aplikasi) & notulen ===== */
@@ -3999,8 +4024,13 @@ VIEWS.setuju = el => {
 
 /* ===== LOG AKTIVITAS ===== */
 VIEWS.log = el => {
-  el.innerHTML = `<div class="sheet"><span class="pill">Log aktivitas</span><p class="small mut">Catatan siapa melakukan apa (500 terbaru). Isi catatan BK tidak pernah ditampilkan di sini.</p><div id="lgB" class="mut">Memuat…</div></div>`;
-  api('log').then(r => { if (!r.ok) throw new Error(r.error); $('#lgB').innerHTML = `<div class="scroll" style="max-height:70vh"><table><thead><tr><th>Waktu</th><th>Oleh</th><th>Aksi</th><th>Keterangan</th></tr></thead><tbody>${r.log.map(l => `<tr><td class="small">${esc(l.waktu)}</td><td>${esc(l.oleh)}</td><td>${esc(l.aksi)}</td><td class="small">${esc(l.ket)}</td></tr>`).join('') || '<tr><td colspan="4">Belum ada.</td></tr>'}</tbody></table></div>`; }).catch(e => { const b = $('#lgB'); if (b) b.textContent = 'Gagal memuat: ' + e.message; });
+  const st = VIEWS.log.st = VIEWS.log.st || { mulai: 0, cari: '', jml: 100 };
+  el.innerHTML = `<div class="sheet"><span class="pill">Log aktivitas (audit)</span><p class="small mut">Catatan siapa melakukan apa, terbaru di atas. Pencarian & halaman diproses di server agar ringan. Isi catatan BK tidak pernah ditampilkan di sini.</p>
+   <div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><input id="lgQ" type="search" placeholder="Cari nama, aksi, tabel, tanggal…" value="${esc(st.cari)}" style="flex:1;min-width:200px"><button class="btn sm" id="lgP">‹ Lebih baru</button><span id="lgI" class="small mut"></span><button class="btn sm" id="lgN">Lebih lama ›</button><button class="btn sm" id="lgX">Unduh CSV halaman ini</button></div><div id="lgB" class="mut">Memuat…</div></div>`;
+  let tm; $('#lgQ').oninput = e => { clearTimeout(tm); tm = setTimeout(() => { st.cari = e.target.value.trim(); st.mulai = 0; render(); setTimeout(() => { const i = $('#lgQ'); i && (i.focus(), i.setSelectionRange(i.value.length, i.value.length)); }, 0); }, 450); };
+  $('#lgP').onclick = () => { st.mulai = Math.max(0, st.mulai - st.jml); render(); }; $('#lgN').onclick = () => { st.mulai += st.jml; render(); };
+  api('log', { mulai: st.mulai, jumlah: st.jml, cari: st.cari }).then(r => { if (!r.ok) throw new Error(r.error); r.total != null && ($('#lgI').textContent = `${Math.min(r.total, st.mulai + 1)}–${Math.min(r.total, st.mulai + st.jml)} dari ${r.total}`); $('#lgP').disabled = st.mulai <= 0; $('#lgN').disabled = r.total != null && st.mulai + st.jml >= r.total;
+    $('#lgX').onclick = () => saveFile(`Log_${todayISO()}.csv`, new Blob(['\ufeffWaktu;Oleh;Aksi;Keterangan\n' + r.log.map(l => [l.waktu, l.oleh, l.aksi, l.ket].map(v => '"' + String(v || '').replace(/"/g, '""').replace(/^[=+@-]/, "'$&") + '"').join(';')).join('\n')], { type: 'text/csv' })); if (!r.ok) throw new Error(r.error); $('#lgB').innerHTML = `<div class="scroll" style="max-height:70vh"><table><thead><tr><th>Waktu</th><th>Oleh</th><th>Aksi</th><th>Keterangan</th></tr></thead><tbody>${r.log.map(l => `<tr><td class="small">${esc(l.waktu)}</td><td>${esc(l.oleh)}</td><td>${esc(l.aksi)}</td><td class="small">${esc(l.ket)}</td></tr>`).join('') || '<tr><td colspan="4">Belum ada.</td></tr>'}</tbody></table></div>`; }).catch(e => { const b = $('#lgB'); if (b) b.textContent = 'Gagal memuat: ' + e.message; });
 };
 
 /* ===== PENGATURAN SEKOLAH ===== */

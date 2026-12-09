@@ -160,6 +160,7 @@ function doPost(e) {
 }
 
 function handle_(p) {
+  MEMO_ = {};
   try {
     if (p.action === 'daftarNama') {
       const list = baca_('users').filter(function (u) { return u.aktif !== '0' && peranOf_(u).length; }).map(function (u) { return u.nama; }).sort();
@@ -212,8 +213,13 @@ function handle_(p) {
         catat_(siapa.nama,'simpan register surat TU',row.id);
         return out_({ok:true});
       }
-      case 'getAll':
-        return out_({ ok: true, id: siapa.id, nama: siapa.nama, peran: siapa.peran, pinAwal: !!(siapa.utama && String(p.pin) === '123456'), data: ambil_(siapa) });
+      case 'getAll': {
+        /* lazy loading: inti saat masuk, tabel modul diminta saat dibuka (p.tabel). Tanpa parameter = semua (kompatibel). */
+        const pilih = Array.isArray(p.tabel) ? p.tabel.filter(function (t) { return typeof t === 'string' && t.length < 40; }).slice(0, 80) : p.inti ? INTI_ : null;
+        prefetch_((pilih || Object.keys(TABLES)).concat(['users', 'config', 'tugas', 'rombel', 'anggota']));
+        const data = ambil_(siapa, pilih);
+        return out_({ ok: true, id: siapa.id, nama: siapa.nama, peran: siapa.peran, pinAwal: !!(siapa.utama && String(p.pin) === '123456'), data: data, tersedia: pilih ? daftarAmbil_ : null, sebagian: !!pilih });
+      }
       case 'upsert': {
         const t = p.table, rows = p.rows || [];
         if (!TULIS[t]) throw new Error('Tabel tidak boleh diubah dari aplikasi');
@@ -310,7 +316,11 @@ function handle_(p) {
       }
       case 'log': {
         if (!admin && !punya('Kepala Sekolah')) throw new Error('Hanya Admin Sistem atau Kepala Sekolah');
-        return out_({ ok: true, log: baca_('log').slice(-500).reverse() });
+        /* pagination & pencarian di server: hanya halaman yang diminta yang dikirim */
+        const jml = Math.min(500, Math.max(10, +p.jumlah || 500)), mulai = Math.max(0, +p.mulai || 0), w = String(p.cari || '').toLowerCase().split(/\s+/).filter(Boolean);
+        let L = baca_('log').reverse(); if (p.aksi) L = L.filter(function (x) { return x.aksi === p.aksi; });
+        if (w.length) L = L.filter(function (x) { const s = (x.waktu + ' ' + x.oleh + ' ' + x.aksi + ' ' + x.ket).toLowerCase(); return w.every(function (a) { return s.indexOf(a) >= 0; }); });
+        return out_({ ok: true, total: L.length, mulai: mulai, log: L.slice(mulai, mulai + jml) });
       }
       default:
         throw new Error('Aksi tidak dikenal');
@@ -422,72 +432,86 @@ function putus_(id, setuju, siapa, admin) {
 }
 
 /** Data yang dikirim ke aplikasi, disesuaikan peran. */
-function ambil_(siapa) {
+/** Data per peran. pilih: daftar tabel (lazy loading per modul); kosong = semua (kompatibel). Hanya tabel diminta yang dibaca. */
+function ambil_(siapa, pilih) {
   const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
   const tugasNilai=baca_('tugas'), rombelNilai=baca_('rombel'), anggotaPrivasi=baca_('anggota');
   const sub = subTU_(siapa), kepeg = sub.indexOf('kepegawaian') >= 0, ks = punya('Kepala Sekolah');
-  const d = {
+  const F = {
     /* TU: riwayat & kehadiran pegawai — petugas kepegawaian/KS semua, pegawai lain hanya miliknya */
-    pegRiwayat: baca_('pegRiwayat').filter(function (r) { return kepeg || ks || r.pegawaiId === siapa.id; }),
-    hadirPeg: baca_('hadirPeg').filter(function (r) { return kepeg || ks || r.pegawaiId === siapa.id; }),
+    pegRiwayat: function () { return baca_('pegRiwayat').filter(function (r) { return kepeg || ks || r.pegawaiId === siapa.id; }); },
+    hadirPeg: function () { return baca_('hadirPeg').filter(function (r) { return kepeg || ks || r.pegawaiId === siapa.id; }); },
     /* gaji & insentif rahasia: KS, Bendahara, TU kepegawaian; pegawai hanya miliknya yang sudah final; Admin tidak otomatis */
-    gaji: baca_('gaji').filter(function (r) { return bolehGaji_(siapa) || (r.pegawaiId === siapa.id && (r.status === 'Final' || r.status === 'Arsip')); }),
-    siswaAdm: sub.indexOf('kesiswaan') >= 0 || ks || punya('Kesiswaan') ? baca_('siswaAdm') : [],
-    dapodikCek: sub.indexOf('dapodik') >= 0 || ks || punya('Admin Sistem') ? baca_('dapodikCek') : [],
-    template: baca_('template'),
-    suratMeta: punya('TU') || ks || punya('Admin Sistem') || punya('Humas') ? baca_('suratMeta') : [],
-    publikasiHumas: punya('Humas') || punya('Kepala Sekolah') ? baca_('publikasiHumas') : [],
-    layananHumas: punya('Humas') ? baca_('layananHumas') : [],
-    layananHumasRingkas: punya('Humas') || punya('Kepala Sekolah') ? ringkasLayananHumas_(baca_('layananHumas')) : null,
-    sopHumas: punya('Humas') || punya('Kepala Sekolah') ? baca_('sopHumas') : [],
-    adminHumas: punya('Humas') || punya('Kepala Sekolah') ? baca_('adminHumas') : [],
-    suratHumas: punya('Humas') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratHumas') : [],
-    suratTU: punya('Admin Sistem') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratTU') : [],
-    config: baca_('config'),
-    siswa: baca_('siswa').map(function(r){return siswaAman_(r,siapa,rombelNilai,anggotaPrivasi);}),
-    rombel: baca_('rombel'),
-    anggota: baca_('anggota'),
-    mapel: baca_('mapel'),
-    tugas: baca_('tugas'),
-    tambahan: baca_('tambahan'),
-    jenisTambahan: baca_('jenisTambahan'),
-    profil: baca_('profil'),
-    tt: baca_('tt'),
-    tu: baca_('tu'),
-    pk: baca_('pk'),
-    jadwal: baca_('jadwal'),
-    skenario: punya('Admin Sistem') || punya('Kurikulum') || punya('Kepala Sekolah') ? baca_('skenario') : [],
-    perangkat: baca_('perangkat'),
-    tatib: baca_('tatib'),
-    prestasi: baca_('prestasi'),
-    rawatAset: baca_('rawatAset'),
-    ruangAset: baca_('ruangAset'),
-    aset: baca_('aset'),
-    pinjam: baca_('pinjam'),
-    kerusakan: baca_('kerusakan'),
-    kunjungan: baca_('kunjungan'),
-    presensi: baca_('presensi'),
-    absenGuru: baca_('absenGuru'),
-    pengganti: baca_('pengganti'),
+    gaji: function () { return baca_('gaji').filter(function (r) { return bolehGaji_(siapa) || (r.pegawaiId === siapa.id && (r.status === 'Final' || r.status === 'Arsip')); }); },
+    siswaAdm: function () { return sub.indexOf('kesiswaan') >= 0 || ks || punya('Kesiswaan') ? baca_('siswaAdm') : []; },
+    dapodikCek: function () { return sub.indexOf('dapodik') >= 0 || ks || punya('Admin Sistem') ? baca_('dapodikCek') : []; },
+    template: function () { return baca_('template'); },
+    suratMeta: function () { return punya('TU') || ks || punya('Admin Sistem') || punya('Humas') ? baca_('suratMeta') : []; },
+    publikasiHumas: function () { return punya('Humas') || punya('Kepala Sekolah') ? baca_('publikasiHumas') : []; },
+    layananHumas: function () { return punya('Humas') ? baca_('layananHumas') : []; },
+    layananHumasRingkas: function () { return punya('Humas') || punya('Kepala Sekolah') ? ringkasLayananHumas_(baca_('layananHumas')) : null; },
+    sopHumas: function () { return punya('Humas') || punya('Kepala Sekolah') ? baca_('sopHumas') : []; },
+    adminHumas: function () { return punya('Humas') || punya('Kepala Sekolah') ? baca_('adminHumas') : []; },
+    suratHumas: function () { return punya('Humas') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratHumas') : []; },
+    suratTU: function () { return punya('Admin Sistem') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratTU') : []; },
+    config: function () { return baca_('config'); },
+    siswa: function () { return baca_('siswa').map(function(r){return siswaAman_(r,siapa,rombelNilai,anggotaPrivasi);}); },
+    rombel: function () { return baca_('rombel'); },
+    anggota: function () { return baca_('anggota'); },
+    mapel: function () { return baca_('mapel'); },
+    tugas: function () { return baca_('tugas'); },
+    tambahan: function () { return baca_('tambahan'); },
+    jenisTambahan: function () { return baca_('jenisTambahan'); },
+    profil: function () { return baca_('profil'); },
+    tt: function () { return baca_('tt'); },
+    tu: function () { return baca_('tu'); },
+    pk: function () { return baca_('pk'); },
+    jadwal: function () { return baca_('jadwal'); },
+    skenario: function () { return punya('Admin Sistem') || punya('Kurikulum') || punya('Kepala Sekolah') ? baca_('skenario') : []; },
+    perangkat: function () { return baca_('perangkat'); },
+    tatib: function () { return baca_('tatib'); },
+    prestasi: function () { return baca_('prestasi'); },
+    rawatAset: function () { return baca_('rawatAset'); },
+    ruangAset: function () { return baca_('ruangAset'); },
+    aset: function () { return baca_('aset'); },
+    pinjam: function () { return baca_('pinjam'); },
+    kerusakan: function () { return baca_('kerusakan'); },
+    kunjungan: function () { return baca_('kunjungan'); },
+    presensi: function () { return baca_('presensi'); },
+    absenGuru: function () { return baca_('absenGuru'); },
+    pengganti: function () { return baca_('pengganti'); },
     /* keuangan Humas: hanya peran kas & Kepala Sekolah (Admin Sistem tidak otomatis bisa membaca) */
-    disposisi: baca_('disposisi').filter(function (d) { return punya('Admin Sistem') || punya('Kepala Sekolah') || punya('TU') || String(d.kepada).split(',').indexOf(siapa.id) >= 0; }),
-    mutasi: baca_('mutasi'),
-    jurnalLab: baca_('jurnalLab'),
-    jurnal: baca_('jurnal'), presMapel: baca_('presMapel'),
-    supervisi: punya('Admin Sistem') || punya('Kurikulum') || punya('Kepala Sekolah') ? baca_('supervisi') : baca_('supervisi').filter(function (x) { return x.guruId === siapa.id; }),
-    kalender: baca_('kalender'), ujian: baca_('ujian'), ekskul: baca_('ekskul'), anggotaEks: baca_('anggotaEks'), presEks: baca_('presEks'), proker: baca_('proker'),
-    kokTema: baca_('kokTema'), kokNilai: baca_('kokNilai'), nilai: baca_('nilai').filter(function(r){return aksesNilai_(r,siapa,false,tugasNilai,rombelNilai);}),
-    rapat: baca_('rapat'), hadirRapat: baca_('hadirRapat'),
-    kas: punya('Humas') || punya('Petugas Kas') || punya('Pemeriksa Kas') || punya('Kepala Sekolah') ? baca_('kas') : [],
+    disposisi: function () { return baca_('disposisi').filter(function (d) { return punya('Admin Sistem') || punya('Kepala Sekolah') || punya('TU') || String(d.kepada).split(',').indexOf(siapa.id) >= 0; }); },
+    mutasi: function () { return baca_('mutasi'); },
+    jurnalLab: function () { return baca_('jurnalLab'); },
+    jurnal: function () { return baca_('jurnal'); },
+ presMapel: function () { return baca_('presMapel'); },
+    supervisi: function () { return punya('Admin Sistem') || punya('Kurikulum') || punya('Kepala Sekolah') ? baca_('supervisi') : baca_('supervisi').filter(function (x) { return x.guruId === siapa.id; }); },
+    kalender: function () { return baca_('kalender'); },
+ ujian: function () { return baca_('ujian'); },
+ ekskul: function () { return baca_('ekskul'); },
+ anggotaEks: function () { return baca_('anggotaEks'); },
+ presEks: function () { return baca_('presEks'); },
+ proker: function () { return baca_('proker'); },
+    kokTema: function () { return baca_('kokTema'); },
+ kokNilai: function () { return baca_('kokNilai'); },
+ nilai: function () { return baca_('nilai').filter(function(r){return aksesNilai_(r,siapa,false,tugasNilai,rombelNilai);}); },
+    rapat: function () { return baca_('rapat'); },
+ hadirRapat: function () { return baca_('hadirRapat'); },
+    kas: function () { return punya('Humas') || punya('Petugas Kas') || punya('Pemeriksa Kas') || punya('Kepala Sekolah') ? baca_('kas') : []; },
     /* BK: konselor pemilik saja; pimpinan dan admin hanya agregat tanpa identitas. */
-    bk: punya('BK') ? baca_('bk').filter(function(r){return milikBK_(r, siapa);}) : [],
-    bkRingkas: punya('Admin Sistem') || punya('Kepala Sekolah') ? ringkasBK_(baca_('bk')) : [],
-    rpel: baca_('rpel').filter(function(r){return aksesBiodata_(r.id,siapa,rombelNilai,anggotaPrivasi);}),
-    users: baca_('users').map(function (u) { return { id: u.id, nama: u.nama, nip: u.nip, jabatan: u.jabatan, jenis: u.jenis, peran: u.peran, aktif: u.aktif, adaPin: u.pinHash ? '1' : '', batch: u.batch, inputPada: u.inputPada }; }),
-    pengajuan: baca_('pengajuan').filter(function (q) { return punya('Admin Sistem') || punya('Kepala Sekolah') || q.userId === siapa.id; })
+    bk: function () { return punya('BK') ? baca_('bk').filter(function(r){return milikBK_(r, siapa);}) : []; },
+    bkRingkas: function () { return punya('Admin Sistem') || punya('Kepala Sekolah') ? ringkasBK_(baca_('bk')) : []; },
+    rpel: function () { return baca_('rpel').filter(function(r){return aksesBiodata_(r.id,siapa,rombelNilai,anggotaPrivasi);}); },
+    users: function () { return baca_('users').map(function (u) { return { id: u.id, nama: u.nama, nip: u.nip, jabatan: u.jabatan, jenis: u.jenis, peran: u.peran, aktif: u.aktif, adaPin: u.pinHash ? '1' : '', batch: u.batch, inputPada: u.inputPada }; }); },
+    pengajuan: function () { return baca_('pengajuan').filter(function (q) { return punya('Admin Sistem') || punya('Kepala Sekolah') || q.userId === siapa.id; }); }
   };
+  const d = {}; daftarAmbil_ = Object.keys(F);
+  (Array.isArray(pilih) && pilih.length ? pilih : Object.keys(F)).forEach(function (t) { if (F[t]) d[t] = F[t](); });
   return d;
 }
+var daftarAmbil_ = [];
+const INTI_ = ['config', 'users', 'profil', 'rombel', 'anggota', 'mapel', 'tugas', 'kalender', 'siswa', 'pengajuan'];
 
 /* ===== Tata Usaha: subbidang, validasi, gaji ===== */
 const SUB_TU = ['kepegawaian', 'kesiswaan', 'dapodik', 'bos', 'bop', 'persuratan'];
@@ -595,11 +619,37 @@ function sheet_(t) {
   }
   return sh;
 }
-function baca_(t) {
+/* ===== Optimalisasi kuota gratis: memo per permintaan + CacheService lintas permintaan =====
+   Cache menyimpan baris mentah (sebelum disaring per peran) di server saja; penyaringan hak akses tetap di ambil_.
+   Setiap penulisan membersihkan cache tabelnya. TTL pendek agar suntingan langsung di Sheet tetap terbaca. */
+var MEMO_ = {};
+const CACHE_TTL = 600, CACHE_POTONG = 90000, CACHE_V = 'tb3:';
+function cache_() { try { return CacheService.getScriptCache(); } catch (e) { return null; } }
+function hapusCache_(t) { delete MEMO_[t]; const c = cache_(); if (!c) return; try { c.put('vr:' + t, String(Date.now()) + Math.random(), 21600); c.remove(CACHE_V + t); } catch (e) { } }
+function bacaSheet_(t) {
   const sh = sheet_(t), last = sh.getLastRow();
   if (last < 2) return [];
   const head = kolom_(t), vals = sh.getRange(2, 1, last - 1, head.length).getDisplayValues();
   return vals.filter(function (r) { return r[0]; }).map(function (r) { const o = {}; head.forEach(function (h, i) { o[h] = r[i]; }); return o; });
+}
+/** Muat banyak tabel dari cache dalam 2 panggilan (meta lalu potongan). Yang tidak ada di cache dibaca dari Sheet & disimpan. */
+function prefetch_(tabel) {
+  const c = cache_(), perlu = tabel.filter(function (t) { return !MEMO_[t] && (TABLES[t] || t === 'users'); }); if (!perlu.length) return;
+  let meta = {}; if (c) { try { meta = c.getAll(perlu.map(function (t) { return CACHE_V + t; })); } catch (e) { meta = {}; } }
+  const kunci = []; perlu.forEach(function (t) { const m = meta[CACHE_V + t]; if (m) for (let i = 0; i < +m; i++) kunci.push(CACHE_V + t + ':' + i); });
+  let pot = {}; if (c && kunci.length) { try { pot = c.getAll(kunci); } catch (e) { pot = {}; } }
+  perlu.forEach(function (t) { const m = +meta[CACHE_V + t] || 0; if (!m) return; let s = ''; for (let i = 0; i < m; i++) { const p = pot[CACHE_V + t + ':' + i]; if (p == null) return; s += p; } try { MEMO_[t] = JSON.parse(s); } catch (e) { } });
+}
+function simpanCache_(t, rows) {
+  const c = cache_(); if (!c) return; const s = JSON.stringify(rows); if (s.length > 4000000) return;
+  const o = {}; let n = 0; for (let i = 0; i < s.length; i += CACHE_POTONG) o[CACHE_V + t + ':' + (n++)] = s.slice(i, i + CACHE_POTONG);
+  try { c.putAll(o, CACHE_TTL); c.put(CACHE_V + t, String(n), CACHE_TTL); } catch (e) { }
+}
+function baca_(t) {
+  if (!MEMO_[t]) { prefetch_([t]); if (!MEMO_[t]) { const c = cache_(); let v0 = null; try { v0 = c ? c.get('vr:' + t) : null; } catch (e) { }
+    MEMO_[t] = bacaSheet_(t); let v1 = null; try { v1 = c ? c.get('vr:' + t) : null; } catch (e) { }
+    if (v0 === v1) simpanCache_(t, MEMO_[t]); } }
+  return MEMO_[t].map(function (o) { return Object.assign({}, o); });
 }
 function keBaris_(t, o) { return kolom_(t).map(function (h) { const v = o[h]; if (v === undefined || v === null) return ''; const s = typeof v === 'object' ? JSON.stringify(v) : String(v); return /^[=+@]/.test(s) || /^-[^\d]/.test(s) ? "'" + s : s; }); }
 /* kode hadir rapat: 4 angka, berganti tiap menit; rahasia per rapat hanya ada di server */
@@ -620,8 +670,9 @@ function pesertaRapat_(r, siapa) {
   try { return JSON.parse(p).indexOf(siapa.id) >= 0; } catch (e) { return false; }
 }
 function waktu_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
-function upsertRaw_(t, rows) { const sh = sheet_(t); sh.getRange(sh.getLastRow() + 1, 1, rows.length, kolom_(t).length).setValues(rows.map(function (o) { return keBaris_(t, o); })); }
+function upsertRaw_(t, rows) { hapusCache_(t); const sh = sheet_(t); sh.getRange(sh.getLastRow() + 1, 1, rows.length, kolom_(t).length).setValues(rows.map(function (o) { return keBaris_(t, o); })); }
 function upsert_(t, rows, oleh) {
+  hapusCache_(t);
   const sh = sheet_(t), head = kolom_(t), last = sh.getLastRow();
   const lama = last >= 2 ? sh.getRange(2, 1, last - 1, head.length).getDisplayValues() : [];
   const idx = {}; lama.forEach(function (r, i) { if (r[0]) idx[r[0]] = { baris: i + 2, data: r }; });
@@ -654,6 +705,7 @@ function arsipkan_(batas, oleh) {
     const k = head.indexOf(ARSIP[t]), v = sh.getRange(2, 1, last - 1, head.length).getDisplayValues();
     const lama = v.filter(function (r) { return r[0] && String(r[k]).slice(0, 10) < batas; }), tetap = v.filter(function (r) { return r[0] && !(String(r[k]).slice(0, 10) < batas); });
     if (!lama.length) return;
+    hapusCache_(t);
     let ar = ss_().getSheetByName(t + '_arsip'); if (!ar) { ar = ss_().insertSheet(t + '_arsip'); ar.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold'); }
     ar.getRange(ar.getLastRow() + 1, 1, lama.length, head.length).setValues(lama);
     sh.getRange(2, 1, last - 1, head.length).clearContent();

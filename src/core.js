@@ -103,12 +103,37 @@ async function loadNama() {
   try { const r = await api('daftarNama'); const saved = LS.get('auth', {}).user; sel.innerHTML = '<option value="">— pilih nama —</option>' + r.nama.map(n => `<option ${n === saved ? 'selected' : ''}>${esc(n)}</option>`).join('') + `<option ${saved === ADMIN_UTAMA ? 'selected' : ''}>${ADMIN_UTAMA}</option>`; }
   catch (e) { sel.innerHTML = '<option value="">Server tidak terjangkau</option>'; $('#loginMsg').textContent = 'Tidak bisa terhubung ke server. Periksa internet atau alamat server.'; $('#lUrl').hidden = false; }
 }
+/* ===== Lazy loading per modul: saat masuk hanya data inti; tabel lain diambil otomatis saat pertama dipakai menu ===== */
+const BELUM = new WeakSet(); let ANTRI_MUAT = new Set(), tMuat = null, MUAT_JALAN = 0;
+function terapkanQ(t) { const L = S.d[t]; if (!Q[t] || !Array.isArray(L)) return; for (const id in Q[t]) { const row = Q[t][id], i = L.findIndex(x => x.id === id); if (i >= 0) L[i] = row; else L.push(row); } }
+function bungkusData(raw, tersedia) {
+  S.tersedia = new Set(tersedia || []); S.raw = raw;
+  return new Proxy(raw, {
+    get(o, k) { if (typeof k === 'string' && !(k in o) && S.tersedia.has(k)) { o[k] = []; BELUM.add(o[k]); antriMuat(k); } return o[k]; },
+    has(o, k) { return k in o || S.tersedia.has(k); }
+  });
+}
+function antriMuat(t) { ANTRI_MUAT.add(t); clearTimeout(tMuat); tMuat = setTimeout(muatAntrian, 20); }
+function gabungMuat(data, T) { T.forEach(t => { const srv = data[t] || [], lokal = (S.raw && S.raw[t]) || [], ada = new Set(srv.map(x => x.id)); S.d[t] = srv.concat(lokal.filter(x => !ada.has(x.id))); terapkanQ(t); }); }
+/* untuk backup/ekspor lengkap: pastikan semua tabel yang boleh dibaca sudah dimuat (batch per 25 tabel) */
+async function muatSemua() { if (!S.raw) return; const T = [...(S.tersedia || [])].filter(t => !(t in S.raw) || BELUM.has(S.raw[t]));
+  for (let i = 0; i < T.length; i += 25) { const b = T.slice(i, i + 25), r = await api('getAll', { tabel: b }); if (!r.ok) throw Error(r.error); gabungMuat(r.data, b); } }
+const sedangMuat = () => MUAT_JALAN > 0 || ANTRI_MUAT.size > 0;
+async function muatAntrian() {
+  const T = [...ANTRI_MUAT]; ANTRI_MUAT = new Set(); if (!T.length || S.as) return; MUAT_JALAN++; const sy = $('#sync'), lama = sy && sy.textContent; if (sy) sy.textContent = 'Memuat…';
+  try { const r = await api('getAll', { tabel: T }); if (!r.ok) throw Error(r.error);
+    gabungMuat(r.data, T);
+  } catch (e) { T.forEach(t => { const L = S.d[t]; if (L && BELUM.has(L)) delete S.d[t]; }); toast('Gagal memuat data: ' + (e.message || e)); }
+  finally { MUAT_JALAN--; if (sy && sy.textContent === 'Memuat…') sy.textContent = lama || ''; }
+  if (!ANTRI_MUAT.size && typeof render === 'function' && S.d) { const a = document.activeElement, ketik = a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && !$('#dlg.show'); if (!ketik) render(); else setTimeout(() => { if (!sedangMuat()) render(); }, 1200); }
+}
 async function doLogin(user, pin, masuk) {
   S.user = user; S.pin = pin;
-  const r = await api('getAll', masuk ? { masuk: true, perangkat: navigator.userAgent } : {});
+  const r = await api('getAll', Object.assign({ inti: 1 }, masuk ? { masuk: true, perangkat: navigator.userAgent } : {}));
   if (!r.ok) throw new Error(r.error);
-  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.data, pinAwal: !!r.pinAwal });
-  Q = LS.get(qKey(), {}); for (const t in Q) for (const id in Q[t]) { const row = Q[t][id], list = S.d[t] = S.d[t] || [], i = list.findIndex(x => x.id === id); if (i >= 0) list[i] = row; else list.push(row); }
+  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.sebagian ? bungkusData(r.data, r.tersedia) : r.data, pinAwal: !!r.pinAwal });
+  if (!r.sebagian) S.tersedia = new Set();
+  Q = LS.get(qKey(), {}); for (const t in Q) { if (!r.sebagian || t in r.data) { S.d[t] = S.d[t] || []; terapkanQ(t); } }
   return r;
 }
 async function reloadData() { if(S.as)throw Error('Keluar dari pratinjau dahulu'); await flush(); if(pending())throw Error('Masih ada perubahan belum tersimpan'); await doLogin(S.user, S.pin); render(); }

@@ -8,6 +8,16 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Uji: `node tests/regression.cjs` (unit/regresi backend), `sh build.sh` (sintaks), lalu uji E2E Playwright dengan emulator Apps Script lokal (di luar repo).
 - Setelah Code.gs berubah: salin ke Apps Script → `setup` → Kelola penerapan → Edit → **Versi baru** (bukan penerapan baru). Bila `LIMATA_AUTO_DEPLOY` aktif, GitHub Actions memperbarui deployment yang sama lewat clasp.
 
+## Sesi 9 Des 2026 (lanjutan) — Penyempurnaan platform
+
+### Tahap 1 — Optimalisasi server gratis ✅
+- `ambil_(siapa, pilih)` kini lazy: setiap tabel jadi fungsi pembaca; hanya tabel yang diminta yang dibaca & dikirim.
+- `getAll` menerima `inti:1` (data inti saat masuk: config, users, profil, rombel, anggota, mapel, tugas, kalender, siswa, pengajuan) atau `tabel:[...]` (modul); tanpa parameter = semua (kompatibel dengan klien lama). Respons memuat `tersedia` (daftar tabel yang boleh diminta).
+- Klien: `S.d` dibungkus Proxy — tabel yang belum dimuat otomatis diminta (batch 20 ms) saat pertama dipakai menu, lalu tampilan dirender ulang; antrean offline (Q) tetap diterapkan. Backup memanggil `muatSemua()` dulu.
+- Server: memo per permintaan + **CacheService** lintas permintaan (baris mentah, dipotong 90 KB, TTL 10 menit, `prefetch_` 2 panggilan getAll untuk banyak tabel), dibersihkan pada setiap penulisan (`upsert_`, `upsertRaw_`, arsip) dengan penanda versi agar tidak menyimpan data basi. Hak akses tetap disaring per permintaan di `ambil_`.
+- Log audit: pagination & pencarian di server (`log` menerima `mulai`, `jumlah`, `cari`, `aksi`); tampilan Log dengan halaman, pencarian, unduh CSV (aman dari formula injection).
+- Hasil uji emulator: getAll kedua 0 pembacaan Sheet (sebelumnya ±58); permintaan modul `['jadwal','rapat']` ±0,8 KB.
+
 ## Sesi 9 Des 2026 — Tata Usaha (instruksi lanjutan)
 
 ### Selesai (kode tersimpan & teruji E2E dengan data fiktif)
@@ -29,6 +39,5 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Kolom "Susunan kolom" template untuk dokumen tabel (daftar hadir, laporan) masih tetap di kode; template mengatur teks/kertas/huruf/penandatangan.
 - Arsip digital berkas (unggah PDF/scan) belum ada — butuh penyimpanan Drive & kuota; saat ini arsip = register + status.
 - Nomor surat di Layanan TU lama kini juga diambil terpusat di server (nomor manual yang diketik sendiri tetap dicatat apa adanya, server menolak nomor ganda).
-- Optimasi lanjutan: `getAll` masih mengirim semua tabel sekaligus; rencana: lazy-load tabel besar per menu + cache per peran.
 - Uji perangkat seluler menyeluruh untuk menu TU baru (tata letak dasar responsif sudah ikut gaya lama).
 - Gerbang launching di `docs/PETA-KELAYAKAN.md` masih terbuka.
