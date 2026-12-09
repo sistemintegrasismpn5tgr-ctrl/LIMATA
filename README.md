@@ -113,8 +113,8 @@ Catatan: tab Cover memakai tabel baru `rpel`. Setelah memperbarui Code.gs, jalan
 - Detail progres & sisa pekerjaan: `DEVELOPMENT_PROGRESS.md`.
 
 ## Aktivasi Document Center (sekali, oleh pemilik akun Google sekolah)
-Document Center menyimpan berkas di Google Drive akun sekolah. Agar izin Drive tidak mendadak membuat seluruh aplikasi berhenti saat deploy otomatis, kode memanggil Drive secara tidak langsung. Aktivasi:
-1. Buka Apps Script proyek LIMATA → ikon roda gigi **Setelan proyek** → centang **Tampilkan file manifes "appsscript.json"**.
-2. Di `appsscript.json`, pastikan ada daftar `oauthScopes` yang memuat cakupan lama **ditambah** `https://www.googleapis.com/auth/drive.file`. (Bila belum ada daftar `oauthScopes`, minta pendamping teknis menyalinnya dari halaman Ringkasan → Cakupan OAuth proyek.)
-3. Pilih fungsi `setup` → **Jalankan** → **Izinkan** dengan akun sekolah. Selesai; tidak perlu penerapan baru.
-
+Document Center menyimpan berkas di Google Drive akun sekolah. Agar izin Drive tidak mendadak membuat seluruh aplikasi berhenti saat deploy otomatis, kode memanggil Drive secara tidak langsung dan fitur dokumen menampilkan "belum diaktifkan" sampai izin diberikan.
+Aktivasi dilakukan bersamaan (±5 menit, saat pemilik akun di depan PC):
+1. Pengembang mengirim pembaruan kecil yang menambahkan pemanggilan Drive langsung pada fungsi `setup` (deploy otomatis).
+2. Pemilik akun segera membuka Apps Script → pilih fungsi `setup` → **Jalankan** → **Izinkan** dengan akun sekolah.
+3. Uji unggah satu PDF di menu Document Center. Selama langkah 1–2 aplikasi bisa meminta izin sebentar; data tidak terpengaruh.
