@@ -72,9 +72,21 @@ function ttBulk(preset) {
    <label class="f">Kategori<select id="bK">${optHtml(R.kategori.map(k => k.nama), preset.kategori || 'Kepanitiaan')}</select></label>
    <label class="f">Kegiatan / tim<input id="bJ" list="bJL" value="${esc(preset.jenis || '')}"><datalist id="bJL"></datalist></label>
    <label class="f">Peran<select id="bP">${optHtml(R.peran, 'Anggota')}</select></label><label class="f">Jam (opsional)<input id="bH" inputmode="numeric"></label></div>
-   <input id="bQ" placeholder="cari nama" style="margin:10px 0 6px;width:100%"><div class="pick" id="bL" style="max-height:40vh">${pisahNI(guru).map((L, ix) => (ix && L.length ? `<div class="small mut" style="grid-column:1/-1;padding:6px 2px 2px"><b>${LBL_NI}</b></div>` : '') + L.map(g => `<label data-n="${esc(normH(g.nama))}"><input type="checkbox" value="${esc(g.id)}"> <span>${esc(g.nama)}</span></label>`).join('')).join('')}</div>
+   <input id="bQ" placeholder="cari nama" style="margin:10px 0 6px;width:100%"><div class="pick" id="bL" style="max-height:40vh">${guru.map(g => `<label data-n="${esc(normH(g.nama))}"><input type="checkbox" value="${esc(g.id)}"> <span>${esc(g.nama)} <small class="mut" hidden>Pilihan manual</small></span></label>`).join('')}</div>
    <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="bNo">Batal</button><button class="btn pri" id="bOk">Tambahkan</button></div>`, close => {
-    const isi = () => $('#bJL').innerHTML = jenisOpsi($('#bK').value).map(j => `<option value="${esc(j)}">`).join(''); $('#bK').onchange = isi; isi();
+    const lama = agamaNISet();
+    const isi = () => {
+      const kategori = $('#bK').value;
+      const kegiatan = isPanitia({ kategori }) ? 'panitia' : kategori === 'Piket Harian' ? 'piket' : 'rutin';
+      $('#bJL').innerHTML = jenisOpsi(kategori).map(j => `<option value="${esc(j)}">`).join('');
+      $$('#bL label').forEach(l => {
+        const id = l.querySelector('input').value;
+        const calon = eligible(aturanKeterlibatan(id), kegiatan, !lama.has(id));
+        l.querySelector('small').hidden = calon;
+        l.style.order = calon ? '0' : '1';
+      });
+    };
+    $('#bK').onchange = isi; isi();
     $('#bQ').oninput = e => $$('#bL label').forEach(l => l.style.display = l.dataset.n.includes(normH(e.target.value)) ? '' : 'none');
     $('#bNo').onclick = close;
     $('#bOk').onclick = () => { const k = $('#bK').value, j = $('#bJ').value.trim(), p = $('#bP').value, h = $('#bH').value.trim(), gs = $$('#bL input:checked').map(i => i.value); if (!j || !gs.length) { toast('Isi nama kegiatan dan centang anggotanya'); return; }
@@ -139,11 +151,11 @@ function ttTU(el) {
 }
 function ttPiket(el, w) {
   const R = REF(), H = R.hari, by = {}; H.forEach(h => by[h] = ttAktif().filter(t => t.kategori === 'Piket Harian' && t.jenis === 'Piket Hari ' + h));
-  const sudah = new Set(ttAktif().filter(t => t.kategori === 'Piket Harian').map(t => t.guruId)), guru = guruKegiatan(), gNI = guruList().filter(g => isAgamaNI(g.id)), belum = guru.filter(g => !sudah.has(g.id));
+  const sudah = new Set(ttAktif().filter(t => t.kategori === 'Piket Harian').map(t => t.guruId)), guru = guruKegiatan('piket'), calon = new Set(guru.map(g => g.id)), lainnya = guruList().filter(g => !calon.has(g.id)), belum = guru.filter(g => !sudah.has(g.id));
   el.innerHTML = `<p class="small mut">Petugas piket harian per hari. Tercatat sebagai tugas tambahan kategori <b>Piket Harian</b>. ${belum.length ? `${belum.length} guru belum mendapat hari piket.` : 'Semua guru sudah mendapat hari piket.'}</p>
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${H.map(h => `<div class="card" style="--c:#fff;--cd:var(--line)"><b>${esc(h)}</b> <span class="small mut">${by[h].length} orang</span>
     ${by[h].map(t => `<div class="row" style="gap:4px;border-bottom:1px dashed var(--line);padding:2px 0"><span style="flex:1" class="small">${esc(userName(t.guruId))}</span>${w ? `<button class="btn sm dan" data-pd="${esc(t.id)}">×</button>` : ''}</div>`).join('')}
-    ${w ? `<select data-ph="${esc(h)}" style="margin-top:6px"><option value="">+ tambah petugas</option><optgroup label="Belum piket">${belum.map(g => `<option value="${esc(g.id)}">${esc(g.nama)}</option>`).join('')}</optgroup><optgroup label="Sudah piket hari lain">${guru.filter(g => sudah.has(g.id) && !by[h].some(t => t.guruId === g.id)).map(g => `<option value="${esc(g.id)}">${esc(g.nama)}</option>`).join('')}</optgroup>${gNI.length ? `<optgroup label="${LBL_NI}">${gNI.filter(g => !by[h].some(t => t.guruId === g.id)).map(g => `<option value="${esc(g.id)}">${esc(g.nama)}</option>`).join('')}</optgroup>` : ''}</select>` : ''}</div>`).join('')}</div>
+    ${w ? `<select data-ph="${esc(h)}" style="margin-top:6px"><option value="">+ tambah petugas</option><optgroup label="Belum piket">${belum.map(g => `<option value="${esc(g.id)}">${esc(g.nama)}</option>`).join('')}</optgroup><optgroup label="Sudah piket hari lain">${guru.filter(g => sudah.has(g.id) && !by[h].some(t => t.guruId === g.id)).map(g => `<option value="${esc(g.id)}">${esc(g.nama)}</option>`).join('')}</optgroup>${lainnya.length ? `<optgroup label="Pilihan manual">${lainnya.filter(g => !by[h].some(t => t.guruId === g.id)).map(g => `<option value="${esc(g.id)}">${esc(g.nama)}</option>`).join('')}</optgroup>` : ''}</select>` : ''}</div>`).join('')}</div>
    <div class="btns" style="margin-top:12px"><button class="btn sm" id="pkX">Unduh jadwal piket (Excel)</button></div>`;
   $('#pkX').onclick = () => { const n = Math.max(...H.map(h => by[h].length), 0), rows = []; for (let i = 0; i < n; i++) { const o = { No: i + 1 }; H.forEach(h => o[h] = by[h][i] ? userName(by[h][i].guruId) : ''); rows.push(o); } const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Piket'); saveFile(`Jadwal Piket ${tpAktif().replace('/', '-')} ${semAktif()}.xlsx`, xlsxBlob(wb)); };
   if (!w) return;

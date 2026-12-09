@@ -3,6 +3,13 @@ const ST_RAPAT = ['Hadir', 'Izin', 'Sakit', 'Dinas Luar', 'Tanpa Keterangan'];
 const bisaRapat = () => isAdmin() || has('Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras');
 /* peserta urut DUK: kepala sekolah, guru (DUK), lalu tendik (DUK) */
 function pesertaDUK(lingkup, denganNI) { const D = dukData(), s = denganNI ? new Set() : agamaNISet(), pend = D.pend.filter(g => !s.has(g.id)).concat(denganNI ? D.luar : []); return lingkup === 'guru' ? pend : lingkup === 'tendik' ? D.tend : [...pend, ...D.tend]; }
+function calonRapat(lingkup) {
+  const { pend, tend, luar } = dukData(), lama = agamaNISet();
+  const calonGuru = pend.filter(g => eligible(aturanKeterlibatan(g.id), 'rapat', !lama.has(g.id)))
+    .concat(luar.filter(g => eligible(aturanKeterlibatan(g.id), 'rapat', false)));
+  const calonTendik = tend.filter(g => eligible(aturanKeterlibatan(g.id), 'rapat', true));
+  return lingkup === 'guru' ? calonGuru : lingkup === 'tendik' ? calonTendik : [...calonGuru, ...calonTendik];
+}
 /* daftar hadir versi cetak disimpan di tabel rapat dengan peserta 'cetak|kosong|40' atau 'cetak|nama|semua|1' */
 const isCetakRapat = r => String(r.peserta || '').startsWith('cetak|');
 function infoCetak(r) { const [, jenis, a, b] = String(r.peserta).split('|'); return jenis === 'kosong' ? { jenis, baris: +a || 40 } : { jenis: 'nama', lingkup: a || 'semua', ni: b === '1' }; }
@@ -32,7 +39,17 @@ function rapatForm(r) { const o = r || { tanggal: todayISO(), mulai: '13.00', se
    <div id="rfPilih" class="pick" style="max-height:30vh;display:${lingkup === 'pilih' ? 'grid' : 'none'};grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin-top:8px">${pisahNI(pesertaDUK('semua', true)).map((L, ix) => (ix && L.length ? `<div class="small mut" style="grid-column:1/-1;padding:6px 2px 2px"><b>${LBL_NI}</b></div>` : '') + L.map(g => `<label><input type="checkbox" data-rp="${g.id}" ${ids.includes(g.id) ? 'checked' : ''}> <span>${esc(g.nama)}</span></label>`).join('')).join('')}</div>
    <div class="btns" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="rfX">Batal</button><button class="btn pri" id="rfOk">Simpan</button></div>`, close => {
     $('#rfL').onchange = e => { const pl = e.target.value === 'pilih'; $('#rfPilih').style.display = pl ? 'grid' : 'none'; $('#rfNIw').style.display = pl || e.target.value === 'tendik' ? 'none' : 'flex'; }; $('#rfX').onclick = close;
-    $('#rfOk').onclick = () => { const a = $('#rfA').value.trim(); if (!a) { toast('Isi acara rapat'); return; } const L = $('#rfL').value, p = L === 'pilih' ? JSON.stringify([...document.querySelectorAll('[data-rp]:checked')].map(c => c.dataset.rp)) : L !== 'tendik' && $('#rfNI').checked ? JSON.stringify(pesertaDUK(L, true).map(g => g.id)) : L; close();
+    $('#rfOk').onclick = () => {
+      const a = $('#rfA').value.trim();
+      if (!a) { toast('Isi acara rapat'); return; }
+      const L = $('#rfL').value, sertakan = L !== 'tendik' && $('#rfNI').checked;
+      let p = L;
+      if (L === 'pilih') p = JSON.stringify($$('[data-rp]:checked').map(c => c.dataset.rp));
+      else if (!r || L !== lingkup || sertakan) {
+        const calon = sertakan ? pesertaDUK(L, true) : calonRapat(L);
+        p = JSON.stringify(calon.map(g => g.id));
+      }
+      close();
       const id = r ? r.id : uid('ra'); upsertLocal('rapat', [Object.assign({ id, notulen: '', hapus: '' }, r || {}, { acara: a, tanggal: $('#rfT').value || todayISO(), mulai: $('#rfM').value.trim(), selesai: $('#rfS').value.trim(), tempat: $('#rfP').value.trim(), pimpinan: $('#rfK').value.trim(), peserta: p })], { undoLabel: r ? 'ubah rapat' : 'rapat baru' }); LS.set('rpSel', id); render(); }; }); }
 function rapatDetail(el, r, w) {
   const P = pesertaRapat(r), H = hadirRapat(r.id), n = s => P.filter(g => (H[g.id] || {}).status === s).length, belum = P.filter(g => !(H[g.id] || {}).status).length, saya = P.find(g => g.id === S.id);

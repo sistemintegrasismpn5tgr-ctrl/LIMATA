@@ -50,6 +50,7 @@ const MENU = [
   { k: 'persuratan', t: 'Persuratan & Pengarsipan', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'template', t: 'Template Dokumen', r: ['TU', 'Kepala Sekolah', 'Kurikulum', 'Admin Sistem'] },
   { k: 'kepeg-saya', t: 'Kepegawaian Saya (cuti, rekap)', r: SEMUA },
+  { k: 'laporan', t: 'Pusat Laporan', r: SEMUA },
   { k: 'dokumen', t: 'Document Center', r: SEMUA },
   { k: 'alur', t: 'Pengajuan & Persetujuan', r: SEMUA },
   { k: 'tu', t: 'Layanan TU (nomor, disposisi, mutasi)', r: SEMUA },
@@ -109,6 +110,36 @@ function render() {
 }
 window.addEventListener('hashchange', () => S.d && render());
 const viewOnly = t => `<div class="note small" style="margin-bottom:12px">Peran Anda dapat melihat data ini. Penambahan, impor, dan perubahan dilakukan oleh <b>${esc((TULIS[t] || []).join(' / '))}</b>.</div>`;
+
+const SUMBER_LAPORAN = [
+  ['siswa', 'Rekap siswa', 'siswaTab', 'rekap'],
+  ['guru', 'Daftar Urut Kepangkatan', 'gTab', 'duk'],
+  ['jadwal', 'Cetak jadwal pelajaran', 'jdTab', 'cetak'],
+  ['tt', 'Rekap tugas tambahan per guru', 'ttTab', 'rekap'],
+  ['tt', 'Penilaian kinerja', 'ttTab', 'kinerja'],
+  ['abk', 'Analisis beban kerja'],
+  ['piket', 'Rekap dan laporan piket', 'pkTab', 'rekap'],
+  ['kesiswaan', 'Rekap tata tertib per kelas', 'ksTab', 'kelas'],
+  ['rapat', 'Daftar hadir dan notulen rapat'],
+  ['surat-tu', 'Register surat TU'],
+  ['dapodik-op', 'Pemeriksaan data Dapodik'],
+  ['humas-laporan', 'Laporan kegiatan Humas'],
+];
+function sumberLaporanTersedia() {
+  return SUMBER_LAPORAN.filter(([k]) => {
+    const menu = MENU.find(m => m.k === k);
+    return menu && boleh(k) && (isAdmin() || has(...menu.r)) && (k !== 'humas-laporan' || !S.as);
+  });
+}
+VIEWS.laporan = el => {
+  const laporan = sumberLaporanTersedia();
+  el.innerHTML = `<div class="sheet"><h2>Pusat Laporan</h2>
+    ${laporan.length ? `<div class="cards">${laporan.map(([k, label], i) => `<a class="card tile c-blue" href="#${k}" data-laporan="${i}"><b>${esc(label)}</b></a>`).join('')}</div>` : '<p class="mut">Belum ada laporan yang dapat Anda buka.</p>'}</div>`;
+  el.querySelectorAll('[data-laporan]').forEach(a => a.onclick = () => {
+    const [, , key, tab] = laporan[Number(a.dataset.laporan)];
+    if (key) LS.set(key, tab);
+  });
+};
 
 /* ===== Beranda ===== */
 const anggotaTP = (tp = tpAktif()) => live('anggota').filter(a => a.tp === tp);

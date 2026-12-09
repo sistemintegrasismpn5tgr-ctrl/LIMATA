@@ -5,4 +5,4 @@ function eligible(settings, activity, fallback) {
   const value = settings && Object.prototype.hasOwnProperty.call(settings, activity) ? settings[activity] : undefined;
   return typeof value === 'boolean' ? value : fallback === true;
 }
-module.exports = { activities, eligible };
+if (typeof module !== 'undefined' && module.exports) module.exports = { activities, eligible };

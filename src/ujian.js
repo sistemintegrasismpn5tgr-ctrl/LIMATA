@@ -19,7 +19,7 @@ VIEWS.ujian = el => {
 function ujDetail(el, u, w) {
   const d = ujData(u), nR = Object.keys(d.susun).length ? Math.max(...Object.values(d.susun).map(x => x.r)) : 0, hari = [];
   if (u.mulai) { for (let t = new Date(u.mulai + 'T00:00:00'); t <= new Date((u.selesai || u.mulai) + 'T00:00:00'); t.setDate(t.getDate() + 1)) if (t.getDay() !== 0) hari.push(`${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`); }
-  const gs = guruKegiatan(), gsAll = guruList();
+  const gs = guruKegiatan('pengawas'), gsAll = guruList();
   el.innerHTML = `<div class="grid2" style="gap:12px"><div class="card" style="--c:#fff;--cd:var(--line)"><b style="font-size:1.05rem">1. Peserta & ruang</b>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><label class="f">Awalan nomor<input id="ujP" value="${esc(d.prefix)}" placeholder="mis. 26-" style="width:90px" ${w ? '' : 'disabled'}></label><label class="f">Peserta per ruang<input id="ujK" type="number" value="${esc(d.kap)}" style="width:80px" ${w ? '' : 'disabled'}></label></div>
     <details style="margin:6px 0"><summary class="small">Kelas peserta (${d.kelas.length})</summary><div class="pick" style="max-height:160px;display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr))">${kelasAll().map(k => `<label><input type="checkbox" data-uk="${esc(k)}" ${d.kelas.includes(k) ? 'checked' : ''} ${w ? '' : 'disabled'}> ${esc(k)}</label>`).join('')}</div></details>

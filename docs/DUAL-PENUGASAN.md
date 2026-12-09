@@ -14,4 +14,8 @@
 4. Cetak dan ekspor menyatakan sumber data serta periode.
 5. Uji akses, migrasi, bentrok jadwal, penilaian, dan regresi sebelum merge.
 
-Status: rancangan; implementasi belum tersedia.
+## Status implementasi
+
+Form **Keterlibatan kegiatan** tersedia melalui profil Guru/Tendik. Perubahan memakai pengaturan `keterlibatan:<id pegawai>`; backend memeriksa peran penulis, ID pegawai, nama kegiatan, dan nilai boolean. Satu pegawai dapat masuk daftar calon untuk suatu kegiatan dan berada di luar daftar untuk kegiatan lain. Opsi **Ikuti pengaturan lama** meneruskan aturan lama pada modul terkait sampai pengaturan individual diisi. Untuk rapat baru, daftar calon juga dapat disunting lewat pilihan peserta manual.
+
+Pemisahan penugasan resmi/aktual per periode, verifikasi dan rekonsiliasi data, serta pelabelan sumber SK dan jadwal masih dalam rancangan.

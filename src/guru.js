@@ -47,7 +47,33 @@ function agamaNIAuto() { const mp = {}; live('mapel').forEach(m => { mp[m.id] = 
 function agamaNIAtur() { try { const o = JSON.parse(cfg('guruAgamaNI') || '{}'); return { ya: o.ya || [], tidak: o.tidak || [] }; } catch (e) { return { ya: [], tidak: [] }; } }
 function agamaNISet() { const s = agamaNIAuto(), a = agamaNIAtur(); a.ya.forEach(i => s.add(i)); a.tidak.forEach(i => s.delete(i)); return s; }
 const isAgamaNI = id => agamaNISet().has(id);
-const guruKegiatan = () => { const s = agamaNISet(); return guruList().filter(g => !s.has(g.id)); };
+const LABEL_KEGIATAN = { piket: 'Piket', rapat: 'Rapat', panitia: 'Panitia / POKJA', pengawas: 'Pengawas ujian', pengganti: 'Guru pengganti', rutin: 'Kegiatan rutin / tim' };
+const idKeterlibatan = id => 'keterlibatan:' + id;
+function aturanKeterlibatan(id) {
+  const row = live('config').find(c => c.id === idKeterlibatan(id));
+  try { return JSON.parse(row?.value || '{}') || {}; }
+  catch (e) { return {}; }
+}
+function guruKegiatan(kegiatan) {
+  const lama = agamaNISet();
+  return guruList().filter(g => eligible(aturanKeterlibatan(g.id), kegiatan, !lama.has(g.id)));
+}
+function formKeterlibatan(g, jenis) {
+  const aturan = aturanKeterlibatan(g.id), w = can('config');
+  dialog(`<h2>Keterlibatan · ${esc(g.nama)}</h2>
+    <p class="small mut">Pengaturan ini dipakai saat memilih calon untuk kegiatan baru. Pilihan manual tetap tersedia pada modul yang mendukungnya.</p>
+    <div class="grid2">${activities.map(k => `<label class="f">${LABEL_KEGIATAN[k]}<select data-ikut="${k}" ${w ? '' : 'disabled'}>${optHtml([['', 'Ikuti pengaturan lama'], ['ya', 'Masuk daftar calon'], ['tidak', 'Di luar daftar calon']], typeof aturan[k] === 'boolean' ? (aturan[k] ? 'ya' : 'tidak') : '')}</select></label>`).join('')}</div>
+    <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="ikutX">Kembali</button>${w ? '<button class="btn pri" id="ikutOk">Simpan</button>' : ''}</div>`, close => {
+    const kembali = () => { close(); formProf(g.id, jenis); };
+    $('#ikutX').onclick = kembali;
+    if (w) $('#ikutOk').onclick = () => {
+      const value = {};
+      $$('[data-ikut]').forEach(s => { if (s.value) value[s.dataset.ikut] = s.value === 'ya'; });
+      upsertLocal('config', [{ id: idKeterlibatan(g.id), value: JSON.stringify(value) }], { undoLabel: 'ubah keterlibatan ' + g.nama });
+      kembali();
+    };
+  });
+}
 /* pisahkan daftar: [utama, agama non-Islam] */
 const pisahNI = list => { const s = agamaNISet(); return [list.filter(g => !s.has(g.id)), list.filter(g => s.has(g.id))]; };
 const LBL_NI = 'Guru agama non-Islam (jarang dilibatkan)';
@@ -125,8 +151,9 @@ function formProf(id, jenis) {
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
     ${wAkun ? `<label class="f" style="grid-column:1/-1">Nama lengkap & gelar<input id="pfN" value="${esc(g.nama)}"></label><label class="f">NIP<input id="pfNip" value="${esc(g.nip)}" inputmode="numeric"></label>` : `<label class="f">NIP<b style="color:var(--ink)">${esc(g.nip || '–')}</b></label>`}
     ${F.map(inp).join('')}</div>
-   <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="btn pri" id="pfOk">Selesai</button></div>`, close => {
+   <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="pfIkut">Keterlibatan kegiatan</button><button class="btn pri" id="pfOk">Selesai</button></div>`, close => {
     $('#pfOk').onclick = () => { close(); render(); };
+    $('#pfIkut').onclick = () => { close(); formKeterlibatan(g, jenis); };
     $('#pfNI') && ($('#pfNI').onchange = e => { const a = agamaNIAtur(), auto = agamaNIAuto().has(id); a.ya = a.ya.filter(x => x !== id); a.tidak = a.tidak.filter(x => x !== id);
       if (e.target.checked && !auto) a.ya.push(id); if (!e.target.checked && auto) a.tidak.push(id);
       upsertLocal('config', [{ id: 'guruAgamaNI', value: JSON.stringify(a) }], { undoLabel: 'ubah pemisahan kegiatan ' + g.nama }); toast('Tersimpan', true); });

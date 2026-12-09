@@ -235,7 +235,7 @@ function handle_(p) {
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { return upsert_(t, t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { return upsert_(t, t === 'config' ? validasiConfig_(rows) : t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -551,6 +551,24 @@ const INTI_ = ['config', 'users', 'profil', 'rombel', 'anggota', 'mapel', 'tugas
 
 /* ===== Tata Usaha: subbidang, validasi, gaji ===== */
 const SUB_TU = ['kepegawaian', 'kesiswaan', 'dapodik', 'bos', 'bop', 'persuratan'];
+function validasiConfig_(rows) {
+  const awalan = 'keterlibatan:';
+  const kegiatan = ['piket', 'rapat', 'panitia', 'pengawas', 'pengganti', 'rutin'];
+  const pengguna = rows.some(function (r) { return r.id.startsWith(awalan); })
+    ? new Set(baca_('users').map(function (u) { return u.id; })) : null;
+  return rows.map(function (r) {
+    if (!r.id.startsWith(awalan)) return bersih_(r);
+    if (!pengguna.has(r.id.slice(awalan.length))) throw new Error('Pegawai untuk pengaturan keterlibatan tidak ditemukan');
+    let aturan;
+    try { aturan = r.hapus === '1' ? {} : JSON.parse(r.value); }
+    catch (e) { throw new Error('Format pengaturan keterlibatan tidak valid'); }
+    if (!aturan || typeof aturan !== 'object' || Array.isArray(aturan) ||
+        Object.keys(aturan).some(function (k) { return !kegiatan.includes(k) || typeof aturan[k] !== 'boolean'; })) {
+      throw new Error('Pengaturan keterlibatan harus berisi pilihan kegiatan yang valid');
+    }
+    return { id: r.id, value: JSON.stringify(aturan) };
+  });
+}
 function cfgJson_(id) { const r = baca_('config').filter(function (c) { return c.id === id; })[0]; try { return r ? JSON.parse(r.value || '{}') : {}; } catch (e) { return {}; } }
 /** Subbidang TU milik pengguna. Admin/KS/Koordinator TU: semua. TU tanpa penugasan (konfigurasi kosong): semua, agar alur lama tetap jalan. */
 function subTU_(siapa) {
@@ -787,7 +805,7 @@ function pesertaRapat_(r, siapa) {
   if (p === 'semua') return true;
   if (p === 'guru') return (u.jenis || 'Guru') === 'Guru';
   if (p === 'tendik') return u.jenis === 'Tendik';
-  try { return JSON.parse(p).indexOf(siapa.id) >= 0; } catch (e) { return false; }
+  try { const ids = JSON.parse(p); return Array.isArray(ids) && ids.includes(siapa.id); } catch (e) { return false; }
 }
 function waktu_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
 function upsertRaw_(t, rows) { hapusCache_(t); const sh = sheet_(t); sh.getRange(sh.getLastRow() + 1, 1, rows.length, kolom_(t).length).setValues(rows.map(function (o) { return keBaris_(t, o); })); }

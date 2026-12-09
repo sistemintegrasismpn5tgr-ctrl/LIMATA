@@ -20,6 +20,7 @@ jobs:
       - name: Validasi dan build
         run: |
           node -e "new Function(require('fs').readFileSync('Code.gs','utf8'))"
+          node tests/dual-penugasan.cjs
           node tests/regression.cjs
           node tests/peran.cjs
           sh build.sh

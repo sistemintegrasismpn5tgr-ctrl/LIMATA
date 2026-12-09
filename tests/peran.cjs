@@ -49,3 +49,24 @@ PERAN.forEach(r => {
 console.log(lap.join('\n'));
 if (gagal) { console.error(`${gagal} dari ${cek} pemeriksaan hak akses GAGAL`); process.exit(1); }
 console.log(`${cek} pemeriksaan hak akses ${PERAN.length} peran: lulus`);
+
+/* Keterlibatan per pegawai: kirim melalui jalur upsert dan baca kembali hasilnya. */
+const aturanId = 'keterlibatan:' + idOf('Guru');
+const kirimAturan = (peran, row) => call({
+  ...akun(peran), action: 'upsert', table: 'config', rows: [{ id: aturanId, ...row }]
+});
+assert.strictEqual(kirimAturan('Guru', { value: '{"rapat":false}' }).ok, false);
+assert.strictEqual(kirimAturan('Kurikulum', { value: '{"rapat":false,"piket":true}' }).ok, true);
+for (const value of ['{', 'null', '[]', '{"rapat":"false"}', '{"lain":true}']) {
+  assert.strictEqual(kirimAturan('Kurikulum', { value }).ok, false);
+}
+assert.strictEqual(kirimAturan('Kurikulum', { id: 'keterlibatan:asing', value: '{}' }).ok, false);
+const bacaAturan = () => call({ ...akun('Guru'), action: 'getAll', tabel: ['config'] })
+  .data.config.find(row => row.id === aturanId).value;
+assert.deepStrictEqual(JSON.parse(bacaAturan()), { rapat: false, piket: true });
+assert.strictEqual(kirimAturan('Kurikulum', { hapus: '1' }).ok, true);
+assert.deepStrictEqual(JSON.parse(bacaAturan()), {});
+assert.strictEqual(ctx.pesertaRapat_({ peserta: JSON.stringify([idOf('Guru')]) }, { id: idOf('Guru') }), true);
+assert.strictEqual(ctx.pesertaRapat_({ peserta: '[]' }, { id: idOf('Guru') }), false);
+assert.strictEqual(ctx.pesertaRapat_({ peserta: JSON.stringify(idOf('Guru')) }, { id: idOf('Guru') }), false);
+console.log('14 pemeriksaan konfigurasi keterlibatan dan peserta rapat: lulus');

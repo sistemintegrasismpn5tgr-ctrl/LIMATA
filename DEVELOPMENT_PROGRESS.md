@@ -88,3 +88,11 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Nomor surat di Layanan TU lama kini juga diambil terpusat di server (nomor manual yang diketik sendiri tetap dicatat apa adanya, server menolak nomor ganda).
 - Uji perangkat seluler menyeluruh untuk menu TU baru (tata letak dasar responsif sudah ikut gaya lama).
 - Gerbang launching di `docs/PETA-KELAYAKAN.md` masih terbuka.
+
+## 9 Desember 2026 · Keterlibatan pegawai dan Pusat Laporan
+
+- Lanjut dari `dev/dual-penugasan`. Form Guru/Tendik → **Keterlibatan kegiatan** menyimpan satu baris pengaturan per ID pegawai di tabel `config`. Setiap pilihan dapat mengikuti pengaturan lama, masuk daftar calon, atau di luar daftar calon. Pengaturan tidak membuat akun baru dan tidak mengubah DUK maupun beban mengajar.
+- Integrasi meliputi daftar calon piket, penambahan anggota panitia/POKJA dan tim, pembagian pengawas otomatis, pilihan guru pengganti, serta peserta untuk rapat baru. Piket, panitia/tim, pengawas dan pemilihan peserta manual tetap mengikuti alur manual masing-masing. Daftar peserta rapat baru disimpan sebagai daftar ID untuk pemeriksaan kehadiran di backend. Rapat lama dengan lingkup umum tetap dapat dibaca.
+- **Pusat Laporan** membuka rekap yang sudah tersedia dengan peran dan pengaturan menu yang berlaku. Cetak dan ekspor tetap berada di modul sumber.
+- Verifikasi lokal dengan data sintetis: build, uji integrasi pilihan dan navigasi laporan, 107 pemeriksaan regresi, 986 pemeriksaan hak akses, serta 14 pemeriksaan tambahan untuk simpan/batal konfigurasi dan daftar peserta rapat.
+- Titik lanjutan: pemisahan dataset resmi/aktual masih perlu dikerjakan. Cadangan & Skenario menyimpan salinan tugas, tugas tambahan, dan jadwal, tetapi belum mempunyai status verifikasi atau masa berlaku resmi. Saat menambah dataset resmi, pertahankan data aktif sebagai sumber lama dan uji pemisahan pembacaan SK, jadwal, dan penilaian sebelum migrasi.

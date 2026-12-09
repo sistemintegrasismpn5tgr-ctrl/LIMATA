@@ -469,6 +469,7 @@ const MENU = [
   { k: 'persuratan', t: 'Persuratan & Pengarsipan', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'template', t: 'Template Dokumen', r: ['TU', 'Kepala Sekolah', 'Kurikulum', 'Admin Sistem'] },
   { k: 'kepeg-saya', t: 'Kepegawaian Saya (cuti, rekap)', r: SEMUA },
+  { k: 'laporan', t: 'Pusat Laporan', r: SEMUA },
   { k: 'dokumen', t: 'Document Center', r: SEMUA },
   { k: 'alur', t: 'Pengajuan & Persetujuan', r: SEMUA },
   { k: 'tu', t: 'Layanan TU (nomor, disposisi, mutasi)', r: SEMUA },
@@ -528,6 +529,36 @@ function render() {
 }
 window.addEventListener('hashchange', () => S.d && render());
 const viewOnly = t => `<div class="note small" style="margin-bottom:12px">Peran Anda dapat melihat data ini. Penambahan, impor, dan perubahan dilakukan oleh <b>${esc((TULIS[t] || []).join(' / '))}</b>.</div>`;
+
+const SUMBER_LAPORAN = [
+  ['siswa', 'Rekap siswa', 'siswaTab', 'rekap'],
+  ['guru', 'Daftar Urut Kepangkatan', 'gTab', 'duk'],
+  ['jadwal', 'Cetak jadwal pelajaran', 'jdTab', 'cetak'],
+  ['tt', 'Rekap tugas tambahan per guru', 'ttTab', 'rekap'],
+  ['tt', 'Penilaian kinerja', 'ttTab', 'kinerja'],
+  ['abk', 'Analisis beban kerja'],
+  ['piket', 'Rekap dan laporan piket', 'pkTab', 'rekap'],
+  ['kesiswaan', 'Rekap tata tertib per kelas', 'ksTab', 'kelas'],
+  ['rapat', 'Daftar hadir dan notulen rapat'],
+  ['surat-tu', 'Register surat TU'],
+  ['dapodik-op', 'Pemeriksaan data Dapodik'],
+  ['humas-laporan', 'Laporan kegiatan Humas'],
+];
+function sumberLaporanTersedia() {
+  return SUMBER_LAPORAN.filter(([k]) => {
+    const menu = MENU.find(m => m.k === k);
+    return menu && boleh(k) && (isAdmin() || has(...menu.r)) && (k !== 'humas-laporan' || !S.as);
+  });
+}
+VIEWS.laporan = el => {
+  const laporan = sumberLaporanTersedia();
+  el.innerHTML = `<div class="sheet"><h2>Pusat Laporan</h2>
+    ${laporan.length ? `<div class="cards">${laporan.map(([k, label], i) => `<a class="card tile c-blue" href="#${k}" data-laporan="${i}"><b>${esc(label)}</b></a>`).join('')}</div>` : '<p class="mut">Belum ada laporan yang dapat Anda buka.</p>'}</div>`;
+  el.querySelectorAll('[data-laporan]').forEach(a => a.onclick = () => {
+    const [, , key, tab] = laporan[Number(a.dataset.laporan)];
+    if (key) LS.set(key, tab);
+  });
+};
 
 /* ===== Beranda ===== */
 const anggotaTP = (tp = tpAktif()) => live('anggota').filter(a => a.tp === tp);
@@ -1459,6 +1490,14 @@ function siswaRpel(el) {
   [$('#rpI'), $('#rpIk')].forEach(inp => inp && (inp.onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) rpImpor(f).catch(er => toast('Gagal membaca file: ' + er.message)); }));
   el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a, id = b.dataset.id; if (a === 'lihat') rpLihat(id); else if (a === 'edit') rpEdit(id); else rpAksi(a, id); });
 }
+'use strict';
+const activities = Object.freeze(['piket','rapat','panitia','pengawas','pengganti','rutin']);
+function eligible(settings, activity, fallback) {
+  if (!activities.includes(activity)) throw new Error('Jenis kegiatan tidak dikenal');
+  const value = settings && Object.prototype.hasOwnProperty.call(settings, activity) ? settings[activity] : undefined;
+  return typeof value === 'boolean' ? value : fallback === true;
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { activities, eligible };
 /* ===== Data Guru, Tendik & DUK (setara Sistem Wakasek) ===== */
 const GOL = [['', '—'], ['II/a', 'II/a Pengatur Muda'], ['II/b', 'II/b Pengatur Muda Tk. I'], ['II/c', 'II/c Pengatur'], ['II/d', 'II/d Pengatur Tk. I'], ['III/a', 'III/a Penata Muda'], ['III/b', 'III/b Penata Muda Tk. I'], ['III/c', 'III/c Penata'], ['III/d', 'III/d Penata Tk. I'], ['IV/a', 'IV/a Pembina'], ['IV/b', 'IV/b Pembina Tk. I'], ['IV/c', 'IV/c Pembina Utama Muda'], ['IV/d', 'IV/d Pembina Utama Madya'], ['IV/e', 'IV/e Pembina Utama'], ['PPPK IX', 'PPPK Gol. IX'], ['PPPK X', 'PPPK Gol. X'], ['PPPK XI', 'PPPK Gol. XI'], ['PPPK XII', 'PPPK Gol. XII'], ['PPPK XIII', 'PPPK Gol. XIII']];
 const golRank = g => GOL.findIndex(x => x[0] === g);
@@ -1508,7 +1547,33 @@ function agamaNIAuto() { const mp = {}; live('mapel').forEach(m => { mp[m.id] = 
 function agamaNIAtur() { try { const o = JSON.parse(cfg('guruAgamaNI') || '{}'); return { ya: o.ya || [], tidak: o.tidak || [] }; } catch (e) { return { ya: [], tidak: [] }; } }
 function agamaNISet() { const s = agamaNIAuto(), a = agamaNIAtur(); a.ya.forEach(i => s.add(i)); a.tidak.forEach(i => s.delete(i)); return s; }
 const isAgamaNI = id => agamaNISet().has(id);
-const guruKegiatan = () => { const s = agamaNISet(); return guruList().filter(g => !s.has(g.id)); };
+const LABEL_KEGIATAN = { piket: 'Piket', rapat: 'Rapat', panitia: 'Panitia / POKJA', pengawas: 'Pengawas ujian', pengganti: 'Guru pengganti', rutin: 'Kegiatan rutin / tim' };
+const idKeterlibatan = id => 'keterlibatan:' + id;
+function aturanKeterlibatan(id) {
+  const row = live('config').find(c => c.id === idKeterlibatan(id));
+  try { return JSON.parse(row?.value || '{}') || {}; }
+  catch (e) { return {}; }
+}
+function guruKegiatan(kegiatan) {
+  const lama = agamaNISet();
+  return guruList().filter(g => eligible(aturanKeterlibatan(g.id), kegiatan, !lama.has(g.id)));
+}
+function formKeterlibatan(g, jenis) {
+  const aturan = aturanKeterlibatan(g.id), w = can('config');
+  dialog(`<h2>Keterlibatan · ${esc(g.nama)}</h2>
+    <p class="small mut">Pengaturan ini dipakai saat memilih calon untuk kegiatan baru. Pilihan manual tetap tersedia pada modul yang mendukungnya.</p>
+    <div class="grid2">${activities.map(k => `<label class="f">${LABEL_KEGIATAN[k]}<select data-ikut="${k}" ${w ? '' : 'disabled'}>${optHtml([['', 'Ikuti pengaturan lama'], ['ya', 'Masuk daftar calon'], ['tidak', 'Di luar daftar calon']], typeof aturan[k] === 'boolean' ? (aturan[k] ? 'ya' : 'tidak') : '')}</select></label>`).join('')}</div>
+    <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="ikutX">Kembali</button>${w ? '<button class="btn pri" id="ikutOk">Simpan</button>' : ''}</div>`, close => {
+    const kembali = () => { close(); formProf(g.id, jenis); };
+    $('#ikutX').onclick = kembali;
+    if (w) $('#ikutOk').onclick = () => {
+      const value = {};
+      $$('[data-ikut]').forEach(s => { if (s.value) value[s.dataset.ikut] = s.value === 'ya'; });
+      upsertLocal('config', [{ id: idKeterlibatan(g.id), value: JSON.stringify(value) }], { undoLabel: 'ubah keterlibatan ' + g.nama });
+      kembali();
+    };
+  });
+}
 /* pisahkan daftar: [utama, agama non-Islam] */
 const pisahNI = list => { const s = agamaNISet(); return [list.filter(g => !s.has(g.id)), list.filter(g => s.has(g.id))]; };
 const LBL_NI = 'Guru agama non-Islam (jarang dilibatkan)';
@@ -1586,8 +1651,9 @@ function formProf(id, jenis) {
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
     ${wAkun ? `<label class="f" style="grid-column:1/-1">Nama lengkap & gelar<input id="pfN" value="${esc(g.nama)}"></label><label class="f">NIP<input id="pfNip" value="${esc(g.nip)}" inputmode="numeric"></label>` : `<label class="f">NIP<b style="color:var(--ink)">${esc(g.nip || '–')}</b></label>`}
     ${F.map(inp).join('')}</div>
-   <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="btn pri" id="pfOk">Selesai</button></div>`, close => {
+   <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="pfIkut">Keterlibatan kegiatan</button><button class="btn pri" id="pfOk">Selesai</button></div>`, close => {
     $('#pfOk').onclick = () => { close(); render(); };
+    $('#pfIkut').onclick = () => { close(); formKeterlibatan(g, jenis); };
     $('#pfNI') && ($('#pfNI').onchange = e => { const a = agamaNIAtur(), auto = agamaNIAuto().has(id); a.ya = a.ya.filter(x => x !== id); a.tidak = a.tidak.filter(x => x !== id);
       if (e.target.checked && !auto) a.ya.push(id); if (!e.target.checked && auto) a.tidak.push(id);
       upsertLocal('config', [{ id: 'guruAgamaNI', value: JSON.stringify(a) }], { undoLabel: 'ubah pemisahan kegiatan ' + g.nama }); toast('Tersimpan', true); });
@@ -1864,9 +1930,21 @@ function ttBulk(preset) {
    <label class="f">Kategori<select id="bK">${optHtml(R.kategori.map(k => k.nama), preset.kategori || 'Kepanitiaan')}</select></label>
    <label class="f">Kegiatan / tim<input id="bJ" list="bJL" value="${esc(preset.jenis || '')}"><datalist id="bJL"></datalist></label>
    <label class="f">Peran<select id="bP">${optHtml(R.peran, 'Anggota')}</select></label><label class="f">Jam (opsional)<input id="bH" inputmode="numeric"></label></div>
-   <input id="bQ" placeholder="cari nama" style="margin:10px 0 6px;width:100%"><div class="pick" id="bL" style="max-height:40vh">${pisahNI(guru).map((L, ix) => (ix && L.length ? `<div class="small mut" style="grid-column:1/-1;padding:6px 2px 2px"><b>${LBL_NI}</b></div>` : '') + L.map(g => `<label data-n="${esc(normH(g.nama))}"><input type="checkbox" value="${esc(g.id)}"> <span>${esc(g.nama)}</span></label>`).join('')).join('')}</div>
+   <input id="bQ" placeholder="cari nama" style="margin:10px 0 6px;width:100%"><div class="pick" id="bL" style="max-height:40vh">${guru.map(g => `<label data-n="${esc(normH(g.nama))}"><input type="checkbox" value="${esc(g.id)}"> <span>${esc(g.nama)} <small class="mut" hidden>Pilihan manual</small></span></label>`).join('')}</div>
    <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="bNo">Batal</button><button class="btn pri" id="bOk">Tambahkan</button></div>`, close => {
-    const isi = () => $('#bJL').innerHTML = jenisOpsi($('#bK').value).map(j => `<option value="${esc(j)}">`).join(''); $('#bK').onchange = isi; isi();
+    const lama = agamaNISet();
+    const isi = () => {
+      const kategori = $('#bK').value;
+      const kegiatan = isPanitia({ kategori }) ? 'panitia' : kategori === 'Piket Harian' ? 'piket' : 'rutin';
+      $('#bJL').innerHTML = jenisOpsi(kategori).map(j => `<option value="${esc(j)}">`).join('');
+      $$('#bL label').forEach(l => {
+        const id = l.querySelector('input').value;
+        const calon = eligible(aturanKeterlibatan(id), kegiatan, !lama.has(id));
+        l.querySelector('small').hidden = calon;
+        l.style.order = calon ? '0' : '1';
+      });
+    };
+    $('#bK').onchange = isi; isi();
     $('#bQ').oninput = e => $$('#bL label').forEach(l => l.style.display = l.dataset.n.includes(normH(e.target.value)) ? '' : 'none');
     $('#bNo').onclick = close;
     $('#bOk').onclick = () => { const k = $('#bK').value, j = $('#bJ').value.trim(), p = $('#bP').value, h = $('#bH').value.trim(), gs = $$('#bL input:checked').map(i => i.value); if (!j || !gs.length) { toast('Isi nama kegiatan dan centang anggotanya'); return; }
@@ -1931,11 +2009,11 @@ function ttTU(el) {
 }
 function ttPiket(el, w) {
   const R = REF(), H = R.hari, by = {}; H.forEach(h => by[h] = ttAktif().filter(t => t.kategori === 'Piket Harian' && t.jenis === 'Piket Hari ' + h));
-  const sudah = new Set(ttAktif().filter(t => t.kategori === 'Piket Harian').map(t => t.guruId)), guru = guruKegiatan(), gNI = guruList().filter(g => isAgamaNI(g.id)), belum = guru.filter(g => !sudah.has(g.id));
+  const sudah = new Set(ttAktif().filter(t => t.kategori === 'Piket Harian').map(t => t.guruId)), guru = guruKegiatan('piket'), calon = new Set(guru.map(g => g.id)), lainnya = guruList().filter(g => !calon.has(g.id)), belum = guru.filter(g => !sudah.has(g.id));
   el.innerHTML = `<p class="small mut">Petugas piket harian per hari. Tercatat sebagai tugas tambahan kategori <b>Piket Harian</b>. ${belum.length ? `${belum.length} guru belum mendapat hari piket.` : 'Semua guru sudah mendapat hari piket.'}</p>
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${H.map(h => `<div class="card" style="--c:#fff;--cd:var(--line)"><b>${esc(h)}</b> <span class="small mut">${by[h].length} orang</span>
     ${by[h].map(t => `<div class="row" style="gap:4px;border-bottom:1px dashed var(--line);padding:2px 0"><span style="flex:1" class="small">${esc(userName(t.guruId))}</span>${w ? `<button class="btn sm dan" data-pd="${esc(t.id)}">×</button>` : ''}</div>`).join('')}
-    ${w ? `<select data-ph="${esc(h)}" style="margin-top:6px"><option value="">+ tambah petugas</option><optgroup label="Belum piket">${belum.map(g => `<option value="${esc(g.id)}">${esc(g.nama)}</option>`).join('')}</optgroup><optgroup label="Sudah piket hari lain">${guru.filter(g => sudah.has(g.id) && !by[h].some(t => t.guruId === g.id)).map(g => `<option value="${esc(g.id)}">${esc(g.nama)}</option>`).join('')}</optgroup>${gNI.length ? `<optgroup label="${LBL_NI}">${gNI.filter(g => !by[h].some(t => t.guruId === g.id)).map(g => `<option value="${esc(g.id)}">${esc(g.nama)}</option>`).join('')}</optgroup>` : ''}</select>` : ''}</div>`).join('')}</div>
+    ${w ? `<select data-ph="${esc(h)}" style="margin-top:6px"><option value="">+ tambah petugas</option><optgroup label="Belum piket">${belum.map(g => `<option value="${esc(g.id)}">${esc(g.nama)}</option>`).join('')}</optgroup><optgroup label="Sudah piket hari lain">${guru.filter(g => sudah.has(g.id) && !by[h].some(t => t.guruId === g.id)).map(g => `<option value="${esc(g.id)}">${esc(g.nama)}</option>`).join('')}</optgroup>${lainnya.length ? `<optgroup label="Pilihan manual">${lainnya.filter(g => !by[h].some(t => t.guruId === g.id)).map(g => `<option value="${esc(g.id)}">${esc(g.nama)}</option>`).join('')}</optgroup>` : ''}</select>` : ''}</div>`).join('')}</div>
    <div class="btns" style="margin-top:12px"><button class="btn sm" id="pkX">Unduh jadwal piket (Excel)</button></div>`;
   $('#pkX').onclick = () => { const n = Math.max(...H.map(h => by[h].length), 0), rows = []; for (let i = 0; i < n; i++) { const o = { No: i + 1 }; H.forEach(h => o[h] = by[h][i] ? userName(by[h][i].guruId) : ''); rows.push(o); } const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Piket'); saveFile(`Jadwal Piket ${tpAktif().replace('/', '-')} ${semAktif()}.xlsx`, xlsxBlob(wb)); };
   if (!w) return;
@@ -2937,16 +3015,19 @@ function pkSiswa(el, t, w) {
 /* slot mengajar guru pada tanggal itu, dari jadwal pelajaran */
 function slotGuru(gid, t) { const h = hariDari(t), W = baris_waktu(h); return jadwalAktif().filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }
 function guruBebas(t, jam, kecuali) { const h = hariDari(t), sibuk = new Set(jadwalAktif().filter(x => x.hari === h && String(x.jam) === String(jam)).map(x => x.guruId)), absen = new Set(agHari(t).map(x => x.guruId)), dipakai = new Set(pgHari(t).filter(x => String(x.jam) === String(jam)).map(x => x.penggantiId));
-  return guruKegiatan().filter(g => g.id !== kecuali && !absen.has(g.id) && !sibuk.has(g.id)).map(g => ({ g, sudah: dipakai.has(g.id) })); }
+  return guruKegiatan('pengganti').filter(g => g.id !== kecuali && !absen.has(g.id) && !sibuk.has(g.id)).map(g => ({ g, sudah: dipakai.has(g.id) })); }
 function pkGuru(el, t, w) {
   const G = agHari(t).sort((a, b) => urutNama({ nama: userName(a.guruId) }, { nama: userName(b.guruId) })), PG = {}; pgHari(t).forEach(x => PG[x.rombelId + '|' + x.jam] = x);
   const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), adaJadwal = jadwalAktif().length > 0, h = hariDari(t);
   el.innerHTML = `${w ? `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><label class="f">Guru<select id="agG">${optHtml(guruList().filter(g => !G.some(x => x.guruId === g.id)).map(g => [g.id, g.nama]), '')}</select></label><label class="f">Keterangan<select id="agS">${optHtml(ST_GABS, 'Dinas Luar')}</select></label><label class="f">Catatan<input id="agK" placeholder="mis. rapat MGMP di Dinas" style="min-width:220px"></label><button class="btn pri" id="agGo" style="align-self:end">Catat tidak hadir</button></div>` : ''}
    ${adaJadwal ? '' : '<p class="note small">Jadwal pelajaran belum disusun, jadi jam mengajar guru tidak bisa ditampilkan. Susun dulu di menu Jadwal Pelajaran.</p>'}
    ${G.map(a => { const sl = slotGuru(a.guruId, t); return `<div class="card" style="--c:#fff;--cd:var(--line);margin-bottom:10px"><div class="row" style="justify-content:space-between"><div><b style="font-size:1.02rem">${esc(userName(a.guruId))}</b> <span class="tag ${a.status === 'Tanpa Keterangan' ? 'no' : 'wait'}">${esc(a.status)}</span><div class="small mut">${esc(a.ket || '')}${a.pencatat ? ' · dicatat ' + esc(a.pencatat) : ''}</div></div>${w ? `<button class="btn sm" data-agh="${a.id}">Hapus</button>` : ''}</div>
-    ${sl.length ? `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Jam</th><th>Kelas</th><th>Mapel</th><th>Ada tugas?</th><th>Guru pengganti</th><th>Keterangan tugas</th></tr></thead><tbody>${sl.map(x => { const p = PG[x.rombelId + '|' + x.jam] || {}, ok = p.tugas === 'Ya' || p.penggantiId; return `<tr${ok ? '' : ' style="background:#fdf3e7"'}><td class="small"><b>${x.jam}</b> · ${esc(x.w)}</td><td><b>${esc(rbN[x.rombelId] || '?')}</b></td><td>${esc(mapelOf(x.mapelId).nama || '')}</td>
+    ${sl.length ? `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Jam</th><th>Kelas</th><th>Mapel</th><th>Ada tugas?</th><th>Guru pengganti</th><th>Keterangan tugas</th></tr></thead><tbody>${sl.map(x => { const p = PG[x.rombelId + '|' + x.jam] || {}, ok = p.tugas === 'Ya' || p.penggantiId;
+      const calon = w ? guruBebas(t, x.jam, a.guruId) : [];
+      const penggantiLama = p.penggantiId && !calon.some(({ g }) => g.id === p.penggantiId);
+      return `<tr${ok ? '' : ' style="background:#fdf3e7"'}><td class="small"><b>${x.jam}</b> · ${esc(x.w)}</td><td><b>${esc(rbN[x.rombelId] || '?')}</b></td><td>${esc(mapelOf(x.mapelId).nama || '')}</td>
       <td>${w ? `<select data-pt="${x.rombelId}|${x.jam}|${a.guruId}|${x.mapelId}" style="min-height:30px">${optHtml([['', '—'], ['Ya', 'Ada tugas'], ['Tidak', 'Tidak ada tugas']], p.tugas || '')}</select>` : esc(p.tugas === 'Ya' ? 'Ada tugas' : p.tugas === 'Tidak' ? 'Tidak ada' : '–')}</td>
-      <td>${w ? `<select data-pp="${x.rombelId}|${x.jam}|${a.guruId}|${x.mapelId}" style="min-height:30px;max-width:230px"><option value="">— tidak ada —</option>${guruBebas(t, x.jam, a.guruId).map(({ g, sudah }) => `<option value="${g.id}" ${p.penggantiId === g.id ? 'selected' : ''}>${sudah && p.penggantiId !== g.id ? '• ' : ''}${esc(g.nama)}</option>`).join('')}</select>` : esc(userName(p.penggantiId) || '–')}</td>
+      <td>${w ? `<select data-pp="${x.rombelId}|${x.jam}|${a.guruId}|${x.mapelId}" style="min-height:30px;max-width:230px"><option value="">— tidak ada —</option>${penggantiLama ? `<option value="${esc(p.penggantiId)}" selected>${esc(userName(p.penggantiId))} (tercatat)</option>` : ''}${calon.map(({ g, sudah }) => `<option value="${g.id}" ${p.penggantiId === g.id ? 'selected' : ''}>${sudah && p.penggantiId !== g.id ? '• ' : ''}${esc(g.nama)}</option>`).join('')}</select>` : esc(userName(p.penggantiId) || '–')}</td>
       <td>${w ? `<input data-pn="${x.rombelId}|${x.jam}|${a.guruId}|${x.mapelId}" value="${esc(p.ket || '')}" placeholder="mis. LKS hal. 30" style="width:180px;min-height:30px">` : esc(p.ket || '')}</td></tr>`; }).join('')}</tbody></table></div>` : `<p class="small mut" style="margin-top:6px">${adaJadwal ? `Tidak ada jam mengajar hari ${esc(h)}.` : ''}</p>`}</div>`; }).join('') || '<p class="mut">Belum ada guru yang dicatat tidak hadir pada tanggal ini.</p>'}
    ${w ? '<p class="small mut">Daftar pengganti hanya berisi guru yang tidak sedang mengajar dan tidak absen pada jam itu. Tanda • = sudah menjadi pengganti di kelas lain pada jam yang sama.</p>' : ''}`;
   if (!w) return;
@@ -3521,7 +3602,7 @@ VIEWS.ujian = el => {
 function ujDetail(el, u, w) {
   const d = ujData(u), nR = Object.keys(d.susun).length ? Math.max(...Object.values(d.susun).map(x => x.r)) : 0, hari = [];
   if (u.mulai) { for (let t = new Date(u.mulai + 'T00:00:00'); t <= new Date((u.selesai || u.mulai) + 'T00:00:00'); t.setDate(t.getDate() + 1)) if (t.getDay() !== 0) hari.push(`${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`); }
-  const gs = guruKegiatan(), gsAll = guruList();
+  const gs = guruKegiatan('pengawas'), gsAll = guruList();
   el.innerHTML = `<div class="grid2" style="gap:12px"><div class="card" style="--c:#fff;--cd:var(--line)"><b style="font-size:1.05rem">1. Peserta & ruang</b>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><label class="f">Awalan nomor<input id="ujP" value="${esc(d.prefix)}" placeholder="mis. 26-" style="width:90px" ${w ? '' : 'disabled'}></label><label class="f">Peserta per ruang<input id="ujK" type="number" value="${esc(d.kap)}" style="width:80px" ${w ? '' : 'disabled'}></label></div>
     <details style="margin:6px 0"><summary class="small">Kelas peserta (${d.kelas.length})</summary><div class="pick" style="max-height:160px;display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr))">${kelasAll().map(k => `<label><input type="checkbox" data-uk="${esc(k)}" ${d.kelas.includes(k) ? 'checked' : ''} ${w ? '' : 'disabled'}> ${esc(k)}</label>`).join('')}</div></details>
@@ -3806,6 +3887,13 @@ const ST_RAPAT = ['Hadir', 'Izin', 'Sakit', 'Dinas Luar', 'Tanpa Keterangan'];
 const bisaRapat = () => isAdmin() || has('Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras');
 /* peserta urut DUK: kepala sekolah, guru (DUK), lalu tendik (DUK) */
 function pesertaDUK(lingkup, denganNI) { const D = dukData(), s = denganNI ? new Set() : agamaNISet(), pend = D.pend.filter(g => !s.has(g.id)).concat(denganNI ? D.luar : []); return lingkup === 'guru' ? pend : lingkup === 'tendik' ? D.tend : [...pend, ...D.tend]; }
+function calonRapat(lingkup) {
+  const { pend, tend, luar } = dukData(), lama = agamaNISet();
+  const calonGuru = pend.filter(g => eligible(aturanKeterlibatan(g.id), 'rapat', !lama.has(g.id)))
+    .concat(luar.filter(g => eligible(aturanKeterlibatan(g.id), 'rapat', false)));
+  const calonTendik = tend.filter(g => eligible(aturanKeterlibatan(g.id), 'rapat', true));
+  return lingkup === 'guru' ? calonGuru : lingkup === 'tendik' ? calonTendik : [...calonGuru, ...calonTendik];
+}
 /* daftar hadir versi cetak disimpan di tabel rapat dengan peserta 'cetak|kosong|40' atau 'cetak|nama|semua|1' */
 const isCetakRapat = r => String(r.peserta || '').startsWith('cetak|');
 function infoCetak(r) { const [, jenis, a, b] = String(r.peserta).split('|'); return jenis === 'kosong' ? { jenis, baris: +a || 40 } : { jenis: 'nama', lingkup: a || 'semua', ni: b === '1' }; }
@@ -3835,7 +3923,17 @@ function rapatForm(r) { const o = r || { tanggal: todayISO(), mulai: '13.00', se
    <div id="rfPilih" class="pick" style="max-height:30vh;display:${lingkup === 'pilih' ? 'grid' : 'none'};grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin-top:8px">${pisahNI(pesertaDUK('semua', true)).map((L, ix) => (ix && L.length ? `<div class="small mut" style="grid-column:1/-1;padding:6px 2px 2px"><b>${LBL_NI}</b></div>` : '') + L.map(g => `<label><input type="checkbox" data-rp="${g.id}" ${ids.includes(g.id) ? 'checked' : ''}> <span>${esc(g.nama)}</span></label>`).join('')).join('')}</div>
    <div class="btns" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="rfX">Batal</button><button class="btn pri" id="rfOk">Simpan</button></div>`, close => {
     $('#rfL').onchange = e => { const pl = e.target.value === 'pilih'; $('#rfPilih').style.display = pl ? 'grid' : 'none'; $('#rfNIw').style.display = pl || e.target.value === 'tendik' ? 'none' : 'flex'; }; $('#rfX').onclick = close;
-    $('#rfOk').onclick = () => { const a = $('#rfA').value.trim(); if (!a) { toast('Isi acara rapat'); return; } const L = $('#rfL').value, p = L === 'pilih' ? JSON.stringify([...document.querySelectorAll('[data-rp]:checked')].map(c => c.dataset.rp)) : L !== 'tendik' && $('#rfNI').checked ? JSON.stringify(pesertaDUK(L, true).map(g => g.id)) : L; close();
+    $('#rfOk').onclick = () => {
+      const a = $('#rfA').value.trim();
+      if (!a) { toast('Isi acara rapat'); return; }
+      const L = $('#rfL').value, sertakan = L !== 'tendik' && $('#rfNI').checked;
+      let p = L;
+      if (L === 'pilih') p = JSON.stringify($$('[data-rp]:checked').map(c => c.dataset.rp));
+      else if (!r || L !== lingkup || sertakan) {
+        const calon = sertakan ? pesertaDUK(L, true) : calonRapat(L);
+        p = JSON.stringify(calon.map(g => g.id));
+      }
+      close();
       const id = r ? r.id : uid('ra'); upsertLocal('rapat', [Object.assign({ id, notulen: '', hapus: '' }, r || {}, { acara: a, tanggal: $('#rfT').value || todayISO(), mulai: $('#rfM').value.trim(), selesai: $('#rfS').value.trim(), tempat: $('#rfP').value.trim(), pimpinan: $('#rfK').value.trim(), peserta: p })], { undoLabel: r ? 'ubah rapat' : 'rapat baru' }); LS.set('rpSel', id); render(); }; }); }
 function rapatDetail(el, r, w) {
   const P = pesertaRapat(r), H = hadirRapat(r.id), n = s => P.filter(g => (H[g.id] || {}).status === s).length, belum = P.filter(g => !(H[g.id] || {}).status).length, saya = P.find(g => g.id === S.id);
@@ -4193,6 +4291,7 @@ const CARI_BAGIAN = [
   ['menu-atur', 'maTab', 'menu', 'Penyusun menu', 'atur menu sembunyikan urutan nama menu'],
   ['menu-atur', 'maTab', 'matriks', 'Matriks hak akses', 'izin peran akses rbac'],
   ['alur', 'alTab', 'masuk', 'Pengajuan & persetujuan (Smart Workflow)', 'ajukan verifikasi setujui revisi pengadaan izin kegiatan permohonan'],
+  ['laporan', null, null, 'Pusat Laporan', 'report center cetak ekspor rekap'],
   ['dokumen', null, null, 'Document Center', 'arsip digital pdf scan unggah berkas drive'],
   ['kepeg-saya', null, null, 'Kepegawaian saya', 'ajukan cuti rekap hadir slip'],
   ['surat-tu', null, null, 'Register Surat TU', 'agenda surat masuk keluar buku agenda'],

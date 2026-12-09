@@ -85,6 +85,7 @@ const CARI_BAGIAN = [
   ['menu-atur', 'maTab', 'menu', 'Penyusun menu', 'atur menu sembunyikan urutan nama menu'],
   ['menu-atur', 'maTab', 'matriks', 'Matriks hak akses', 'izin peran akses rbac'],
   ['alur', 'alTab', 'masuk', 'Pengajuan & persetujuan (Smart Workflow)', 'ajukan verifikasi setujui revisi pengadaan izin kegiatan permohonan'],
+  ['laporan', null, null, 'Pusat Laporan', 'report center cetak ekspor rekap'],
   ['dokumen', null, null, 'Document Center', 'arsip digital pdf scan unggah berkas drive'],
   ['kepeg-saya', null, null, 'Kepegawaian saya', 'ajukan cuti rekap hadir slip'],
   ['surat-tu', null, null, 'Register Surat TU', 'agenda surat masuk keluar buku agenda'],
