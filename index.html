@@ -178,6 +178,8 @@ table.jdg td{min-width:120px;vertical-align:top;font-size:.82rem}
 .rp-page.dk.a4{width:210mm;min-height:297mm}.rp-page.dk.a4.land{width:297mm;min-height:210mm}
 .drafmark{position:absolute;top:8mm;right:12mm;border:2px solid #c0392b;color:#c0392b;font:700 11pt Arial,sans-serif;padding:1px 8px;letter-spacing:.1em;transform:rotate(-4deg)}
 .rp-page.dk{position:relative}
+.notif-n{display:inline-block;min-width:18px;padding:0 5px;margin-left:3px;border-radius:9px;background:#e74c3c;color:#fff;font-size:.72rem;font-weight:700;line-height:18px;text-align:center}
+.notif-i{display:block;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);margin:4px 0;color:inherit;text-decoration:none}.notif-i span{display:block;font-size:.8rem;color:var(--muted)}.notif-i.baru{border-color:#b9a7e8;background:#f6f2ff}.notif-i.t3.baru{border-color:#e8a7a7;background:#fff3f3}
 table.dhp{width:100%;border-collapse:collapse;table-layout:fixed;font-family:'Times New Roman',serif}table.dhp th,table.dhp td{border:1px solid #000;padding:0 1px;font-size:8pt;text-align:center;vertical-align:middle}
 table.dhp thead th{font-weight:700;height:6mm}table.dhp tbody tr{height:9.5mm;break-inside:avoid;page-break-inside:avoid}table.dhp td.nm{text-align:left;padding:0 3px;overflow:hidden}table.dhp .nm1{font-size:9pt;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}table.dhp .nip{font-size:7.5pt}
 table.dhp .lb{background:#cfcfcf;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -493,7 +495,7 @@ function startApp() {
   let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
   MENU.forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${m.t}</a>`; });
   $('#nav').innerHTML = html;
-  pasangCari();
+  pasangCari(); pasangLonceng();
   $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Lihat sebagai<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
   $('#asSel') && ($('#asSel').onchange = e => { S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });
   $('#asBar') && $('#asBar').remove();
@@ -501,8 +503,9 @@ function startApp() {
   setSync(); updUndo(); render(); if (!S.as && pending()) scheduleFlush(500);
 }
 let RENDERING = false;
+let tLonceng = null;
 function render() {
-  if (RENDERING) return; RENDERING = true;
+  if (RENDERING) return; RENDERING = true; clearTimeout(tLonceng); tLonceng = setTimeout(() => { try { perbaruiLonceng(); } catch (e) { } }, 900);
   try {
     const fa = document.activeElement; if (fa && fa !== document.body && $('#view').contains(fa)) fa.blur();
     cur = location.hash.slice(1) || 'beranda'; if (!VIEWS[cur] || !boleh(cur)) cur = 'beranda';
@@ -529,7 +532,7 @@ function berandaHariIni() {
   const dsp = 'disposisi' in S.d ? live('disposisi').filter(d => String(d.kepada).split(',').includes(S.id) && d.status !== 'Selesai') : [];
   if (dsp.length) bag.push(`<div class="note">Ada <b>${dsp.length}</b> disposisi surat untuk Bapak/Ibu yang belum selesai. <a href="#tu">Buka</a></div>`);
   if (S.pinAwal) bag.push('<div class="note warn">PIN Admin Sistem masih <b>123456</b>. Segera ganti di menu Akun Saya.</div>');
-  if ('kalender' in S.d) { const sp = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), ag = live('kalender').filter(k => (k.selesai || k.mulai) >= t && k.mulai <= sp).sort((a, b) => a.mulai.localeCompare(b.mulai)); if (ag.length) bag.push(`<p class="small">Agenda 7 hari ke depan: ${ag.map(k => `<b>${esc(tgl2(k.mulai))}</b> ${esc(k.nama)}`).join(' · ')} <a href="#kalender">Kalender</a></p>`); }
+  if ('kalender' in S.d) { const sp = isoLokal(new Date(Date.now() + 7 * 864e5)), ag = live('kalender').filter(k => (k.selesai || k.mulai) >= t && k.mulai <= sp).sort((a, b) => a.mulai.localeCompare(b.mulai)); if (ag.length) bag.push(`<p class="small">Agenda 7 hari ke depan: ${ag.map(k => `<b>${esc(tgl2(k.mulai))}</b> ${esc(k.nama)}`).join(' · ')} <a href="#kalender">Kalender</a></p>`); }
   if ('jurnal' in S.d && ajar.length) { const isi = live('jurnal').filter(j => j.tanggal === t && j.guruId === S.id).length; if (isi < ajar.length) bag.push(`<p class="small">Jurnal mengajar hari ini: ${isi}/${ajar.length} terisi. <a href="#jurnal">Isi jurnal & presensi</a></p>`); }
   if ('rapat' in S.d) live('rapat').filter(r => r.tanggal === t).forEach(r => { const ikut = pesertaRapat(r).some(g => g.id === S.id), h = hadirRapat(r.id)[S.id]; if (ikut && !(h && h.status)) bag.push(`<div class="note">Hari ini ada rapat <b>${esc(r.acara)}</b> pukul ${esc(r.mulai)} di ${esc(r.tempat)}. <a href="#rapat">Isi kehadiran</a></div>`); });
   if (ajar.length) bag.push(`<p class="small">Jadwal mengajar Anda hari ini (${esc(h)}): ${ajar.map(x => `<b>${x.jam}</b> ${esc(rbN[x.rombelId] || '')} ${esc(kodeMapel(x.mapelId))}`).join(' · ')}</p>`);
@@ -2716,7 +2719,7 @@ function spPinjam(el, u, w) {
   const sedang = id => all.filter(x => x.asetId === id && x.status !== 'Kembali').reduce((s, x) => s + nNum(x.jumlah), 0);
   el.innerHTML = `${w ? `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><label class="f">${u === 'Perpustakaan' ? 'Buku' : 'Barang'}<select id="pjA" style="max-width:280px">${optHtml(A.map(x => [x.id, `${x.nama} (tersedia ${nNum(x.baik) - sedang(x.id)})`]), '')}</select></label>
     <label class="f">Peminjam<select id="pjJ">${optHtml([['siswa', 'Siswa'], ['pegawai', 'Guru/pegawai']], LS.get('pjJ', 'siswa'))}</select></label><span id="pjW" style="display:contents"></span>
-    <label class="f">Jumlah<input id="pjN" type="number" min="1" value="1" style="width:70px"></label><label class="f">Tgl pinjam<input type="date" id="pjD" value="${todayISO()}"></label><label class="f">Batas kembali<input type="date" id="pjK" value="${new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)}"></label><button class="btn pri" id="pjGo" style="align-self:end">Catat pinjam</button></div>` : ''}
+    <label class="f">Jumlah<input id="pjN" type="number" min="1" value="1" style="width:70px"></label><label class="f">Tgl pinjam<input type="date" id="pjD" value="${todayISO()}"></label><label class="f">Batas kembali<input type="date" id="pjK" value="${isoLokal(new Date(Date.now() + 7 * 864e5))}"></label><button class="btn pri" id="pjGo" style="align-self:end">Catat pinjam</button></div>` : ''}
    <div class="row" style="gap:10px;margin-bottom:6px"><label class="f">Tampilkan<select id="spPj">${optHtml([['aktif', 'Belum kembali'], ['semua', 'Semua']], lihat)}</select></label><button class="btn sm" id="pjX" style="align-self:end">Unduh Excel</button></div>
    <div class="scroll" style="max-height:56vh"><table><thead><tr><th>Tgl pinjam</th><th>Barang</th><th>Peminjam</th><th class="c">Jml</th><th>Batas</th><th>Status</th><th></th></tr></thead><tbody>
    ${L.map(x => { const tl = x.status !== 'Kembali' && x.tglKembali && x.tglKembali < todayISO(); return `<tr><td class="small">${tgl2(x.tglPinjam)}</td><td>${esc((A.find(a => a.id === x.asetId) || {}).nama || '?')}</td><td><b>${esc(x.peminjamNama)}</b>${x.kelas ? ` <span class="small mut">${esc(x.kelas)}</span>` : ''}</td><td class="c">${esc(x.jumlah)}</td><td class="small">${tgl2(x.tglKembali)}</td>
@@ -4252,6 +4255,8 @@ const isKoordTU = () => has('Kepala Sekolah') || isAdmin() || (has('TU') && (cfg
 const pegSemua = () => { const D = dukData(); return [...D.pend, ...D.tend, ...(D.luar || [])]; };
 const pegById = id => pegSemua().find(g => g.id === id) || (S.d.users || []).find(u => u.id === id) || null;
 const hariIniISO = () => todayISO();
+const isoLokal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const blnSebelum = b => { let [y, m] = String(b).split('-').map(Number); m--; if (!m) { m = 12; y--; } return `${y}-${String(m).padStart(2, '0')}`; };
 const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const blnPanjang = b => { const [y, m] = String(b).split('-'); return `${BULAN_ID[+m - 1] || ''} ${y}`; };
 function tabsHTML(id, list, cur) { return `<div class="chips" id="${id}" style="margin:10px 0">${list.map(([k, l]) => `<button class="chip ${k === cur ? 'on' : ''}" data-t="${k}">${esc(l)}</button>`).join('')}</div>`; }
@@ -4411,13 +4416,13 @@ const JENIS_CUTI = ['Cuti Tahunan', 'Cuti Sakit', 'Cuti Alasan Penting', 'Cuti M
 const ST_PROSES = ['Pemantauan', 'Persiapan berkas', 'Berkas lengkap', 'Diusulkan', 'Selesai', 'Batal'];
 function aturPeg() { const o = cfgObj('aturPeg'); return { kgb: +o.kgb || 2, kp: +o.kp || 4, pensiunGuru: +o.pensiunGuru || 60, pensiunTendik: +o.pensiunTendik || 58, ingat: +o.ingat || 3, sabtu: o.sabtu === '1', kuota: +o.kuota || 12, dok: Array.isArray(o.dok) && o.dok.length ? o.dok : DOK_DEF }; }
 const riw = (pid, jenis) => live('pegRiwayat').filter(r => r.pegawaiId === pid && (!jenis || r.jenis === jenis)).map(r => { let d = {}; try { d = JSON.parse(r.data || '{}'); } catch (e) { } return Object.assign({ _r: r }, d, { id: r.id, tanggal: r.tanggal, status: r.status }); });
-const tambahTh = (iso, th) => { if (!iso) return ''; const d = new Date(iso + 'T00:00:00'); d.setFullYear(d.getFullYear() + th); return d.toISOString().slice(0, 10); };
+const tambahTh = (iso, th) => { if (!iso) return ''; const d = new Date(iso + 'T00:00:00'); d.setFullYear(d.getFullYear() + th); return isoLokal(d); };
 const selisihHari = iso => Math.round((new Date(iso + 'T00:00:00') - new Date(todayISO() + 'T00:00:00')) / 864e5);
 const bisaKepeg = () => bisaSub('kepegawaian');
 
 /* hari kerja (Senin–Jumat, Sabtu bila dikonfigurasi), tanpa libur kalender */
 function hariKerja(iso, sabtu) { const d = new Date(iso + 'T00:00:00').getDay(); if (d === 0 || (d === 6 && !sabtu)) return false; return !hariLibur(iso); }
-function hitungHariKerja(a, b, sabtu) { if (!a || !b || b < a) return 0; let n = 0; for (let d = new Date(a + 'T00:00:00'); d <= new Date(b + 'T00:00:00'); d.setDate(d.getDate() + 1)) { const iso = d.toISOString().slice(0, 10); if (hariKerja(iso, sabtu)) n++; } return n; }
+function hitungHariKerja(a, b, sabtu) { if (!a || !b || b < a) return 0; let n = 0; for (let d = new Date(a + 'T00:00:00'); d <= new Date(b + 'T00:00:00'); d.setDate(d.getDate() + 1)) { const iso = isoLokal(d); if (hariKerja(iso, sabtu)) n++; } return n; }
 
 /* ---------- perkiraan KGB, kenaikan pangkat, pensiun (bukan penetapan resmi) ---------- */
 function perkiraanPeg(g) {
@@ -4429,7 +4434,7 @@ function perkiraanPeg(g) {
   const tmtGol = riw(g.id, 'pangkat').map(x => x.tmt).filter(Boolean).sort().pop() || g.tmtGol;
   out.push({ jenis: 'kp', label: 'Kenaikan pangkat', tgl: tmtGol ? tambahTh(tmtGol, A.kp) : '', dasar: tmtGol ? 'TMT golongan ' + tgl2(tmtGol) + ' (perkiraan reguler, cek angka kredit)' : 'TMT golongan belum diisi' });
   const lahir = g.tglLahir || (g.nip && /^\d{8}/.test(g.nip.replace(/\s/g, '')) ? (n => `${n.slice(0, 4)}-${n.slice(4, 6)}-${n.slice(6, 8)}`)(g.nip.replace(/\s/g, '')) : '');
-  if (lahir) { const bup = g.jenis === 'Tendik' ? A.pensiunTendik : A.pensiunGuru, t = tambahTh(lahir, bup), d = new Date(t + 'T00:00:00'); d.setMonth(d.getMonth() + 1, 1); out.push({ jenis: 'pensiun', label: 'Pensiun (BUP ' + bup + ' th)', tgl: d.toISOString().slice(0, 10), dasar: 'Lahir ' + tgl2(lahir) }); }
+  if (lahir) { const bup = g.jenis === 'Tendik' ? A.pensiunTendik : A.pensiunGuru, t = tambahTh(lahir, bup), d = new Date(t + 'T00:00:00'); d.setMonth(d.getMonth() + 1, 1); out.push({ jenis: 'pensiun', label: 'Pensiun (BUP ' + bup + ' th)', tgl: isoLokal(d), dasar: 'Lahir ' + tgl2(lahir) }); }
   return out;
 }
 
@@ -4649,7 +4654,7 @@ KP_VIEW.tenggat = el => {
   P.forEach(g => { perkiraanPeg(g).forEach(x => { if (x.tgl && selisihHari(x.tgl) <= A.ingat * 31) it.push({ tgl: x.tgl, g, apa: x.label, jenis: 'perkiraan' }); else if (!x.tgl) it.push({ tgl: '', g, apa: x.label + ': ' + x.dasar, jenis: 'data' }); });
     const k = lengkapPeg(g); if (k.kurang.length) it.push({ tgl: '', g, apa: 'Data induk belum lengkap: ' + k.kurang.join(', '), jenis: 'data' }); if (k.pDok < 100) it.push({ tgl: '', g, apa: `Dokumen belum lengkap (${k.dokKurang.length}): ${k.dokKurang.slice(0, 4).join(', ')}${k.dokKurang.length > 4 ? '…' : ''}`, jenis: 'dokumen' }); });
   live('pegRiwayat').filter(r => r.status === 'Diajukan').forEach(r => it.push({ tgl: r.tanggal, g: pegById(r.pegawaiId) || { nama: '?' }, apa: 'Pengajuan cuti/izin menunggu keputusan', jenis: 'cuti' }));
-  const bl = todayISO().slice(0, 7), prev = (() => { const d = new Date(bl + '-01T00:00:00'); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
+  const bl = todayISO().slice(0, 7), prev = blnSebelum(bl);
   if (!live('hadirPeg').some(r => r.bulan === prev && r.pegawaiId !== 'ARSIP')) it.push({ tgl: '', g: { nama: 'Semua pegawai' }, apa: `Rekap kehadiran ${blnPanjang(prev)} belum diisi`, jenis: 'hadir' });
   live('pegRiwayat').filter(r => ['kgb', 'kp', 'pensiun', 'mutasi'].includes(r.jenis) && !['Selesai', 'Batal'].includes(r.status)).forEach(r => it.push({ tgl: r.tanggal, g: pegById(r.pegawaiId) || { nama: '?' }, apa: `Proses ${r.jenis.toUpperCase()} masih "${r.status}"`, jenis: 'proses' }));
   const f = LS.get('kpTg', ''), L = it.filter(x => !f || x.jenis === f).sort((a, b) => (a.tgl || '9999').localeCompare(b.tgl || '9999'));
@@ -4940,7 +4945,7 @@ VIEWS['tu-dash'] = el => {
   if (perluGS(el, 'pegRiwayat')) return;
   const sub = subTU(), c = cfgObj('subTU'), tugas = c.tugas || {}, A = aturPeg(), tuUsers = (S.d.users || []).filter(u => u.aktif !== '0' && String(u.peran || '').split(',').map(x => x.trim()).includes('TU'));
   const P = pegSemua(), perk = P.flatMap(g => perkiraanPeg(g)).filter(x => x.tgl && selisihHari(x.tgl) <= A.ingat * 31).length, cutiAju = live('pegRiwayat').filter(r => r.status === 'Diajukan').length;
-  const dokKurang = P.filter(g => lengkapPeg(g).pDok < 100).length, prev = (() => { const d = new Date(todayISO().slice(0, 7) + '-01T00:00:00'); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
+  const dokKurang = P.filter(g => lengkapPeg(g).pDok < 100).length, prev = blnSebelum(todayISO().slice(0, 7));
   const rekapBelum = !live('hadirPeg').some(r => r.bulan === prev && r.pegawaiId !== 'ARSIP'), isu = cekDapodik(), isuBuka = isu.filter(x => !['Sudah diperbaiki', 'Diabaikan'].includes(statusIsu(x.id).status)).length;
   const suratBln = live('suratTU').filter(x => String(x.tanggal).startsWith(todayISO().slice(0, 7))).length, dispBuka = live('disposisi').filter(d => d.status !== 'Selesai').length, sisKurang = siswaAktifAll().filter(s => !s.nisn || !s.tglLahir).length;
   const kartu = (k, judul, isi, link, warna) => `<div class="card ${warna}" style="opacity:${sub.includes(k) ? 1 : .55}"><b style="font-size:1.05rem">${esc(judul)}</b><div class="small" style="margin:6px 0">${isi}</div>${sub.includes(k) ? link : '<span class="small mut">Bukan penugasan Anda</span>'}</div>`;
@@ -5065,5 +5070,63 @@ VIEWS.dokumen = el => {
   el.querySelectorAll('[data-dv]').forEach(b => b.onclick = () => { const V = semua.filter(x => (x.induk || x.id) === b.dataset.dv).sort((a, c) => (+c.versi || 1) - (+a.versi || 1));
     dialog(`<h2>Riwayat versi</h2><table>${V.map(v => `<tr><td>v${esc(v.versi || 1)}</td><td>${esc(tgl2(v.tanggal))}</td><td class="small">${esc(v.nama)} · ${ukuranTeks(+v.ukuran || 0)}</td><td><button class="btn sm" data-vb="${v.id}">Buka</button></td></tr>`).join('')}</table>`, () => { $$('[data-vb]').forEach(x => x.onclick = () => bukaDok(x.dataset.vb)); }); });
 };
+/* ===== SMART NOTIFICATION: pemberitahuan terpusat lintas bidang, dihitung di perangkat dari data yang boleh dibaca peran =====
+   Tidak menambah tabel di server. Status "sudah dibaca" disimpan per pengguna di perangkat (bukan data rahasia). */
+const NOTIF_TABEL = () => { const t = ['rapat', 'hadirRapat', 'disposisi', 'pegRiwayat', 'pengganti', 'jadwal', 'jurnal', 'kalender'];
+  if (has('Kepala Sekolah', 'Bendahara') || bisaSub('kepegawaian')) t.push('gaji', 'hadirPeg');
+  if (has('Humas', 'TU', 'Kepala Sekolah')) t.push('suratHumas');
+  if (has('Kesiswaan', 'Kepala Sekolah')) t.push('tatib');
+  if (has('Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Kepala Sekolah')) t.push('kerusakan', 'pinjam');
+  if (bisaSub('dapodik')) t.push('dapodikCek');
+  return t; };
+function hitungNotif() {
+  const N = [], t = todayISO(), add = (id, tingkat, judul, ket, link, bidang) => N.push({ id, tingkat, judul, ket, link, bidang }), ada = k => S.d && k in S.d;
+  const besok = isoLokal(new Date(Date.now() + 864e5));
+  if (S.pinAwal) add('pin', 3, 'Ganti PIN awal', 'Demi keamanan, segera ganti PIN Anda.', 'akun', 'Akun');
+  if (ada('rapat')) live('rapat').filter(r => (r.tanggal === t || r.tanggal === besok) && !isCetakRapat(r)).forEach(r => { if (!pesertaRapat(r).some(g => g.id === S.id)) return; const h = hadirRapat(r.id)[S.id];
+    add('rapat|' + r.id, r.tanggal === t ? 3 : 2, `Rapat ${r.tanggal === t ? 'hari ini' : 'besok'}: ${r.acara || ''}`, `${r.mulai || ''} ${r.tempat || ''}${r.tanggal === t && !(h && h.status) ? ' · isi kehadiran dengan kode' : ''}`, 'rapat', 'Rapat'); });
+  if (ada('disposisi')) live('disposisi').filter(d => d.status !== 'Selesai' && String(d.kepada).split(',').includes(S.id)).forEach(d => add('disp|' + d.id, 2, 'Disposisi untuk Anda' + (d.batas ? ' (batas ' + tgl2(d.batas) + ')' : ''), d.ringkas || d.instruksi || '', 'tu', 'Persuratan'));
+  if (ada('pengganti')) live('pengganti').filter(p => p.tanggal === t && p.penggantiId === S.id).forEach(p => add('ganti|' + p.id, 3, 'Anda guru pengganti hari ini', `Jam ke-${p.jam || ''}${p.tugas ? ' · ' + p.tugas : ''}`, 'beranda', 'Piket'));
+  if (ada('pegRiwayat')) {
+    live('pegRiwayat').filter(r => r.pegawaiId === S.id && ['cuti', 'izin'].includes(r.jenis) && ['Disetujui', 'Ditolak'].includes(r.status) && r.tanggal >= t).forEach(r => add('cuti|' + r.id + '|' + r.status, 1, `Pengajuan cuti/izin ${r.status.toLowerCase()}`, tgl2(r.tanggal), 'kepeg-saya', 'Kepegawaian'));
+    if (bisaSub('kepegawaian')) { const aju = live('pegRiwayat').filter(r => r.status === 'Diajukan').length; if (aju) add('cutiaju|' + aju, 2, `${aju} pengajuan cuti/izin menunggu keputusan`, '', 'kepeg', 'Kepegawaian');
+      const A = aturPeg(), dekat = pegSemua().flatMap(g => perkiraanPeg(g).map(x => Object.assign({ g }, x))).filter(x => x.tgl && selisihHari(x.tgl) >= 0 && selisihHari(x.tgl) <= 31);
+      dekat.forEach(x => add(`peg|${x.jenis}|${x.g.id}|${x.tgl}`, 2, `${x.label}: ${x.g.nama}`, 'Perkiraan ' + tgl2(x.tgl) + ' — siapkan berkas', 'kepeg', 'Kepegawaian'));
+      const prev = blnSebelum(t.slice(0, 7));
+      if (ada('hadirPeg') && +t.slice(8) >= 3 && !live('hadirPeg').some(r => r.bulan === prev && r.pegawaiId !== 'ARSIP')) add('rekap|' + prev, 2, `Rekap kehadiran pegawai ${blnPanjang(prev)} belum diisi`, '', 'kepeg', 'Kepegawaian'); } }
+  if (ada('gaji') && has('Kepala Sekolah')) { const v = live('gaji').filter(r => r.status === 'Verifikasi'), per = [...new Set(v.map(r => r.periode))]; per.forEach(p => add('gajiv|' + p, 2, `Gaji/insentif ${p} menunggu finalisasi`, `${v.filter(r => r.periode === p).length} baris`, 'gaji', 'Keuangan')); }
+  if (ada('suratHumas')) { const L = live('suratHumas');
+    if (has('TU')) L.filter(x => x.status === 'Diajukan').forEach(x => add('shtu|' + x.id, 2, 'Draft surat Humas perlu diperiksa', x.perihal || '', 'surat-humas', 'Humas'));
+    if (has('Kepala Sekolah')) L.filter(x => x.status === 'Diperiksa TU').forEach(x => add('shks|' + x.id, 2, 'Surat Humas menunggu persetujuan', x.perihal || '', 'surat-humas', 'Humas'));
+    if (has('Humas')) L.filter(x => x.status === 'Revisi').forEach(x => add('shrv|' + x.id, 2, 'Surat Humas perlu direvisi', x.catatan || x.perihal || '', 'surat-humas', 'Humas')); }
+  if (ada('tatib') && has('Kesiswaan')) { const d = live('tatib').filter(x => (x.status || 'Draft') === 'Draft').length; if (d) add('tatib|' + d, 1, `${d} catatan pelanggaran menunggu verifikasi`, '', 'kesiswaan', 'Kesiswaan'); }
+  if (ada('kerusakan') && has('Sarpras', 'Kepala Sekolah')) { const k = live('kerusakan').filter(x => x.status === 'Dilaporkan').length; if (k) add('rusak|' + k, 2, `${k} laporan kerusakan baru`, '', 'sarpras', 'Sarpras'); }
+  if (ada('pinjam') && has('Sarpras', 'Perpustakaan', 'Lab IPA', 'Lab Komputer')) { const lw = live('pinjam').filter(x => x.status === 'Dipinjam' && x.tglKembali && x.tglKembali < t).length; if (lw) add('pinjam|' + lw, 2, `${lw} peminjaman lewat batas kembali`, '', 'sarpras', 'Sarpras'); }
+  if (ada('dapodikCek') && bisaSub('dapodik')) { try { const n = cekDapodik().filter(x => !['Sudah diperbaiki', 'Diabaikan'].includes(statusIsu(x.id).status)).length; if (n) add('dapo|' + n, 1, `${n} temuan data Dapodik perlu diperbaiki`, '', 'dapodik-op', 'Dapodik'); } catch (e) { } }
+  if (isAdmin()) { const b = LS.get('backupTerakhir', ''), hari = b ? Math.round((new Date(t) - new Date(b)) / 864e5) : 999; if (hari > 7) add('backup|' + t.slice(0, 7), 2, b ? `Backup terakhir ${hari} hari lalu` : 'Belum pernah backup', 'Unduh backup lengkap secara berkala.', 'sistem', 'Sistem');
+    const aj = live('pengajuan').filter(q => q.status === 'Menunggu').length; if (aj) add('aju|' + aj, 2, `${aj} pengajuan peran menunggu`, '', 'setuju', 'Sistem'); }
+  if (ada('kalender')) live('kalender').filter(k => k.mulai === besok && k.jenis !== 'Libur').forEach(k => add('kal|' + k.id, 1, 'Agenda besok: ' + (k.nama || ''), k.jenis || '', 'kalender', 'Kalender'));
+  return N.sort((a, b) => b.tingkat - a.tingkat);
+}
+const notifBaca = () => new Set(LS.get('notifBaca:' + S.id, []));
+function perbaruiLonceng() { const b = $('#notifBtn'); if (!b || !S.d) return; let N = []; try { N = hitungNotif(); } catch (e) { console.warn(e); } const baca = notifBaca(), n = N.filter(x => !baca.has(x.id)).length;
+  b.innerHTML = `🔔${n ? `<span class="notif-n">${n > 99 ? '99+' : n}</span>` : ''}`; b.title = n ? `${n} pemberitahuan baru` : 'Pemberitahuan'; }
+function pasangLonceng() {
+  if ($('#notifBtn')) { perbaruiLonceng(); return; }
+  const b = document.createElement('button'); b.className = 'btn sm'; b.id = 'notifBtn'; b.setAttribute('aria-label', 'Pemberitahuan'); $('#undoBtn').before(b);
+  b.onclick = () => bukaNotif();
+  /* muat tabel sumber pemberitahuan di latar setelah aplikasi tampil (tidak menghambat pembukaan) */
+  setTimeout(() => { NOTIF_TABEL().forEach(t => { if (S.d) void S.d[t]; }); setTimeout(perbaruiLonceng, 2500); }, 1500);
+  perbaruiLonceng();
+}
+function bukaNotif() {
+  NOTIF_TABEL().forEach(t => { if (S.d) void S.d[t]; });
+  const tampil = () => { const N = hitungNotif(), baca = notifBaca(), grup = [...new Set(N.map(x => x.bidang))];
+    return `<h2>Pemberitahuan</h2>${N.length ? grup.map(g => `<h3 style="margin:10px 0 4px">${esc(g)}</h3>${N.filter(x => x.bidang === g).map(x => `<a class="notif-i ${baca.has(x.id) ? '' : 'baru'} t${x.tingkat}" href="#${esc(x.link)}" data-ni="${esc(x.id)}"><b>${esc(x.judul)}</b>${x.ket ? `<span>${esc(x.ket)}</span>` : ''}</a>`).join('')}`).join('') : '<p class="mut">Tidak ada pemberitahuan. 👍</p>'}
+     <div class="btns" style="justify-content:flex-end;margin-top:10px">${N.length ? '<button class="btn" id="nbSemua">Tandai semua dibaca</button>' : ''}<button class="btn pri" id="nbX">Tutup</button></div>`; };
+  dialog(tampil(), close => { const pasang = () => { $('#nbX').onclick = close; $('#nbSemua') && ($('#nbSemua').onclick = () => { LS.set('notifBaca:' + S.id, hitungNotif().map(x => x.id).slice(-500)); close(); perbaruiLonceng(); });
+      $$('[data-ni]').forEach(a => a.onclick = () => { const s = notifBaca(); s.add(a.dataset.ni); LS.set('notifBaca:' + S.id, [...s].slice(-500)); close(); setTimeout(perbaruiLonceng, 50); }); }; pasang();
+    setTimeout(() => { if ($('#nbX') && !sedangMuat()) { $('#dlgBody').innerHTML = tampil(); pasang(); } }, 2500); });
+}
 }</script>
 </body></html>

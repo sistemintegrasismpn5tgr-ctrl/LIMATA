@@ -29,6 +29,12 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Template bertipe tabel (`tabel:1`) punya `kolom` [{l judul, f isi, w lebar mm, a rata}] dan daftar `field` yang boleh dipilih. Editor: ubah judul/isi/lebar/rata, naik-turun, tambah, hapus; pratinjau; simpan versi (DRAF/Resmi).
 - `tabelDinamis(kode, rows)` + `cetakTabelTpl` dipakai Daftar Nominatif, Register Penyerahan Ijazah, Register Legalisasi (format lama jadi bawaan).
 
+### Tahap 4 — Smart Notification ✅
+- Lonceng 🔔 di kepala halaman dengan jumlah pemberitahuan baru; panel dikelompokkan per bidang, klik membuka menu terkait, tandai dibaca (status baca per pengguna di perangkat).
+- Sumber (dihitung di perangkat dari data yang memang boleh dibaca peran, tanpa tabel baru): rapat hari ini/besok (+ isi kehadiran), disposisi untuk saya (+ batas), guru pengganti hari ini, keputusan cuti saya, pengajuan cuti menunggu (kepegawaian), pengingat KGB/pangkat/pensiun ≤ 31 hari, rekap hadir pegawai bulan lalu belum diisi, gaji menunggu finalisasi (KS), surat Humas perlu diperiksa/disetujui/direvisi, pelanggaran menunggu verifikasi, kerusakan baru, peminjaman lewat batas, temuan Dapodik, backup >7 hari & pengajuan peran (Admin), agenda kalender besok, PIN awal.
+- Tabel sumber dimuat di latar 1,5 detik setelah aplikasi tampil (lazy) sehingga tidak memperlambat pembukaan.
+- Perbaikan: tanggal lokal (WIB) untuk hitung hari kerja cuti, perkiraan KGB/pensiun, bulan sebelumnya, dan tanggal +7 hari (sebelumnya bisa bergeser 1 hari karena konversi UTC).
+
 ## Sesi 9 Des 2026 — Tata Usaha (instruksi lanjutan)
 
 ### Selesai (kode tersimpan & teruji E2E dengan data fiktif)

@@ -15,6 +15,8 @@ const isKoordTU = () => has('Kepala Sekolah') || isAdmin() || (has('TU') && (cfg
 const pegSemua = () => { const D = dukData(); return [...D.pend, ...D.tend, ...(D.luar || [])]; };
 const pegById = id => pegSemua().find(g => g.id === id) || (S.d.users || []).find(u => u.id === id) || null;
 const hariIniISO = () => todayISO();
+const isoLokal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const blnSebelum = b => { let [y, m] = String(b).split('-').map(Number); m--; if (!m) { m = 12; y--; } return `${y}-${String(m).padStart(2, '0')}`; };
 const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const blnPanjang = b => { const [y, m] = String(b).split('-'); return `${BULAN_ID[+m - 1] || ''} ${y}`; };
 function tabsHTML(id, list, cur) { return `<div class="chips" id="${id}" style="margin:10px 0">${list.map(([k, l]) => `<button class="chip ${k === cur ? 'on' : ''}" data-t="${k}">${esc(l)}</button>`).join('')}</div>`; }

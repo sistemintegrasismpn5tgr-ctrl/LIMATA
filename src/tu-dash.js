@@ -3,7 +3,7 @@ VIEWS['tu-dash'] = el => {
   if (perluGS(el, 'pegRiwayat')) return;
   const sub = subTU(), c = cfgObj('subTU'), tugas = c.tugas || {}, A = aturPeg(), tuUsers = (S.d.users || []).filter(u => u.aktif !== '0' && String(u.peran || '').split(',').map(x => x.trim()).includes('TU'));
   const P = pegSemua(), perk = P.flatMap(g => perkiraanPeg(g)).filter(x => x.tgl && selisihHari(x.tgl) <= A.ingat * 31).length, cutiAju = live('pegRiwayat').filter(r => r.status === 'Diajukan').length;
-  const dokKurang = P.filter(g => lengkapPeg(g).pDok < 100).length, prev = (() => { const d = new Date(todayISO().slice(0, 7) + '-01T00:00:00'); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
+  const dokKurang = P.filter(g => lengkapPeg(g).pDok < 100).length, prev = blnSebelum(todayISO().slice(0, 7));
   const rekapBelum = !live('hadirPeg').some(r => r.bulan === prev && r.pegawaiId !== 'ARSIP'), isu = cekDapodik(), isuBuka = isu.filter(x => !['Sudah diperbaiki', 'Diabaikan'].includes(statusIsu(x.id).status)).length;
   const suratBln = live('suratTU').filter(x => String(x.tanggal).startsWith(todayISO().slice(0, 7))).length, dispBuka = live('disposisi').filter(d => d.status !== 'Selesai').length, sisKurang = siswaAktifAll().filter(s => !s.nisn || !s.tglLahir).length;
   const kartu = (k, judul, isi, link, warna) => `<div class="card ${warna}" style="opacity:${sub.includes(k) ? 1 : .55}"><b style="font-size:1.05rem">${esc(judul)}</b><div class="small" style="margin:6px 0">${isi}</div>${sub.includes(k) ? link : '<span class="small mut">Bukan penugasan Anda</span>'}</div>`;

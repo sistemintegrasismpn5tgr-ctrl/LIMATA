@@ -11,13 +11,13 @@ const JENIS_CUTI = ['Cuti Tahunan', 'Cuti Sakit', 'Cuti Alasan Penting', 'Cuti M
 const ST_PROSES = ['Pemantauan', 'Persiapan berkas', 'Berkas lengkap', 'Diusulkan', 'Selesai', 'Batal'];
 function aturPeg() { const o = cfgObj('aturPeg'); return { kgb: +o.kgb || 2, kp: +o.kp || 4, pensiunGuru: +o.pensiunGuru || 60, pensiunTendik: +o.pensiunTendik || 58, ingat: +o.ingat || 3, sabtu: o.sabtu === '1', kuota: +o.kuota || 12, dok: Array.isArray(o.dok) && o.dok.length ? o.dok : DOK_DEF }; }
 const riw = (pid, jenis) => live('pegRiwayat').filter(r => r.pegawaiId === pid && (!jenis || r.jenis === jenis)).map(r => { let d = {}; try { d = JSON.parse(r.data || '{}'); } catch (e) { } return Object.assign({ _r: r }, d, { id: r.id, tanggal: r.tanggal, status: r.status }); });
-const tambahTh = (iso, th) => { if (!iso) return ''; const d = new Date(iso + 'T00:00:00'); d.setFullYear(d.getFullYear() + th); return d.toISOString().slice(0, 10); };
+const tambahTh = (iso, th) => { if (!iso) return ''; const d = new Date(iso + 'T00:00:00'); d.setFullYear(d.getFullYear() + th); return isoLokal(d); };
 const selisihHari = iso => Math.round((new Date(iso + 'T00:00:00') - new Date(todayISO() + 'T00:00:00')) / 864e5);
 const bisaKepeg = () => bisaSub('kepegawaian');
 
 /* hari kerja (Senin–Jumat, Sabtu bila dikonfigurasi), tanpa libur kalender */
 function hariKerja(iso, sabtu) { const d = new Date(iso + 'T00:00:00').getDay(); if (d === 0 || (d === 6 && !sabtu)) return false; return !hariLibur(iso); }
-function hitungHariKerja(a, b, sabtu) { if (!a || !b || b < a) return 0; let n = 0; for (let d = new Date(a + 'T00:00:00'); d <= new Date(b + 'T00:00:00'); d.setDate(d.getDate() + 1)) { const iso = d.toISOString().slice(0, 10); if (hariKerja(iso, sabtu)) n++; } return n; }
+function hitungHariKerja(a, b, sabtu) { if (!a || !b || b < a) return 0; let n = 0; for (let d = new Date(a + 'T00:00:00'); d <= new Date(b + 'T00:00:00'); d.setDate(d.getDate() + 1)) { const iso = isoLokal(d); if (hariKerja(iso, sabtu)) n++; } return n; }
 
 /* ---------- perkiraan KGB, kenaikan pangkat, pensiun (bukan penetapan resmi) ---------- */
 function perkiraanPeg(g) {
@@ -29,7 +29,7 @@ function perkiraanPeg(g) {
   const tmtGol = riw(g.id, 'pangkat').map(x => x.tmt).filter(Boolean).sort().pop() || g.tmtGol;
   out.push({ jenis: 'kp', label: 'Kenaikan pangkat', tgl: tmtGol ? tambahTh(tmtGol, A.kp) : '', dasar: tmtGol ? 'TMT golongan ' + tgl2(tmtGol) + ' (perkiraan reguler, cek angka kredit)' : 'TMT golongan belum diisi' });
   const lahir = g.tglLahir || (g.nip && /^\d{8}/.test(g.nip.replace(/\s/g, '')) ? (n => `${n.slice(0, 4)}-${n.slice(4, 6)}-${n.slice(6, 8)}`)(g.nip.replace(/\s/g, '')) : '');
-  if (lahir) { const bup = g.jenis === 'Tendik' ? A.pensiunTendik : A.pensiunGuru, t = tambahTh(lahir, bup), d = new Date(t + 'T00:00:00'); d.setMonth(d.getMonth() + 1, 1); out.push({ jenis: 'pensiun', label: 'Pensiun (BUP ' + bup + ' th)', tgl: d.toISOString().slice(0, 10), dasar: 'Lahir ' + tgl2(lahir) }); }
+  if (lahir) { const bup = g.jenis === 'Tendik' ? A.pensiunTendik : A.pensiunGuru, t = tambahTh(lahir, bup), d = new Date(t + 'T00:00:00'); d.setMonth(d.getMonth() + 1, 1); out.push({ jenis: 'pensiun', label: 'Pensiun (BUP ' + bup + ' th)', tgl: isoLokal(d), dasar: 'Lahir ' + tgl2(lahir) }); }
   return out;
 }
 
@@ -249,7 +249,7 @@ KP_VIEW.tenggat = el => {
   P.forEach(g => { perkiraanPeg(g).forEach(x => { if (x.tgl && selisihHari(x.tgl) <= A.ingat * 31) it.push({ tgl: x.tgl, g, apa: x.label, jenis: 'perkiraan' }); else if (!x.tgl) it.push({ tgl: '', g, apa: x.label + ': ' + x.dasar, jenis: 'data' }); });
     const k = lengkapPeg(g); if (k.kurang.length) it.push({ tgl: '', g, apa: 'Data induk belum lengkap: ' + k.kurang.join(', '), jenis: 'data' }); if (k.pDok < 100) it.push({ tgl: '', g, apa: `Dokumen belum lengkap (${k.dokKurang.length}): ${k.dokKurang.slice(0, 4).join(', ')}${k.dokKurang.length > 4 ? '…' : ''}`, jenis: 'dokumen' }); });
   live('pegRiwayat').filter(r => r.status === 'Diajukan').forEach(r => it.push({ tgl: r.tanggal, g: pegById(r.pegawaiId) || { nama: '?' }, apa: 'Pengajuan cuti/izin menunggu keputusan', jenis: 'cuti' }));
-  const bl = todayISO().slice(0, 7), prev = (() => { const d = new Date(bl + '-01T00:00:00'); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
+  const bl = todayISO().slice(0, 7), prev = blnSebelum(bl);
   if (!live('hadirPeg').some(r => r.bulan === prev && r.pegawaiId !== 'ARSIP')) it.push({ tgl: '', g: { nama: 'Semua pegawai' }, apa: `Rekap kehadiran ${blnPanjang(prev)} belum diisi`, jenis: 'hadir' });
   live('pegRiwayat').filter(r => ['kgb', 'kp', 'pensiun', 'mutasi'].includes(r.jenis) && !['Selesai', 'Batal'].includes(r.status)).forEach(r => it.push({ tgl: r.tanggal, g: pegById(r.pegawaiId) || { nama: '?' }, apa: `Proses ${r.jenis.toUpperCase()} masih "${r.status}"`, jenis: 'proses' }));
   const f = LS.get('kpTg', ''), L = it.filter(x => !f || x.jenis === f).sort((a, b) => (a.tgl || '9999').localeCompare(b.tgl || '9999'));
