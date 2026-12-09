@@ -96,3 +96,5 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Presentasi layar penuh: Sekolah → Angkatan 7/8/9 → tiap kelas → rangkuman catatan rapat; catatan rapat per kelas tersimpan otomatis.
 - Cetak bahan rapat dan catatan rapat (F4).
 - Uji: E2E emulator (27 kelas fiktif, 32 slide, 33 halaman cetak, tanpa galat JS); regresi & uji peran lulus.
+- Sambungan langsung ke Google Form: Kurikulum menempel link spreadsheet jawaban form sekali (config `lwFormSheet`); aksi server `lapWaliTarik` (Kurikulum/KS/Admin) membaca sheet pertama. Data diambil otomatis setiap menu dibuka (maks. tiap 2 menit) dan hanya kelas yang baru/berubah yang disimpan; catatan rapat tidak tertimpa. Syarat: spreadsheet dibagikan (Pelihat) ke akun pemilik Apps Script.
+- Daftar kelas acuan = kelas siswa aktif ∪ rombel TP aktif (agar 30 kelas tetap terhitung walau ada kelas tanpa siswa).
