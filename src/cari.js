@@ -84,6 +84,7 @@ const CARI_BAGIAN = [
   ['template', null, null, 'Template dokumen', 'format surat kop draf'],
   ['menu-atur', 'maTab', 'menu', 'Penyusun menu', 'atur menu sembunyikan urutan nama menu'],
   ['menu-atur', 'maTab', 'matriks', 'Matriks hak akses', 'izin peran akses rbac'],
+  ['lapwali', null, null, 'Laporan wali kelas & presentasi rapat', 'rapat dinas akhir semester ppt presentasi kondisi kelas angkatan'],
   ['alur', 'alTab', 'masuk', 'Pengajuan & persetujuan (Smart Workflow)', 'ajukan verifikasi setujui revisi pengadaan izin kegiatan permohonan'],
   ['dokumen', null, null, 'Document Center', 'arsip digital pdf scan unggah berkas drive'],
   ['kepeg-saya', null, null, 'Kepegawaian saya', 'ajukan cuti rekap hadir slip'],

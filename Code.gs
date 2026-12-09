@@ -26,6 +26,8 @@ const TABLES = {
   suratMeta: ['id','kategori','klasifikasi','modul','refId','templateId','hapus'],
   /* Document Center: metadata di Sheet, berkas di Google Drive akun sekolah (privat; dibuka lewat server sesuai hak akses) */
   /* Smart Workflow: pengajuan → verifikasi → persetujuan → (koreksi) → arsip */
+  /* Laporan wali kelas untuk rapat (impor Google Form / isi langsung) + catatan rapat per kelas */
+  lapWali: ['id','tp','sem','kelas','data','catatan','hapus'],
   alur: ['id','jenis','judul','isi','pengaju','pengajuNama','tahap','status','langkah','catatan','riwayat','refDok','tanggal','hapus'],
   dokumen: ['id','induk','versi','judul','kategori','klasifikasi','modul','refId','akses','pemilik','fileId','nama','mime','ukuran','tanggal','ket','hapus'],
   publikasiHumas: ['id','judul','tanggal','kanal','isi','tautan','izin','status','pembuatId','peninjauId','catatan','hapus'],
@@ -95,6 +97,7 @@ const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
 const TULIS = {
   pegRiwayat: PERAN,
   alur: PERAN,
+  lapWali: ['Kurikulum', 'Kepala Sekolah', 'Wali Kelas'],
   hadirPeg: ['TU', 'Kepala Sekolah'],
   gaji: ['TU', 'Bendahara', 'Kepala Sekolah'],
   siswaAdm: ['TU', 'Kepala Sekolah'],
@@ -235,7 +238,7 @@ function handle_(p) {
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { return upsert_(t, t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { return upsert_(t, t === 'lapWali' ? validasiLapWali_(rows, siapa) : t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -480,6 +483,7 @@ function ambil_(siapa, pilih) {
     siswaAdm: function () { return sub.indexOf('kesiswaan') >= 0 || ks || punya('Kesiswaan') ? baca_('siswaAdm') : []; },
     dapodikCek: function () { return sub.indexOf('dapodik') >= 0 || ks || punya('Admin Sistem') ? baca_('dapodikCek') : []; },
     template: function () { return baca_('template'); },
+    lapWali: function () { const semua = ['Kurikulum', 'Kepala Sekolah', 'Kesiswaan', 'BK', 'TU', 'Admin Sistem'].some(punya); return baca_('lapWali').filter(function (x) { return semua || rombelNilai.some(function (r) { return r.nama === x.kelas && r.waliId === siapa.id; }); }); },
     alur: function () { return baca_('alur').filter(function (x) { return x.pengaju === siapa.id || punya('Kepala Sekolah') || punya('Admin Sistem') || langkahAlur_(x).some(function (l) { return punya(l.peran); }); }); },
     dokumen: function () { return baca_('dokumen').filter(function (x) { return bolehDok_(x, siapa); }).map(function (x) { const o = Object.assign({}, x); delete o.fileId; return o; }); },
     suratMeta: function () { return punya('TU') || ks || punya('Admin Sistem') || punya('Humas') ? baca_('suratMeta') : []; },
@@ -617,6 +621,21 @@ function validasiTU_(t, rows, siapa) {
     return o;
   });
 }
+/* ===== Laporan wali kelas ===== */
+function validasiLapWali_(rows, siapa) {
+  const punya = function (r) { return siapa.peran.indexOf(r) >= 0; }, penuh = punya('Kurikulum') || punya('Kepala Sekolah'), lamaMap = {};
+  baca_('lapWali').forEach(function (r) { lamaMap[r.id] = r; });
+  const tp = (baca_('config').filter(function (c) { return c.id === 'tp'; })[0] || {}).value || '';
+  const rombel = baca_('rombel').filter(function (r) { return r.tp === tp && r.waliId === siapa.id; }).map(function (r) { return r.nama; });
+  return rows.map(function (o) {
+    o = bersih_(o); o.kelas = teks_(o.kelas, 20, 'Kelas'); o.data = jsonTeks_(o.data, 40000); o.catatan = teks_(o.catatan, 5000, 'Catatan rapat');
+    if (!penuh) { const lama = lamaMap[o.id];
+      if (rombel.indexOf(o.kelas) < 0 || (lama && rombel.indexOf(lama.kelas) < 0)) throw new Error('Wali kelas hanya mengisi laporan kelasnya sendiri');
+      o.catatan = lama ? lama.catatan : ''; }
+    return o;
+  });
+}
+
 /* ===== Smart Workflow ===== */
 const ALUR_DEF = {
   'Pengadaan / perbaikan barang': [{ peran: 'Sarpras', aksi: 'Verifikasi kebutuhan' }, { peran: 'Bendahara', aksi: 'Verifikasi anggaran' }, { peran: 'Kepala Sekolah', aksi: 'Persetujuan' }],

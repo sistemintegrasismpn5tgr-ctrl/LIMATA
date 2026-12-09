@@ -88,3 +88,11 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Nomor surat di Layanan TU lama kini juga diambil terpusat di server (nomor manual yang diketik sendiri tetap dicatat apa adanya, server menolak nomor ganda).
 - Uji perangkat seluler menyeluruh untuk menu TU baru (tata letak dasar responsif sudah ikut gaya lama).
 - Gerbang launching di `docs/PETA-KELAYAKAN.md` masih terbuka.
+
+
+## Tahap: Laporan Wali Kelas untuk Rapat (10 Des 2026)
+- Tabel baru `lapWali` (id, tp, sem, kelas, data, catatan, hapus); tulis: Kurikulum, Kepala Sekolah, Wali Kelas (hanya kelasnya sendiri, tidak bisa mengubah catatan rapat).
+- Menu **Laporan Wali Kelas (Rapat)**: impor hasil Google Form (xlsx/csv atau tempel dari Google Sheet), isi/ubah per kelas, daftar kelas yang belum mengisi.
+- Presentasi layar penuh: Sekolah → Angkatan 7/8/9 → tiap kelas → rangkuman catatan rapat; catatan rapat per kelas tersimpan otomatis.
+- Cetak bahan rapat dan catatan rapat (F4).
+- Uji: E2E emulator (27 kelas fiktif, 32 slide, 33 halaman cetak, tanpa galat JS); regresi & uji peran lulus.
