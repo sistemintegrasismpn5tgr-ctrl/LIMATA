@@ -175,6 +175,7 @@ table.jdg td{min-width:120px;vertical-align:top;font-size:.82rem}
 .cari-hasil button b{display:block;font-size:.9rem}.cari-hasil button span{font-size:.75rem;color:var(--muted)}
 .cari-hasil button.on,.cari-hasil button:hover{background:#f1f5ee}.cari-grup{font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 10px 2px}.cari-hasil .kosong{padding:10px;font-size:.85rem;color:var(--muted)}
 @media(max-width:860px){.cari-hasil{position:fixed;top:auto;left:8px;right:8px}}
+.cari-baris{display:flex;gap:6px;align-items:center}.cari-baris input{flex:1;min-width:0}.menu-hp{display:none;white-space:nowrap}@media(max-width:860px){.menu-hp{display:inline-flex}}
 .rp-page.dk.a4{width:210mm;min-height:297mm}.rp-page.dk.a4.land{width:297mm;min-height:210mm}
 .drafmark{position:absolute;top:8mm;right:12mm;border:2px solid #c0392b;color:#c0392b;font:700 11pt Arial,sans-serif;padding:1px 8px;letter-spacing:.1em;transform:rotate(-4deg)}
 .rp-page.dk{position:relative}
@@ -4248,7 +4249,7 @@ function bukaHasil(x) { if (x.key) LS.set(x.key, x.val); const i = $('#cariMenu'
 function pasangCari() {
   if ($('#cariMenu')) return;
   const box = document.createElement('div'); box.className = 'cari';
-  box.innerHTML = `<input id="cariMenu" type="search" placeholder="Cari menu, siswa, guru…" autocomplete="off" aria-label="Cari menu, siswa, atau guru"><div id="cariHasil" class="cari-hasil" hidden></div>`;
+  box.innerHTML = `<div class="cari-baris"><input id="cariMenu" type="search" placeholder="Cari menu, siswa, guru…" autocomplete="off" aria-label="Cari menu, siswa, atau guru"><button type="button" class="btn sm menu-hp" id="menuHp" aria-label="Semua menu">☰ Menu</button></div><div id="cariHasil" class="cari-hasil" hidden></div>`;
   $('#nav').before(box);
   const inp = $('#cariMenu'), out = $('#cariHasil'); let H = [], pil = 0;
   const tampil = () => { const q = inp.value.trim(); if (!q) { out.hidden = true; return; } const M = hasilCari(q), O = cariOrang(q); H = [...M, ...O]; pil = 0;
@@ -4283,6 +4284,11 @@ function cariSelect(sel, ph) {
   inp.oninput = () => isi(inp.value);
   inp.onkeydown = e => { if (e.key === 'Escape') { inp.value = ''; isi(''); } if (e.key === 'Enter') { e.preventDefault(); sel.focus(); } };
 }
+
+/* HP/tablet: daftar semua menu per kelompok dalam satu layar (menu samping berubah jadi strip mendatar) */
+function bukaMenuHp() { let sep = '', html = ''; menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep" style="margin:10px 0 4px">${esc(sep)}</div>`; sep = ''; } html += `<a class="notif-i" href="#${m.k}" data-mh="1"><b>${esc(judulMenu(m))}</b></a>`; });
+  dialog(`<h2>Semua menu</h2><a class="notif-i" href="#beranda" data-mh="1"><b>Beranda</b></a>${html}`, close => { $$('[data-mh]').forEach(a => a.onclick = () => close()); }); }
+document.addEventListener('click', e => { if (e.target && e.target.id === 'menuHp') bukaMenuHp(); });
 /* ===== TATA USAHA · dasar: subbidang, template dokumen, persuratan terpusat ===== */
 const SUB_TU = [['kepegawaian', 'Kepegawaian'], ['kesiswaan', 'Administrasi Kesiswaan TU'], ['dapodik', 'Operator Dapodik'], ['bos', 'Operator BOS'], ['bop', 'Operator BOP'], ['persuratan', 'Persuratan & Pengarsipan']];
 function cfgObj(id) { try { return JSON.parse(cfg(id) || '{}') || {}; } catch (e) { return {}; } }

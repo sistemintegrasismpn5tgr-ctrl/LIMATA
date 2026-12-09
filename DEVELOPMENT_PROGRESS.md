@@ -51,6 +51,10 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - **Kesehatan sistem** (Admin/KS, aksi `kesehatan`): waktu respons, kapasitas sel Sheet (batas 10 juta), cache server, status Document Center, aktivitas & masuk hari ini, akun terkunci, antrean perangkat, ukuran log, tabel terbesar.
 - Audit log berhalaman & pencarian (Tahap 1).
 
+### Tahap 8 — Responsivitas ✅
+- Audit otomatis semua menu untuk 4 peran (Admin, Koordinator TU, Kepala Sekolah, Guru) pada lebar 390 px (HP) & 820 px (tablet): **tidak ada halaman yang meluber mendatar, tidak ada galat JS**. Dasbor TU yang sempat meluber sudah dibungkus gulir.
+- Tombol **☰ Menu** di HP/tablet membuka daftar semua menu per kelompok (strip menu mendatar tetap ada). Dialog menyesuaikan lebar layar; tombol ≥39 px.
+
 ## Sesi 9 Des 2026 — Tata Usaha (instruksi lanjutan)
 
 ### Selesai (kode tersimpan & teruji E2E dengan data fiktif)

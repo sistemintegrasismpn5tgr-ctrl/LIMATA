@@ -141,7 +141,7 @@ function bukaHasil(x) { if (x.key) LS.set(x.key, x.val); const i = $('#cariMenu'
 function pasangCari() {
   if ($('#cariMenu')) return;
   const box = document.createElement('div'); box.className = 'cari';
-  box.innerHTML = `<input id="cariMenu" type="search" placeholder="Cari menu, siswa, guru…" autocomplete="off" aria-label="Cari menu, siswa, atau guru"><div id="cariHasil" class="cari-hasil" hidden></div>`;
+  box.innerHTML = `<div class="cari-baris"><input id="cariMenu" type="search" placeholder="Cari menu, siswa, guru…" autocomplete="off" aria-label="Cari menu, siswa, atau guru"><button type="button" class="btn sm menu-hp" id="menuHp" aria-label="Semua menu">☰ Menu</button></div><div id="cariHasil" class="cari-hasil" hidden></div>`;
   $('#nav').before(box);
   const inp = $('#cariMenu'), out = $('#cariHasil'); let H = [], pil = 0;
   const tampil = () => { const q = inp.value.trim(); if (!q) { out.hidden = true; return; } const M = hasilCari(q), O = cariOrang(q); H = [...M, ...O]; pil = 0;
@@ -176,3 +176,8 @@ function cariSelect(sel, ph) {
   inp.oninput = () => isi(inp.value);
   inp.onkeydown = e => { if (e.key === 'Escape') { inp.value = ''; isi(''); } if (e.key === 'Enter') { e.preventDefault(); sel.focus(); } };
 }
+
+/* HP/tablet: daftar semua menu per kelompok dalam satu layar (menu samping berubah jadi strip mendatar) */
+function bukaMenuHp() { let sep = '', html = ''; menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep" style="margin:10px 0 4px">${esc(sep)}</div>`; sep = ''; } html += `<a class="notif-i" href="#${m.k}" data-mh="1"><b>${esc(judulMenu(m))}</b></a>`; });
+  dialog(`<h2>Semua menu</h2><a class="notif-i" href="#beranda" data-mh="1"><b>Beranda</b></a>${html}`, close => { $$('[data-mh]').forEach(a => a.onclick = () => close()); }); }
+document.addEventListener('click', e => { if (e.target && e.target.id === 'menuHp') bukaMenuHp(); });
