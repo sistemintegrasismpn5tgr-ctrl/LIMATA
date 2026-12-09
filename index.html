@@ -466,6 +466,7 @@ const MENU = [
   { k: 'persuratan', t: 'Persuratan & Pengarsipan', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'template', t: 'Template Dokumen', r: ['TU', 'Kepala Sekolah', 'Kurikulum', 'Admin Sistem'] },
   { k: 'kepeg-saya', t: 'Kepegawaian Saya (cuti, rekap)', r: SEMUA },
+  { k: 'dokumen', t: 'Document Center', r: SEMUA },
   { k: 'tu', t: 'Layanan TU (nomor, disposisi, mutasi)', r: SEMUA },
   { k: 'rapat', t: 'Rapat & Daftar Hadir', r: SEMUA },
   { k: 'b-tu', t: 'Tata Usaha', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },
@@ -4143,6 +4144,7 @@ const CARI_BAGIAN = [
   ['dapodik-op', null, null, 'Operator Dapodik', 'cek data nisn nip ganda perbaikan'],
   ['persuratan', null, null, 'Persuratan & pengarsipan', 'nomor surat register arsip'],
   ['template', null, null, 'Template dokumen', 'format surat kop draf'],
+  ['dokumen', null, null, 'Document Center', 'arsip digital pdf scan unggah berkas drive'],
   ['kepeg-saya', null, null, 'Kepegawaian saya', 'ajukan cuti rekap hadir slip'],
   ['surat-tu', null, null, 'Register Surat TU', 'agenda surat masuk keluar buku agenda'],
   ['tu', 'tuTab', 'nomor', 'Nomor surat keluar', 'nomor surat otomatis'],
@@ -4440,7 +4442,8 @@ function pilihPegHTML(id, sel, kosong) { const D = dukData(), o = g => `<option 
   return `<select id="${id}">${kosong ? `<option value="">${esc(kosong)}</option>` : ''}<optgroup label="Guru (urut DUK)">${D.pend.map(o).join('')}</optgroup><optgroup label="Tendik">${D.tend.map(o).join('')}</optgroup>${(D.luar || []).length ? `<optgroup label="Tidak masuk DUK">${D.luar.map(o).join('')}</optgroup>` : ''}</select>`; }
 function lengkapPeg(g) { const k = [['nip', 'NIP'], ['gol', 'Golongan'], ['tmtGol', 'TMT golongan'], ['jabatan', 'Jabatan'], ['tglLahir', 'Tanggal lahir'], ['pendidikan', 'Ijazah'], ['jk', 'L/P']], kurang = k.filter(([f]) => !g[f]).map(x => x[1]);
   const dk = dokPeg(g.id), A = aturPeg(), ada = A.dok.filter(x => (dk[x] || {}).ada).length; return { kurang, pData: Math.round((k.length - kurang.length) / k.length * 100), pDok: Math.round(ada / A.dok.length * 100), dokKurang: A.dok.filter(x => !(dk[x] || {}).ada) }; }
-function dokPeg(pid) { const r = live('pegRiwayat').find(x => x.id === 'dok|' + pid); try { return r ? (JSON.parse(r.data || '{}').items || {}) : {}; } catch (e) { return {}; } }
+function dokPeg(pid) { const r = live('pegRiwayat').find(x => x.id === 'dok|' + pid); let it = {}; try { it = r ? (JSON.parse(r.data || '{}').items || {}) : {}; } catch (e) { }
+  live('dokumen').filter(d => d.modul === 'pegawai' && d.refId === pid && d.klasifikasi).forEach(d => { it[d.klasifikasi] = Object.assign({}, it[d.klasifikasi], { ada: true, arsip: true }); }); return it; }
 
 KP_VIEW.data = el => {
   const P = pegSemua(), q = LS.get('kpQ', ''), w = normCari(q).split(/\s+/).filter(Boolean), L = w.length ? P.filter(g => cocokKata(`${g.nama} ${g.nip || ''}`, w)) : P;
@@ -4490,9 +4493,11 @@ KP_VIEW.dokumen = el => {
   const L = hanyaKurang ? P.filter(g => lengkapPeg(g).pDok < 100) : P;
   el.innerHTML = `<p class="small mut">Centang dokumen yang sudah ada di map/arsip pegawai. Daftar dokumen bisa diubah di tab Pengaturan.</p>
    <div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><label class="row" style="gap:6px"><input type="checkbox" id="kpDk" ${hanyaKurang ? 'checked' : ''}> Hanya yang belum lengkap</label><button class="btn" id="kpLp">Cetak lembar pembatas…</button><button class="btn" id="kpCk">Cetak checklist kelengkapan</button></div>
-   <div class="scroll" style="max-height:62vh"><table class="small"><thead><tr><th>Nama</th>${A.dok.map((d, i) => `<th title="${esc(d)}" style="writing-mode:vertical-rl;transform:rotate(180deg);max-height:150px;font-weight:600">${esc(d)}</th>`).join('')}<th>%</th></tr></thead><tbody>
-   ${L.map(g => { const dk = dokPeg(g.id), k = lengkapPeg(g); return `<tr><td style="white-space:nowrap"><b>${esc(g.nama)}</b></td>${A.dok.map(d => `<td class="c"><input type="checkbox" data-dk="${g.id}" data-d="${esc(d)}" ${(dk[d] || {}).ada ? 'checked' : ''}></td>`).join('')}<td><span class="tag ${k.pDok === 100 ? 'ok' : 'wait'}">${k.pDok}%</span></td></tr>`; }).join('')}</tbody></table></div>`;
+   <div class="scroll" style="max-height:62vh"><table class="small"><thead><tr><th>Nama</th>${A.dok.map((d, i) => `<th title="${esc(d)}" style="writing-mode:vertical-rl;transform:rotate(180deg);max-height:150px;font-weight:600">${esc(d)}</th>`).join('')}<th>%</th><th>Arsip</th></tr></thead><tbody>
+   ${L.map(g => { const dk = dokPeg(g.id), k = lengkapPeg(g); return `<tr><td style="white-space:nowrap"><b>${esc(g.nama)}</b></td>${A.dok.map(d => `<td class="c"><input type="checkbox" data-dk="${g.id}" data-d="${esc(d)}" ${(dk[d] || {}).ada ? 'checked' : ''} ${(dk[d] || {}).arsip ? 'disabled title="Ada arsip digital"' : ''}>${(dk[d] || {}).arsip ? '<span title="arsip digital">📄</span>' : ''}</td>`).join('')}<td><span class="tag ${k.pDok === 100 ? 'ok' : 'wait'}">${k.pDok}%</span></td><td><button class="btn sm" data-du="${g.id}">Unggah</button></td></tr>`; }).join('')}</tbody></table></div>`;
   $('#kpDk').onchange = e => { LS.set('kpDk', e.target.checked ? '1' : ''); render(); };
+  el.querySelectorAll('[data-du]').forEach(b => b.onclick = () => { const g = pegById(b.dataset.du); dialog(`<h2>Unggah dokumen · ${esc(g.nama)}</h2><label class="f">Jenis dokumen<select id="duJn">${optHtml(A.dok, A.dok[0])}</select></label><div class="btns" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" id="duLanjut">Lanjut pilih berkas</button></div>`, close => {
+    $('#duLanjut').onclick = () => { const j = $('#duJn').value; close(); dialogUnggah({ modul: 'pegawai', refId: g.id, kategori: 'Kepegawaian', klasifikasi: j, judul: `${j} – ${g.nama}`, akses: 'peran:TU' }); }; }); });
   el.querySelectorAll('[data-dk]').forEach(c => c.onchange = () => { const pid = c.dataset.dk, it = dokPeg(pid); it[c.dataset.d] = { ada: c.checked, w: todayISO() };
     simpanBaris('pegRiwayat', [{ id: 'dok|' + pid, pegawaiId: pid, jenis: 'dokumen', tanggal: todayISO(), data: JSON.stringify({ items: it }), status: '', hapus: '' }], 'ubah checklist dokumen'); });
   $('#kpCk').onclick = () => pratinjau('Checklist kelengkapan dokumen', P.map(g => { const dk = dokPeg(g.id); return halaman(`${kopImg()}<p class="jd">CHECKLIST KELENGKAPAN DOKUMEN KEPEGAWAIAN</p><table class="lmp" style="margin:3mm 0"><tr><td style="width:30mm">Nama</td><td>:</td><td>${esc(g.nama)}</td></tr><tr><td>NIP</td><td>:</td><td>${esc(g.nip || '-')}</td></tr></table>
@@ -4645,12 +4650,14 @@ VIEWS['kepeg-saya'] = el => {
   const g = pegById(S.id), C = riw(S.id).filter(x => x._r.jenis === 'cuti' || x._r.jenis === 'izin').sort((a, b) => String(b.mulai).localeCompare(a.mulai)), H = live('hadirPeg').filter(r => r.pegawaiId === S.id).sort((a, b) => b.bulan.localeCompare(a.bulan)).slice(0, 12);
   const gaji = live('gaji').filter(r => r.pegawaiId === S.id && ['Final', 'Arsip'].includes(r.status)).sort((a, b) => b.periode.localeCompare(a.periode)).slice(0, 12);
   el.innerHTML = `<div class="sheet"><span class="pill">Kepegawaian saya</span>
-   ${g ? `<p style="margin:8px 0"><b>${esc(g.nama)}</b> · NIP ${esc(g.nip || '-')} · ${esc(g.pangkat || g.gol || '')} · ${esc(g.jabatan || g.jabatanAkun || '')}</p><div class="btns"><button class="btn" id="ksPr">Lihat personal record saya</button><button class="btn pri" id="ksC">Ajukan cuti / izin</button></div>` : '<p class="mut">Akun Anda belum terhubung dengan data pegawai.</p>'}
+   ${g ? `<p style="margin:8px 0"><b>${esc(g.nama)}</b> · NIP ${esc(g.nip || '-')} · ${esc(g.pangkat || g.gol || '')} · ${esc(g.jabatan || g.jabatanAkun || '')}</p><div class="btns"><button class="btn" id="ksPr">Lihat personal record saya</button><button class="btn pri" id="ksC">Ajukan cuti / izin</button><button class="btn" id="ksU">Unggah dokumen saya</button><a class="btn" href="#dokumen">Document Center</a></div>` : '<p class="mut">Akun Anda belum terhubung dengan data pegawai.</p>'}
    <h3 style="margin:14px 0 4px">Pengajuan cuti & izin</h3><table><thead><tr><th>Jenis</th><th>Tanggal</th><th>Lama</th><th>Status</th><th></th></tr></thead><tbody>${C.map(x => `<tr><td>${esc(x.jenisCuti)}</td><td class="small">${esc(tgl2(x.mulai))} – ${esc(tgl2(x.selesai))}</td><td>${esc(x.lama)} hr</td><td><span class="tag ${x.status === 'Disetujui' ? 'ok' : 'wait'}">${esc(x.status)}</span></td><td>${x.status === 'Diajukan' ? `<button class="btn sm" data-kb="${x.id}">Batalkan</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="mut">Belum ada.</td></tr>'}</tbody></table>
    <h3 style="margin:14px 0 4px">Rekap kehadiran</h3><table><thead><tr><th>Bulan</th>${['H', 'DL', 'S', 'I', 'A'].map(k => `<th>${k}</th>`).join('')}</tr></thead><tbody>${H.filter(r => r.pegawaiId !== 'ARSIP').map(r => `<tr><td>${esc(blnPanjang(r.bulan))}</td>${['H', 'DL', 'S', 'I', 'A'].map(k => `<td>${esc(r[k] || '')}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="6" class="mut">Belum ada rekap.</td></tr>'}</tbody></table>
    ${gaji.length ? `<h3 style="margin:14px 0 4px">Slip / rekap penghasilan (final)</h3><div class="btns">${gaji.map(r => `<button class="btn sm" data-sg="${r.id}">${esc(r.jenis === 'insentif' ? 'Insentif' : 'Gaji')} ${esc(r.periode)}</button>`).join('')}</div>` : ''}</div>`;
   $('#ksPr') && ($('#ksPr').onclick = () => pratinjau('Personal record', [gPR(g)]));
   $('#ksC') && ($('#ksC').onclick = () => formCuti(null, false));
+  $('#ksU') && ($('#ksU').onclick = () => { const A = aturPeg(); dialog(`<h2>Unggah dokumen saya</h2><p class="small mut">Dokumen akan dibaca petugas kepegawaian TU untuk kelengkapan berkas Anda.</p><label class="f">Jenis dokumen<select id="duJn">${optHtml([...A.dok, 'Lainnya'], A.dok[0])}</select></label><div class="btns" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" id="duLanjut">Lanjut pilih berkas</button></div>`, close => {
+    $('#duLanjut').onclick = () => { const j = $('#duJn').value; close(); dialogUnggah({ modul: 'pegawai', refId: S.id, kategori: 'Kepegawaian', klasifikasi: j === 'Lainnya' ? '' : j, judul: `${j} – ${S.nama}`, akses: 'peran:TU' }); }; }); });
   el.querySelectorAll('[data-kb]').forEach(b => b.onclick = () => { const x = C.find(y => y.id === b.dataset.kb); simpanBaris('pegRiwayat', [Object.assign({}, x._r, { hapus: '1' })], 'batalkan pengajuan cuti'); render(); });
   el.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => typeof slipGaji === 'function' && pratinjau('Slip', [slipGaji(gaji.find(r => r.id === b.dataset.sg))]));
 };
@@ -4975,6 +4982,66 @@ VIEWS['dapodik-op'] = el => {
   el.querySelectorAll('[data-ds]').forEach(s => s.onchange = () => { simpan(s.dataset.ds, { status: s.value }); render(); });
   el.querySelectorAll('[data-dc]').forEach(i => i.onchange = () => simpan(i.dataset.dc, { catatan: i.value.trim() }));
   $('#dpX').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Kelompok', 'Data', 'Temuan', 'Status', 'Catatan'], ...L.map(x => { const s = statusIsu(x.id); return [x.grup, x.siapa, x.masalah, s.status, s.catatan || '']; })]), 'Perbaikan'); XLSX.writeFile(wb, `Perbaikan_Dapodik_${todayISO()}.xlsx`); };
+};
+/* ===== DOCUMENT CENTER: arsip digital PDF/scan di Google Drive sekolah, klasifikasi, pencarian, versi, akses ===== */
+const KAT_DOK = ['Kepegawaian', 'Kesiswaan', 'Kurikulum', 'Persuratan', 'Keuangan', 'Sarpras', 'Humas', 'Rapat & notulen', 'SK & peraturan', 'SOP & panduan', 'Lainnya'];
+const AKSES_DOK = [['pribadi', 'Pribadi (pengunggah & pegawai ybs.)'], ['semua', 'Semua pengguna LIMATA'], ['peran:Kepala Sekolah', 'Pimpinan'], ['peran:TU', 'Tata Usaha'], ['peran:Kurikulum', 'Kurikulum'], ['peran:Kesiswaan', 'Kesiswaan'], ['peran:Humas', 'Humas'], ['peran:Sarpras', 'Sarpras']];
+const ukuranTeks = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+const versiTerakhir = L => { const m = {}; L.forEach(d => { const k = d.induk || d.id; if (!m[k] || (+d.versi || 1) > (+m[k].versi || 1)) m[k] = d; }); return Object.values(m); };
+function bacaBase64(file) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(file); }); }
+async function bukaDok(id, unduh) {
+  try { toast('Membuka dokumen…'); const r = await api('bukaDokumen', { id }); if (!r.ok) throw Error(r.error);
+    const bin = atob(r.data), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const blob = new Blob([u8], { type: r.mime }); if (unduh || !/pdf|image/.test(r.mime)) { saveFile(r.nama, blob); return; }
+    const url = URL.createObjectURL(blob), w = window.open(url, '_blank'); if (!w) saveFile(r.nama, blob); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { toast(e.message || String(e)); }
+}
+/* dialog unggah yang bisa dipakai modul lain: dialogUnggah({ modul, refId, kategori, klasifikasi, judul, akses, induk, sesudah }) */
+function dialogUnggah(o = {}) {
+  if (S.as) { toast('Mode pratinjau: tidak bisa mengunggah'); return; }
+  dialog(`<h2>${o.induk ? 'Unggah versi baru' : 'Unggah dokumen'}</h2><p class="small mut">PDF, JPG/PNG (hasil scan/foto), DOCX, XLSX · maks. 8 MB. Berkas tersimpan di Google Drive akun sekolah dan hanya bisa dibuka lewat LIMATA sesuai hak akses.</p>
+   <div class="grid2" style="gap:10px"><label class="f" style="grid-column:1/-1">Berkas<input type="file" id="duF" accept=".pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx,application/pdf,image/*"></label>
+    <label class="f" style="grid-column:1/-1">Judul<input id="duJ" value="${esc(o.judul || '')}" ${o.induk ? 'readonly' : ''}></label>
+    <label class="f">Kategori<select id="duK" ${o.induk ? 'disabled' : ''}>${optHtml(KAT_DOK, o.kategori || 'Lainnya')}</select></label><label class="f">Klasifikasi / jenis<input id="duC" value="${esc(o.klasifikasi || '')}" placeholder="mis. SK pangkat, 800, Ijazah"></label>
+    <label class="f" style="grid-column:1/-1">Siapa yang boleh membuka<select id="duA">${optHtml(AKSES_DOK, o.akses || 'pribadi')}</select></label>
+    <label class="f" style="grid-column:1/-1">Keterangan<input id="duKet"></label></div>
+   <div class="btns" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="duX">Batal</button><button class="btn pri" id="duOk">Unggah</button></div>`, close => {
+    $('#duX').onclick = close;
+    $('#duF').onchange = e => { const f = e.target.files[0]; if (f && !$('#duJ').value) $('#duJ').value = f.name.replace(/\.[^.]+$/, ''); };
+    $('#duOk').onclick = async () => { const f = $('#duF').files[0]; if (!f) { toast('Pilih berkas'); return; } if (f.size > 8 * 1048576) { toast('Maksimal 8 MB — kompres PDF/foto dulu'); return; }
+      const mime = f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : ''); $('#duOk').disabled = true; $('#duOk').textContent = 'Mengunggah…';
+      try { const data = await bacaBase64(f), r = await api('unggahDokumen', { data, mime, nama: f.name, judul: $('#duJ').value.trim(), kategori: $('#duK').value, klasifikasi: $('#duC').value.trim(), akses: $('#duA').value, ket: $('#duKet').value.trim(), modul: o.modul || '', refId: o.refId || '', induk: o.induk || '' });
+        if (!r.ok) throw Error(r.error); S.d.dokumen = (S.d.dokumen || []).concat([r.dok]); close(); toast('Dokumen tersimpan', true); o.sesudah ? o.sesudah(r.dok) : render();
+      } catch (e) { $('#duOk').disabled = false; $('#duOk').textContent = 'Unggah'; toast(e.message || String(e)); } };
+  });
+}
+async function ubahDok(d, perubahan) { try { const r = await api('ubahDokumen', Object.assign({ id: d.id }, perubahan)); if (!r.ok) throw Error(r.error); const L = S.d.dokumen || [], i = L.findIndex(x => x.id === d.id); if (i >= 0) L[i] = r.dok; render(); return r.dok; } catch (e) { toast(e.message || String(e)); } }
+VIEWS.dokumen = el => {
+  if (perluGS(el, 'dokumen')) return;
+  const semua = live('dokumen'), kat = LS.get('dcK', ''), q = LS.get('dcQ', ''), w = normCari(q).split(/\s+/).filter(Boolean), pegN = id => (pegById(id) || {}).nama || '', sisN = id => (live('siswa').find(s => s.id === id) || {}).nama || '';
+  let L = versiTerakhir(semua).filter(d => !kat || d.kategori === kat);
+  if (w.length) L = L.filter(d => cocokKata(`${d.judul} ${d.klasifikasi} ${d.ket} ${d.nama} ${d.kategori} ${pegN(d.refId)} ${sisN(d.refId)} ${d.tanggal}`, w));
+  L.sort((a, b) => String(b.tanggal).localeCompare(a.tanggal));
+  const jumlah = Object.fromEntries(KAT_DOK.map(k => [k, versiTerakhir(semua).filter(d => d.kategori === k).length]));
+  el.innerHTML = `<div class="sheet"><span class="pill">Document Center</span>
+   <p class="small mut" style="margin:6px 0">Arsip digital sekolah (PDF/scan) di Google Drive akun sekolah. Hanya dokumen yang boleh Anda buka yang tampil; berkas dibuka lewat LIMATA, bukan tautan publik. Mengunggah berkas dengan judul yang sama lewat <b>Versi baru</b> menyimpan riwayat versi.</p>
+   <div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><input id="dcQ" type="search" placeholder="Cari judul, klasifikasi, nama pegawai/siswa, tanggal…" value="${esc(q)}" style="flex:1;min-width:220px"><button class="btn pri" id="dcU">+ Unggah dokumen</button></div>
+   <div class="chips" id="dcK" style="margin:6px 0"><button class="chip ${!kat ? 'on' : ''}" data-t="">Semua (${versiTerakhir(semua).length})</button>${KAT_DOK.filter(k => jumlah[k]).map(k => `<button class="chip ${k === kat ? 'on' : ''}" data-t="${esc(k)}">${esc(k)} (${jumlah[k]})</button>`).join('')}</div>
+   <div class="scroll" style="max-height:60vh"><table><thead><tr><th>Tanggal</th><th>Judul</th><th>Kategori · klasifikasi</th><th>Terkait</th><th>Akses</th><th>Versi</th><th></th></tr></thead><tbody>
+   ${L.slice(0, 300).map(d => { const vs = semua.filter(x => (x.induk || x.id) === (d.induk || d.id)).length, bisaUbah = d.pemilik === S.id || has('Kepala Sekolah') || isAdmin() || bisaSub('persuratan'); return `<tr><td style="white-space:nowrap">${esc(tgl2(d.tanggal))}</td><td><b>${esc(d.judul)}</b><div class="small mut">${esc(d.nama)} · ${ukuranTeks(+d.ukuran || 0)}</div></td><td class="small">${esc(d.kategori)}${d.klasifikasi ? ' · ' + esc(d.klasifikasi) : ''}</td><td class="small">${esc(pegN(d.refId) || sisN(d.refId) || '')}</td><td class="small">${esc((AKSES_DOK.find(a => a[0] === d.akses) || [0, d.akses])[1])}</td><td>v${esc(d.versi || 1)}${vs > 1 ? ` <button class="btn sm" data-dv="${esc(d.induk || d.id)}">${vs} versi</button>` : ''}</td>
+     <td style="white-space:nowrap"><button class="btn sm pri" data-db="${d.id}">Buka</button><button class="btn sm" data-dd="${d.id}">Unduh</button><button class="btn sm" data-dn="${d.id}">Versi baru</button>${bisaUbah ? `<button class="btn sm" data-de="${d.id}">Ubah</button><button class="btn sm" data-dh="${d.id}">Hapus</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="mut">Belum ada dokumen.</td></tr>'}</tbody></table></div>
+   <p class="small mut">${L.length} dokumen${L.length > 300 ? ' (300 terbaru ditampilkan; persempit dengan pencarian)' : ''}.</p></div>`;
+  let tm; $('#dcQ').oninput = e => { clearTimeout(tm); tm = setTimeout(() => { LS.set('dcQ', e.target.value); render(); const i = $('#dcQ'); i && (i.focus(), i.setSelectionRange(i.value.length, i.value.length)); }, 350); };
+  pasangTabs(el, 'dcK', 'dcK'); $('#dcU').onclick = () => dialogUnggah({ kategori: kat || 'Lainnya' });
+  const cari = id => semua.find(d => d.id === id);
+  el.querySelectorAll('[data-db]').forEach(b => b.onclick = () => bukaDok(b.dataset.db)); el.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => bukaDok(b.dataset.dd, true));
+  el.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => { const d = cari(b.dataset.dn); dialogUnggah({ induk: d.induk || d.id, judul: d.judul, kategori: d.kategori, klasifikasi: d.klasifikasi, akses: d.akses, modul: d.modul, refId: d.refId }); });
+  el.querySelectorAll('[data-dh]').forEach(b => b.onclick = async () => { const d = cari(b.dataset.dh); if (!await ask('Hapus dokumen?', `"${d.judul}" disembunyikan dari Document Center. Berkas di Drive tidak dihapus permanen dan bisa dipulihkan Admin.`, 'Hapus')) return; ubahDok(d, { hapus: '1' }); });
+  el.querySelectorAll('[data-de]').forEach(b => b.onclick = () => { const d = cari(b.dataset.de);
+    dialog(`<h2>Ubah keterangan dokumen</h2><div class="grid2" style="gap:10px"><label class="f" style="grid-column:1/-1">Judul<input id="deJ" value="${esc(d.judul)}"></label><label class="f">Kategori<select id="deK">${optHtml(KAT_DOK, d.kategori)}</select></label><label class="f">Klasifikasi<input id="deC" value="${esc(d.klasifikasi || '')}"></label><label class="f" style="grid-column:1/-1">Akses<select id="deA">${optHtml(AKSES_DOK, d.akses)}</select></label><label class="f" style="grid-column:1/-1">Keterangan<input id="deKet" value="${esc(d.ket || '')}"></label></div>
+     <div class="btns" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" id="deOk">Simpan</button></div>`, close => { $('#deOk').onclick = () => { close(); ubahDok(d, { judul: $('#deJ').value.trim(), kategori: $('#deK').value, klasifikasi: $('#deC').value.trim(), akses: $('#deA').value, ket: $('#deKet').value.trim() }); }; }); });
+  el.querySelectorAll('[data-dv]').forEach(b => b.onclick = () => { const V = semua.filter(x => (x.induk || x.id) === b.dataset.dv).sort((a, c) => (+c.versi || 1) - (+a.versi || 1));
+    dialog(`<h2>Riwayat versi</h2><table>${V.map(v => `<tr><td>v${esc(v.versi || 1)}</td><td>${esc(tgl2(v.tanggal))}</td><td class="small">${esc(v.nama)} · ${ukuranTeks(+v.ukuran || 0)}</td><td><button class="btn sm" data-vb="${v.id}">Buka</button></td></tr>`).join('')}</table>`, () => { $$('[data-vb]').forEach(x => x.onclick = () => bukaDok(x.dataset.vb)); }); });
 };
 }</script>
 </body></html>

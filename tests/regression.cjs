@@ -174,4 +174,15 @@ assert.equal(kc.keBaris_('x',{id:'1',a:'-5'})[1],'-5');
   assert.ok(ctx.daftarAmbil_.includes('gaji')&&ctx.daftarAmbil_.length>50);
   ctx.baca_=asli; }
 
+/* Document Center: akses dokumen */
+{ const d=(o)=>Object.assign({id:'d',pemilik:'u1',akses:'pribadi',kategori:'Lainnya',modul:'',refId:''},o);
+  assert.equal(ctx.bolehDok_(d({}),tu('u1',['Guru'])),true);
+  assert.equal(ctx.bolehDok_(d({}),tu('u2',['Admin Sistem'])),false);
+  assert.equal(ctx.bolehDok_(d({modul:'pegawai',refId:'u3'}),tu('u3',['Guru'])),true);
+  assert.equal(ctx.bolehDok_(d({akses:'peran:TU'}),tu('u4',['TU'])),true);
+  assert.equal(ctx.bolehDok_(d({akses:'peran:TU'}),tu('u5',['Guru'])),false);
+  assert.equal(ctx.bolehDok_(d({akses:'peran:TU',kategori:'Keuangan'}),tu('u4',['TU'])),false);
+  ctx.PERAN=['Guru','TU','Kepala Sekolah']; assert.equal(ctx.aksesDok_('peran:TU,Hacker'),'peran:TU'); assert.equal(ctx.aksesDok_('x'),'pribadi');
+  tables.dokumen=[d({fileId:'rahasia'})]; assert.equal(ctx.ambil_(tu('u1',['Guru']),['dokumen']).dokumen[0].fileId,undefined); }
+
 (async()=>{let response={ok:false,error:'denied'};const q=vm.createContext({S:{as:''},Q:{siswa:{a:{id:'a'}}},flushing:false,setSync:()=>{},scheduleFlush:()=>{},toast:()=>{},LS:{set:()=>true},qKey:()=>'',pending:()=>1,api:async()=>response});vm.runInContext(c.slice(c.indexOf('async function flush()'),c.indexOf('function setSync(')),q);await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:0};await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:1};await q.flush();assert.equal(Object.keys(q.Q.siswa).length,0);console.log('107 pemeriksaan regresi: lulus');})().catch(e=>{console.error(e);process.exitCode=1});

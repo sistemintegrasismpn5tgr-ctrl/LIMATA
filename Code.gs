@@ -24,6 +24,8 @@ const TABLES = {
   dapodikCek: ['id','status','catatan','oleh','waktu','hapus'],
   template: ['id','kode','nama','versi','data','status','riwayat','hapus'],
   suratMeta: ['id','kategori','klasifikasi','modul','refId','templateId','hapus'],
+  /* Document Center: metadata di Sheet, berkas di Google Drive akun sekolah (privat; dibuka lewat server sesuai hak akses) */
+  dokumen: ['id','induk','versi','judul','kategori','klasifikasi','modul','refId','akses','pemilik','fileId','nama','mime','ukuran','tanggal','ket','hapus'],
   publikasiHumas: ['id','judul','tanggal','kanal','isi','tautan','izin','status','pembuatId','peninjauId','catatan','hapus'],
   layananHumas: ['id','jenis','tanggal','topik','uraian','status','tindak','nilai','pencatatId','hapus'],
   sopHumas: ['id','kode','judul','versi','tujuan','langkah','penanggung','status','pembuatId','peninjauId','catatan','hapus'],
@@ -279,6 +281,20 @@ function handle_(p) {
         catat_(siapa.nama, 'batalkan pengajuan peran', p.id);
         return out_({ ok: true });
       }
+      case 'unggahDokumen': { const row = dokCoba_(function () { return unggahDok_(p, siapa); }); catat_(siapa.nama, 'unggah dokumen', row.judul + ' v' + row.versi); delete row.fileId; return out_({ ok: true, dok: row }); }
+      case 'bukaDokumen': {
+        const x = baca_('dokumen').filter(function (r) { return r.id === p.id && r.hapus !== '1'; })[0];
+        if (!x || !bolehDok_(x, siapa)) throw new Error('Dokumen tidak ditemukan atau Anda tidak berhak membukanya');
+        const blob = dokCoba_(function () { return drive_().getFileById(x.fileId).getBlob(); }); catat_(siapa.nama, 'buka dokumen', x.judul);
+        return out_({ ok: true, nama: x.nama, mime: x.mime, data: Utilities.base64Encode(blob.getBytes()) });
+      }
+      case 'ubahDokumen': {
+        const r = withLock_(function () { const x = baca_('dokumen').filter(function (r) { return r.id === p.id; })[0]; if (!x) throw new Error('Dokumen tidak ditemukan');
+          if (!(x.pemilik === siapa.id || admin || siapa.peran.indexOf('Kepala Sekolah') >= 0 || subTU_(siapa).indexOf('persuratan') >= 0)) throw new Error('Hanya pengunggah, TU persuratan, atau Kepala Sekolah');
+          const o = Object.assign({}, x, { judul: teks_(p.judul == null ? x.judul : p.judul, 200, 'Judul'), kategori: KAT_DOK.indexOf(p.kategori) >= 0 ? p.kategori : x.kategori, klasifikasi: teks_(p.klasifikasi == null ? x.klasifikasi : p.klasifikasi, 60), akses: aksesDok_(p.akses == null ? x.akses : p.akses), ket: teks_(p.ket == null ? x.ket : p.ket, 1000), hapus: p.hapus === '1' ? '1' : '' });
+          upsert_('dokumen', [o], siapa.nama); return o; });
+        catat_(siapa.nama, p.hapus === '1' ? 'hapus dokumen' : 'ubah dokumen', r.judul); delete r.fileId; return out_({ ok: true, dok: r });
+      }
       case 'kodeRapat': {
         if (!admin && !TULIS.rapat.some(punya)) throw new Error('Hanya petugas rapat');
         const r = baca_('rapat').filter(function (x) { return x.id === p.rapatId && x.hapus !== '1'; })[0];
@@ -446,6 +462,7 @@ function ambil_(siapa, pilih) {
     siswaAdm: function () { return sub.indexOf('kesiswaan') >= 0 || ks || punya('Kesiswaan') ? baca_('siswaAdm') : []; },
     dapodikCek: function () { return sub.indexOf('dapodik') >= 0 || ks || punya('Admin Sistem') ? baca_('dapodikCek') : []; },
     template: function () { return baca_('template'); },
+    dokumen: function () { return baca_('dokumen').filter(function (x) { return bolehDok_(x, siapa); }).map(function (x) { const o = Object.assign({}, x); delete o.fileId; return o; }); },
     suratMeta: function () { return punya('TU') || ks || punya('Admin Sistem') || punya('Humas') ? baca_('suratMeta') : []; },
     publikasiHumas: function () { return punya('Humas') || punya('Kepala Sekolah') ? baca_('publikasiHumas') : []; },
     layananHumas: function () { return punya('Humas') ? baca_('layananHumas') : []; },
@@ -581,6 +598,45 @@ function validasiTU_(t, rows, siapa) {
     return o;
   });
 }
+/* ===== Document Center =====
+   Akses Google Drive sengaja dipanggil tidak langsung agar izin Drive tidak langsung diwajibkan pada seluruh aplikasi.
+   Aktivasi sekali oleh pemilik skrip (lihat DEVELOPMENT_PROGRESS.md): sampai diaktifkan, hanya fitur dokumen yang menolak. */
+function drive_() { const d = globalThis['Drive' + 'App']; if (!d) throw new Error('Document Center belum diaktifkan'); return d; }
+function dokCoba_(f) { try { return f(); } catch (e) { if (/permission|izin|authoriz|otoris|Drive|tidak memiliki/i.test(String(e && e.message))) throw new Error('Document Center belum diaktifkan: pemilik akun sekolah perlu memberi izin Google Drive satu kali (lihat panduan Admin).'); throw e; } }
+const KAT_DOK = ['Kepegawaian', 'Kesiswaan', 'Kurikulum', 'Persuratan', 'Keuangan', 'Sarpras', 'Humas', 'Rapat & notulen', 'SK & peraturan', 'SOP & panduan', 'Lainnya'];
+const MIME_DOK = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+/* akses: 'semua' | 'pribadi' | 'peran:TU,Kepala Sekolah' */
+function aksesDok_(a) { a = String(a || 'pribadi'); if (a === 'semua' || a === 'pribadi') return a; if (/^peran:/.test(a)) { const L = a.slice(6).split(',').map(function (x) { return x.trim(); }).filter(function (x) { return PERAN.indexOf(x) >= 0; }); return L.length ? 'peran:' + L.join(',') : 'pribadi'; } return 'pribadi'; }
+function bolehDok_(x, siapa) {
+  const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
+  if (x.pemilik === siapa.id || (x.modul === 'pegawai' && x.refId === siapa.id)) return true;
+  if (x.kategori === 'Keuangan' && !(punya('Kepala Sekolah') || punya('Bendahara'))) return x.akses === 'semua';
+  if (x.akses === 'semua') return true;
+  if (/^peran:/.test(x.akses)) return x.akses.slice(6).split(',').some(punya) || punya('Kepala Sekolah');
+  return false; /* pribadi: hanya pengunggah & pegawai ybs. (Admin tidak otomatis) */
+}
+function folderDok_(kategori) {
+  const pr = PropertiesService.getScriptProperties(); let id = pr.getProperty('dokFolder'), root = null;
+  try { root = id ? drive_().getFolderById(id) : null; } catch (e) { root = null; }
+  if (!root) { root = drive_().createFolder('LIMATA – Document Center'); pr.setProperty('dokFolder', root.getId()); }
+  const it = root.getFoldersByName(kategori); return it.hasNext() ? it.next() : root.createFolder(kategori);
+}
+function unggahDok_(p, siapa) {
+  const mime = String(p.mime || ''); if (MIME_DOK.indexOf(mime) < 0) throw new Error('Jenis berkas belum didukung (PDF, JPG, PNG, WEBP, DOCX, XLSX)');
+  const b64 = String(p.data || ''); if (!b64 || b64.length > 11500000) throw new Error('Ukuran berkas maksimal 8 MB');
+  const kategori = KAT_DOK.indexOf(p.kategori) >= 0 ? p.kategori : 'Lainnya', judul = teks_(p.judul, 200, 'Judul'); if (!judul) throw new Error('Judul dokumen wajib diisi');
+  const nama = teks_(p.nama, 150, 'Nama berkas').replace(/[\/:*?"<>|]/g, '_') || 'dokumen';
+  const bytes = Utilities.base64Decode(b64), blob = Utilities.newBlob(bytes, mime, nama);
+  const ada = p.induk ? baca_('dokumen').filter(function (r) { return (r.induk || r.id) === p.induk && r.hapus !== '1'; }) : [];
+  if (p.induk && !ada.length) throw new Error('Dokumen induk tidak ditemukan');
+  if (ada.length && !ada.some(function (r) { return bolehDok_(r, siapa); })) throw new Error('Tidak berhak menambah versi dokumen ini');
+  const file = folderDok_(kategori).createFile(blob);
+  const id = 'dok' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const row = { id: id, induk: p.induk || id, versi: String(ada.reduce(function (m, r) { return Math.max(m, +r.versi || 1); }, 0) + 1), judul: judul, kategori: kategori, klasifikasi: teks_(p.klasifikasi, 60), modul: teks_(p.modul, 40), refId: teks_(p.refId, 120), akses: aksesDok_(p.akses), pemilik: siapa.id, fileId: file.getId(), nama: nama, mime: mime, ukuran: String(bytes.length), tanggal: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), ket: teks_(p.ket, 1000), hapus: '' };
+  withLock_(function () { upsert_('dokumen', [row], siapa.nama); });
+  return row;
+}
+
 /** Penomoran surat terpusat: dihitung & dicatat di server di bawah kunci, mencegah nomor ganda saat diakses bersamaan. */
 function nomorSurat_(p, siapa) {
   const sub = subTU_(siapa);

@@ -18,6 +18,13 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Log audit: pagination & pencarian di server (`log` menerima `mulai`, `jumlah`, `cari`, `aksi`); tampilan Log dengan halaman, pencarian, unduh CSV (aman dari formula injection).
 - Hasil uji emulator: getAll kedua 0 pembacaan Sheet (sebelumnya ±58); permintaan modul `['jadwal','rapat']` ±0,8 KB.
 
+### Tahap 2 — Document Center ✅ (kode siap; perlu aktivasi izin Drive sekali)
+- Tabel `dokumen` (metadata) + berkas di **Google Drive akun sekolah** (folder `LIMATA – Document Center/<kategori>`), privat; dibuka lewat aksi `bukaDokumen` setelah cek hak akses (fileId tidak pernah dikirim ke klien).
+- Aksi `unggahDokumen` (PDF/JPG/PNG/WEBP/DOCX/XLSX, maks 8 MB, versi via `induk`), `ubahDokumen` (judul, kategori, klasifikasi, akses, hapus lunak), `bukaDokumen` (tercatat di log).
+- Akses: `pribadi` (pengunggah & pegawai ybs.), `semua`, `peran:<daftar>`; kategori Keuangan hanya KS/Bendahara; Admin tidak otomatis membuka dokumen pribadi.
+- Menu **Document Center** (`#dokumen`): klasifikasi, pencarian, riwayat versi, buka/unduh, ubah, hapus. Terintegrasi dengan Kepegawaian (unggah per jenis dokumen → checklist otomatis tercentang) & Kepegawaian Saya (pegawai mengunggah berkasnya sendiri).
+- **Aktivasi**: kode memanggil Drive secara tidak langsung (`drive_()`) supaya izin Drive tidak mendadak diwajibkan pada seluruh aplikasi saat deploy otomatis. Untuk mengaktifkan: pemilik akun sekolah menambahkan izin Drive (lihat bagian "Aktivasi Document Center" di README) — sampai itu dilakukan, hanya unggah/buka dokumen yang menampilkan pesan "belum diaktifkan".
+
 ## Sesi 9 Des 2026 — Tata Usaha (instruksi lanjutan)
 
 ### Selesai (kode tersimpan & teruji E2E dengan data fiktif)
@@ -37,7 +44,6 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 ### Belum / lanjutan berikutnya
 - Format resmi dokumen (surat tugas, SKUMPTK, SKL, dll.) masih DRAF — tinggal diubah di menu Template bila sekolah memberi format.
 - Kolom "Susunan kolom" template untuk dokumen tabel (daftar hadir, laporan) masih tetap di kode; template mengatur teks/kertas/huruf/penandatangan.
-- Arsip digital berkas (unggah PDF/scan) belum ada — butuh penyimpanan Drive & kuota; saat ini arsip = register + status.
 - Nomor surat di Layanan TU lama kini juga diambil terpusat di server (nomor manual yang diketik sendiri tetap dicatat apa adanya, server menolak nomor ganda).
 - Uji perangkat seluler menyeluruh untuk menu TU baru (tata letak dasar responsif sudah ikut gaya lama).
 - Gerbang launching di `docs/PETA-KELAYAKAN.md` masih terbuka.
