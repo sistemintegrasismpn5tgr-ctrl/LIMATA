@@ -25,6 +25,8 @@ const TABLES = {
   template: ['id','kode','nama','versi','data','status','riwayat','hapus'],
   suratMeta: ['id','kategori','klasifikasi','modul','refId','templateId','hapus'],
   /* Document Center: metadata di Sheet, berkas di Google Drive akun sekolah (privat; dibuka lewat server sesuai hak akses) */
+  /* Smart Workflow: pengajuan → verifikasi → persetujuan → (koreksi) → arsip */
+  alur: ['id','jenis','judul','isi','pengaju','pengajuNama','tahap','status','langkah','catatan','riwayat','refDok','tanggal','hapus'],
   dokumen: ['id','induk','versi','judul','kategori','klasifikasi','modul','refId','akses','pemilik','fileId','nama','mime','ukuran','tanggal','ket','hapus'],
   publikasiHumas: ['id','judul','tanggal','kanal','isi','tautan','izin','status','pembuatId','peninjauId','catatan','hapus'],
   layananHumas: ['id','jenis','tanggal','topik','uraian','status','tindak','nilai','pencatatId','hapus'],
@@ -92,6 +94,7 @@ const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
 /** Siapa boleh menulis tabel apa. */
 const TULIS = {
   pegRiwayat: PERAN,
+  alur: PERAN,
   hadirPeg: ['TU', 'Kepala Sekolah'],
   gaji: ['TU', 'Bendahara', 'Kepala Sekolah'],
   siswaAdm: ['TU', 'Kepala Sekolah'],
@@ -230,7 +233,7 @@ function handle_(p) {
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { return upsert_(t, ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { return upsert_(t, t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -462,6 +465,7 @@ function ambil_(siapa, pilih) {
     siswaAdm: function () { return sub.indexOf('kesiswaan') >= 0 || ks || punya('Kesiswaan') ? baca_('siswaAdm') : []; },
     dapodikCek: function () { return sub.indexOf('dapodik') >= 0 || ks || punya('Admin Sistem') ? baca_('dapodikCek') : []; },
     template: function () { return baca_('template'); },
+    alur: function () { return baca_('alur').filter(function (x) { return x.pengaju === siapa.id || punya('Kepala Sekolah') || punya('Admin Sistem') || langkahAlur_(x).some(function (l) { return punya(l.peran); }); }); },
     dokumen: function () { return baca_('dokumen').filter(function (x) { return bolehDok_(x, siapa); }).map(function (x) { const o = Object.assign({}, x); delete o.fileId; return o; }); },
     suratMeta: function () { return punya('TU') || ks || punya('Admin Sistem') || punya('Humas') ? baca_('suratMeta') : []; },
     publikasiHumas: function () { return punya('Humas') || punya('Kepala Sekolah') ? baca_('publikasiHumas') : []; },
@@ -598,6 +602,50 @@ function validasiTU_(t, rows, siapa) {
     return o;
   });
 }
+/* ===== Smart Workflow ===== */
+const ALUR_DEF = {
+  'Pengadaan / perbaikan barang': [{ peran: 'Sarpras', aksi: 'Verifikasi kebutuhan' }, { peran: 'Bendahara', aksi: 'Verifikasi anggaran' }, { peran: 'Kepala Sekolah', aksi: 'Persetujuan' }],
+  'Izin kegiatan siswa': [{ peran: 'Kesiswaan', aksi: 'Verifikasi' }, { peran: 'Kepala Sekolah', aksi: 'Persetujuan' }],
+  'Permohonan surat': [{ peran: 'TU', aksi: 'Verifikasi & penyiapan' }, { peran: 'Kepala Sekolah', aksi: 'Persetujuan' }],
+  'Usulan program / kegiatan': [{ peran: 'Kurikulum', aksi: 'Verifikasi' }, { peran: 'Kepala Sekolah', aksi: 'Persetujuan' }],
+  'Perbaikan data': [{ peran: 'TU', aksi: 'Verifikasi & perbaikan' }]
+};
+function jenisAlur_() { const c = cfgJson_('alurJenis'); const o = {}; Object.keys(ALUR_DEF).forEach(function (k) { o[k] = ALUR_DEF[k]; }); Object.keys(c || {}).forEach(function (k) { if (Array.isArray(c[k]) && c[k].length) o[k] = c[k].filter(function (l) { return l && PERAN.indexOf(l.peran) >= 0; }); else if (c[k] === null) delete o[k]; }); return o; }
+function langkahAlur_(x) { try { const L = JSON.parse(x.langkah || '[]'); return Array.isArray(L) ? L : []; } catch (e) { return []; } }
+const ST_ALUR = ['Diajukan', 'Revisi', 'Disetujui', 'Ditolak', 'Arsip'];
+/** Transisi dihitung server dari status lama → status diminta; tahap & riwayat diisi server. */
+function validasiAlur_(rows, siapa) {
+  const punya = function (r) { return siapa.peran.indexOf(r) >= 0; }, lamaMap = {}, J = jenisAlur_(); baca_('alur').forEach(function (r) { lamaMap[r.id] = r; });
+  return rows.map(function (o) {
+    o = bersih_(o); const lama = lamaMap[o.id], catatan = teks_(o.catatan, 1000, 'Catatan');
+    let riw = []; try { riw = JSON.parse(lama && lama.riwayat || '[]'); } catch (e) { }
+    const log = function (aksi) { riw.push({ w: waktu_(), o: siapa.nama, a: aksi, c: catatan }); };
+    if (!lama) {
+      if (!J[o.jenis]) throw new Error('Jenis pengajuan tidak dikenal');
+      if (o.hapus === '1') throw new Error('Tidak valid');
+      const r = { id: o.id, jenis: o.jenis, judul: teks_(o.judul, 200, 'Judul'), isi: teks_(o.isi, 5000, 'Uraian'), pengaju: siapa.id, pengajuNama: siapa.nama, tahap: '0', status: 'Diajukan', langkah: JSON.stringify(J[o.jenis]), catatan: '', refDok: teks_(o.refDok, 200), tanggal: waktu_().slice(0, 10), hapus: '' };
+      if (!r.judul) throw new Error('Judul wajib diisi'); riw = []; log('Diajukan'); r.riwayat = JSON.stringify(riw); return r;
+    }
+    const L = langkahAlur_(lama), th = +lama.tahap || 0, r = Object.assign({}, lama), milik = lama.pengaju === siapa.id, ks = punya('Kepala Sekolah');
+    if (o.hapus === '1') { if (!(milik && ['Diajukan', 'Revisi'].indexOf(lama.status) >= 0 && th === 0) && !punya('Admin Sistem')) throw new Error('Pengajuan yang sudah diproses tidak bisa dihapus; arsipkan saja'); r.hapus = '1'; log('Dihapus'); r.riwayat = JSON.stringify(riw); return r; }
+    const ke = o.status;
+    if (ke === lama.status && o.tahap === lama.tahap) {
+      /* ubah isi: hanya pengaju saat Revisi / belum diproses */
+      if (!milik || !(lama.status === 'Revisi' || (lama.status === 'Diajukan' && th === 0))) throw new Error('Isi pengajuan hanya bisa diubah pengaju saat revisi');
+      r.judul = teks_(o.judul, 200, 'Judul'); r.isi = teks_(o.isi, 5000, 'Uraian'); r.refDok = teks_(o.refDok, 200); log('Diubah'); r.riwayat = JSON.stringify(riw); return r;
+    }
+    if (ke === 'Diajukan' && lama.status === 'Revisi') { if (!milik) throw new Error('Hanya pengaju yang mengajukan ulang'); r.judul = teks_(o.judul, 200); r.isi = teks_(o.isi, 5000); r.tahap = '0'; r.status = 'Diajukan'; r.catatan = catatan; log('Diajukan ulang'); r.riwayat = JSON.stringify(riw); return r; }
+    if (ke === 'Arsip') { if (['Disetujui', 'Ditolak'].indexOf(lama.status) < 0) throw new Error('Hanya pengajuan yang selesai yang bisa diarsipkan'); if (!(milik || ks || punya('Admin Sistem'))) throw new Error('Tidak berhak mengarsipkan'); r.status = 'Arsip'; log('Diarsipkan'); r.riwayat = JSON.stringify(riw); return r; }
+    if (lama.status === 'Disetujui' && ke === 'Revisi') { const akhir = L[L.length - 1]; if (!(ks || (akhir && punya(akhir.peran)))) throw new Error('Koreksi hanya oleh pemberi persetujuan'); if (!catatan) throw new Error('Koreksi wajib disertai alasan'); r.status = 'Revisi'; r.tahap = '0'; r.catatan = catatan; log('Koreksi: dibuka kembali'); r.riwayat = JSON.stringify(riw); return r; }
+    if (lama.status !== 'Diajukan') throw new Error('Pengajuan tidak dalam tahap proses');
+    const step = L[th]; if (!step) throw new Error('Tahap tidak valid');
+    if (!punya(step.peran) && !(ks && step.peran !== 'Kepala Sekolah' && o.lewati === '1')) throw new Error('Tahap ini menunggu ' + step.peran);
+    if (ke === 'Revisi' || ke === 'Ditolak') { if (!catatan) throw new Error('Alasan wajib diisi'); r.status = ke; r.catatan = catatan; log((ke === 'Revisi' ? 'Minta revisi' : 'Ditolak') + ' (' + step.aksi + ')'); r.riwayat = JSON.stringify(riw); return r; }
+    if (ke === 'Disetujui' || o.tahap === String(th + 1)) { log(step.aksi + ': disetujui'); r.catatan = catatan; if (th + 1 >= L.length) { r.status = 'Disetujui'; r.tahap = String(L.length); } else { r.status = 'Diajukan'; r.tahap = String(th + 1); } r.riwayat = JSON.stringify(riw); return r; }
+    throw new Error('Perubahan status tidak valid');
+  });
+}
+
 /* ===== Document Center =====
    Akses Google Drive sengaja dipanggil tidak langsung agar izin Drive tidak langsung diwajibkan pada seluruh aplikasi.
    Aktivasi sekali oleh pemilik skrip (lihat DEVELOPMENT_PROGRESS.md): sampai diaktifkan, hanya fitur dokumen yang menolak. */

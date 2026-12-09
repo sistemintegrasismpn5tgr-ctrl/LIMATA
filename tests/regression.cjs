@@ -185,4 +185,20 @@ assert.equal(kc.keBaris_('x',{id:'1',a:'-5'})[1],'-5');
   ctx.PERAN=['Guru','TU','Kepala Sekolah']; assert.equal(ctx.aksesDok_('peran:TU,Hacker'),'peran:TU'); assert.equal(ctx.aksesDok_('x'),'pribadi');
   tables.dokumen=[d({fileId:'rahasia'})]; assert.equal(ctx.ambil_(tu('u1',['Guru']),['dokumen']).dokumen[0].fileId,undefined); }
 
+/* Smart Workflow: transisi diperiksa server */
+{ tables.alur=[];tables.config=[];ctx.PERAN=['Guru','TU','Kepala Sekolah','Sarpras','Bendahara','Kesiswaan','Kurikulum','Admin Sistem'];
+  const baru=ctx.validasiAlur_([{id:'a1',jenis:'Pengadaan / perbaikan barang',judul:'Proyektor',isi:'rusak',status:'Diajukan',tahap:'5'}],tu('g1',['Guru']))[0];
+  assert.equal(baru.status,'Diajukan');assert.equal(baru.tahap,'0');assert.equal(baru.pengaju,'g1');
+  tables.alur=[baru];
+  assert.throws(()=>ctx.validasiAlur_([{...baru,status:'Diajukan',tahap:'1'}],tu('b1',['Bendahara'])));
+  assert.throws(()=>ctx.validasiAlur_([{...baru,status:'Revisi',catatan:''}],tu('s1',['Sarpras'])));
+  const t1=ctx.validasiAlur_([{...baru,status:'Diajukan',tahap:'1'}],tu('s1',['Sarpras']))[0];assert.equal(t1.tahap,'1');assert.equal(t1.status,'Diajukan');
+  tables.alur=[t1];const t2=ctx.validasiAlur_([{...t1,status:'Diajukan',tahap:'2'}],tu('b1',['Bendahara']))[0];
+  tables.alur=[t2];const t3=ctx.validasiAlur_([{...t2,status:'Disetujui'}],tu('k1',['Kepala Sekolah']))[0];assert.equal(t3.status,'Disetujui');
+  tables.alur=[t3];assert.throws(()=>ctx.validasiAlur_([{...t3,status:'Revisi',catatan:''}],tu('k1',['Kepala Sekolah'])));
+  assert.throws(()=>ctx.validasiAlur_([{...t3,judul:'ubah'}],tu('g1',['Guru'])));
+  assert.throws(()=>ctx.validasiAlur_([{...t3,hapus:'1'}],tu('g1',['Guru'])));
+  assert.equal(ctx.validasiAlur_([{...t3,status:'Arsip'}],tu('g1',['Guru']))[0].status,'Arsip');
+  assert.equal(JSON.parse(ctx.validasiAlur_([{...t3,status:'Revisi',catatan:'harga salah'}],tu('k1',['Kepala Sekolah']))[0].riwayat).length,5); }
+
 (async()=>{let response={ok:false,error:'denied'};const q=vm.createContext({S:{as:''},Q:{siswa:{a:{id:'a'}}},flushing:false,setSync:()=>{},scheduleFlush:()=>{},toast:()=>{},LS:{set:()=>true},qKey:()=>'',pending:()=>1,api:async()=>response});vm.runInContext(c.slice(c.indexOf('async function flush()'),c.indexOf('function setSync(')),q);await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:0};await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:1};await q.flush();assert.equal(Object.keys(q.Q.siswa).length,0);console.log('107 pemeriksaan regresi: lulus');})().catch(e=>{console.error(e);process.exitCode=1});

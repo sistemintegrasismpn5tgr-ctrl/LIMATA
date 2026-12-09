@@ -40,6 +40,11 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Hanya tampilan — hak baca/tulis data tetap di server (TULIS + penyaringan ambil_).
 - Matriks hak akses: tabel × peran (tulis) + catatan baca khusus server; ringkasan per peran (menu terlihat & data yang boleh ditulis); unduh Excel (tulis data & lihat menu).
 
+### Tahap 6 — Smart Workflow ✅
+- Tabel `alur` + `validasiAlur_` (server menghitung transisi; klien tidak bisa melompati tahap): Diajukan → verifikasi per tahap (peran) → Disetujui; Minta revisi/Tolak wajib alasan; pengaju memperbaiki & mengajukan ulang; Koreksi setelah disetujui (pemberi persetujuan/KS, wajib alasan); Arsip; riwayat lengkap.
+- Jenis bawaan: pengadaan/perbaikan barang (Sarpras→Bendahara→KS), izin kegiatan siswa, permohonan surat, usulan program, perbaikan data; jenis & tahapan bisa diatur (config `alurJenis`).
+- Menu **Pengajuan & Persetujuan** (`#alur`): Perlu tindakan saya (+ tautan tindakan menunggu di modul lain: cuti, gaji, surat Humas, tatib, pengajuan peran), Pengajuan saya, Semua (KS/Admin), Arsip, Jenis & tahapan; cetak lembar pengajuan. Terhubung ke lonceng pemberitahuan.
+
 ## Sesi 9 Des 2026 — Tata Usaha (instruksi lanjutan)
 
 ### Selesai (kode tersimpan & teruji E2E dengan data fiktif)

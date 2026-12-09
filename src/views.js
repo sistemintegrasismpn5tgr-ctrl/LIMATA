@@ -51,6 +51,7 @@ const MENU = [
   { k: 'template', t: 'Template Dokumen', r: ['TU', 'Kepala Sekolah', 'Kurikulum', 'Admin Sistem'] },
   { k: 'kepeg-saya', t: 'Kepegawaian Saya (cuti, rekap)', r: SEMUA },
   { k: 'dokumen', t: 'Document Center', r: SEMUA },
+  { k: 'alur', t: 'Pengajuan & Persetujuan', r: SEMUA },
   { k: 'tu', t: 'Layanan TU (nomor, disposisi, mutasi)', r: SEMUA },
   { k: 'rapat', t: 'Rapat & Daftar Hadir', r: SEMUA },
   { k: 'b-tu', t: 'Tata Usaha', r: ['TU', 'Kepala Sekolah', 'Admin Sistem'] },

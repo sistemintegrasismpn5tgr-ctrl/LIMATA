@@ -1,6 +1,6 @@
 /* ===== SMART NOTIFICATION: pemberitahuan terpusat lintas bidang, dihitung di perangkat dari data yang boleh dibaca peran =====
    Tidak menambah tabel di server. Status "sudah dibaca" disimpan per pengguna di perangkat (bukan data rahasia). */
-const NOTIF_TABEL = () => { const t = ['rapat', 'hadirRapat', 'disposisi', 'pegRiwayat', 'pengganti', 'jadwal', 'jurnal', 'kalender'];
+const NOTIF_TABEL = () => { const t = ['alur', 'rapat', 'hadirRapat', 'disposisi', 'pegRiwayat', 'pengganti', 'jadwal', 'jurnal', 'kalender'];
   if (has('Kepala Sekolah', 'Bendahara') || bisaSub('kepegawaian')) t.push('gaji', 'hadirPeg');
   if (has('Humas', 'TU', 'Kepala Sekolah')) t.push('suratHumas');
   if (has('Kesiswaan', 'Kepala Sekolah')) t.push('tatib');
@@ -10,6 +10,8 @@ const NOTIF_TABEL = () => { const t = ['rapat', 'hadirRapat', 'disposisi', 'pegR
 function hitungNotif() {
   const N = [], t = todayISO(), add = (id, tingkat, judul, ket, link, bidang) => N.push({ id, tingkat, judul, ket, link, bidang }), ada = k => S.d && k in S.d;
   const besok = isoLokal(new Date(Date.now() + 864e5));
+  if (ada('alur')) { live('alur').filter(giliranSaya).forEach(x => add('alur|' + x.id + '|' + x.tahap, 2, `Menunggu tindakan Anda: ${x.judul}`, `${x.jenis} · dari ${x.pengajuNama}`, 'alur', 'Pengajuan'));
+    live('alur').filter(x => x.pengaju === S.id && ['Revisi', 'Disetujui', 'Ditolak'].includes(x.status)).forEach(x => add('alurs|' + x.id + '|' + x.status, x.status === 'Revisi' ? 2 : 1, `Pengajuan Anda ${x.status.toLowerCase()}: ${x.judul}`, x.catatan || '', 'alur', 'Pengajuan')); }
   if (S.pinAwal) add('pin', 3, 'Ganti PIN awal', 'Demi keamanan, segera ganti PIN Anda.', 'akun', 'Akun');
   if (ada('rapat')) live('rapat').filter(r => (r.tanggal === t || r.tanggal === besok) && !isCetakRapat(r)).forEach(r => { if (!pesertaRapat(r).some(g => g.id === S.id)) return; const h = hadirRapat(r.id)[S.id];
     add('rapat|' + r.id, r.tanggal === t ? 3 : 2, `Rapat ${r.tanggal === t ? 'hari ini' : 'besok'}: ${r.acara || ''}`, `${r.mulai || ''} ${r.tempat || ''}${r.tanggal === t && !(h && h.status) ? ' · isi kehadiran dengan kode' : ''}`, 'rapat', 'Rapat'); });
