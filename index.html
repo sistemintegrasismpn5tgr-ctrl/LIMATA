@@ -3014,16 +3014,28 @@ function pkSiswa(el, t, w) {
 }
 /* slot mengajar guru pada tanggal itu, dari jadwal pelajaran */
 function slotGuru(gid, t) { const h = hariDari(t), W = baris_waktu(h); return jadwalAktif().filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }
-function guruBebas(t, jam, kecuali) { const h = hariDari(t), sibuk = new Set(jadwalAktif().filter(x => x.hari === h && String(x.jam) === String(jam)).map(x => x.guruId)), absen = new Set(agHari(t).map(x => x.guruId)), dipakai = new Set(pgHari(t).filter(x => String(x.jam) === String(jam)).map(x => x.penggantiId));
-  return guruKegiatan('pengganti').filter(g => g.id !== kecuali && !absen.has(g.id) && !sibuk.has(g.id)).map(g => ({ g, sudah: dipakai.has(g.id) })); }
 function pkGuru(el, t, w) {
-  const G = agHari(t).sort((a, b) => urutNama({ nama: userName(a.guruId) }, { nama: userName(b.guruId) })), PG = {}; pgHari(t).forEach(x => PG[x.rombelId + '|' + x.jam] = x);
-  const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), adaJadwal = jadwalAktif().length > 0, h = hariDari(t);
+  const G = agHari(t).sort((a, b) => urutNama({ nama: userName(a.guruId) }, { nama: userName(b.guruId) }));
+  const penggantiHari = pgHari(t), PG = {};
+  penggantiHari.forEach(x => PG[x.rombelId + '|' + x.jam] = x);
+  const jadwal = jadwalAktif(), h = hariDari(t), adaJadwal = jadwal.length > 0;
+  const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama]));
+  const absen = new Set(G.map(x => x.guruId)), perJam = new Map();
+  const calonHarian = w && G.length ? guruKegiatan('pengganti').filter(g => !absen.has(g.id)) : [];
+  function calonPengganti(jam) {
+    const k = String(jam);
+    if (!perJam.has(k)) {
+      const sibuk = new Set(jadwal.filter(x => x.hari === h && String(x.jam) === k).map(x => x.guruId));
+      const dipakai = new Set(penggantiHari.filter(x => String(x.jam) === k).map(x => x.penggantiId));
+      perJam.set(k, calonHarian.filter(g => !sibuk.has(g.id)).map(g => ({ g, sudah: dipakai.has(g.id) })));
+    }
+    return perJam.get(k);
+  }
   el.innerHTML = `${w ? `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><label class="f">Guru<select id="agG">${optHtml(guruList().filter(g => !G.some(x => x.guruId === g.id)).map(g => [g.id, g.nama]), '')}</select></label><label class="f">Keterangan<select id="agS">${optHtml(ST_GABS, 'Dinas Luar')}</select></label><label class="f">Catatan<input id="agK" placeholder="mis. rapat MGMP di Dinas" style="min-width:220px"></label><button class="btn pri" id="agGo" style="align-self:end">Catat tidak hadir</button></div>` : ''}
    ${adaJadwal ? '' : '<p class="note small">Jadwal pelajaran belum disusun, jadi jam mengajar guru tidak bisa ditampilkan. Susun dulu di menu Jadwal Pelajaran.</p>'}
    ${G.map(a => { const sl = slotGuru(a.guruId, t); return `<div class="card" style="--c:#fff;--cd:var(--line);margin-bottom:10px"><div class="row" style="justify-content:space-between"><div><b style="font-size:1.02rem">${esc(userName(a.guruId))}</b> <span class="tag ${a.status === 'Tanpa Keterangan' ? 'no' : 'wait'}">${esc(a.status)}</span><div class="small mut">${esc(a.ket || '')}${a.pencatat ? ' · dicatat ' + esc(a.pencatat) : ''}</div></div>${w ? `<button class="btn sm" data-agh="${a.id}">Hapus</button>` : ''}</div>
     ${sl.length ? `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Jam</th><th>Kelas</th><th>Mapel</th><th>Ada tugas?</th><th>Guru pengganti</th><th>Keterangan tugas</th></tr></thead><tbody>${sl.map(x => { const p = PG[x.rombelId + '|' + x.jam] || {}, ok = p.tugas === 'Ya' || p.penggantiId;
-      const calon = w ? guruBebas(t, x.jam, a.guruId) : [];
+      const calon = w ? calonPengganti(x.jam) : [];
       const penggantiLama = p.penggantiId && !calon.some(({ g }) => g.id === p.penggantiId);
       return `<tr${ok ? '' : ' style="background:#fdf3e7"'}><td class="small"><b>${x.jam}</b> · ${esc(x.w)}</td><td><b>${esc(rbN[x.rombelId] || '?')}</b></td><td>${esc(mapelOf(x.mapelId).nama || '')}</td>
       <td>${w ? `<select data-pt="${x.rombelId}|${x.jam}|${a.guruId}|${x.mapelId}" style="min-height:30px">${optHtml([['', '—'], ['Ya', 'Ada tugas'], ['Tidak', 'Tidak ada tugas']], p.tugas || '')}</select>` : esc(p.tugas === 'Ya' ? 'Ada tugas' : p.tugas === 'Tidak' ? 'Tidak ada' : '–')}</td>

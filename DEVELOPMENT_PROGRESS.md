@@ -96,3 +96,5 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - **Pusat Laporan** membuka rekap yang sudah tersedia dengan peran dan pengaturan menu yang berlaku. Cetak dan ekspor tetap berada di modul sumber.
 - Verifikasi lokal dengan data sintetis: build, uji integrasi pilihan dan navigasi laporan, 107 pemeriksaan regresi, 986 pemeriksaan hak akses, serta 14 pemeriksaan tambahan untuk simpan/batal konfigurasi dan daftar peserta rapat.
 - Titik lanjutan: pemisahan dataset resmi/aktual masih perlu dikerjakan. Cadangan & Skenario menyimpan salinan tugas, tugas tambahan, dan jadwal, tetapi belum mempunyai status verifikasi atau masa berlaku resmi. Saat menambah dataset resmi, pertahankan data aktif sebagai sumber lama dan uji pemisahan pembacaan SK, jadwal, dan penilaian sebelum migrasi.
+- Dasbor piket memakai kembali daftar calon guru pengganti untuk jam yang sama dalam satu tampilan. Status sedang mengajar, absen, dan penanda pengganti di kelas lain tetap diperhitungkan.
+- Uji Chromium 390 dan 1280 piksel memakai server tiruan: simpan pilihan keterlibatan dan buka rekap piket dari Pusat Laporan.
