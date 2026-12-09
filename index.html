@@ -5372,14 +5372,33 @@ const lwSemester = () => `${cfg('tp') || ''}|${cfg('sem') || ''}`;
 function lwData() { const [tp, sem] = lwSemester().split('|'); return live('lapWali').filter(x => x.tp === tp && x.sem === sem).map(x => { let d = {}; try { d = JSON.parse(x.data || '{}'); } catch (e) { } return Object.assign({ _r: x, kelas: x.kelas, catatanRapat: x.catatan || '' }, d); }).sort((a, b) => sortKelas(a.kelas, b.kelas)); }
 const lwAngkatan = k => (String(k).match(/^(VII|VIII|IX|\d+)/i) || [''])[0].toUpperCase().replace('VIII', '8').replace('VII', '7').replace('IX', '9');
 /* baris tabel (header → nilai) dari Google Form menjadi data kelas; mengambil jawaban terbaru per kelas */
-function lwDariBaris(H, R) { const d = { rapor: {} }; H.forEach((h, i) => { const v = R[i] == null ? '' : String(R[i]).trim(), hs = String(h).trim();
-    if (/^kelas$/i.test(hs)) d.kelas = v.toUpperCase().replace(/\s+/g, '');
-    else if (/^(timestamp|stempel waktu|cap waktu)/i.test(hs)) d.waktu = v;
-    else { const rap = LW_RAPOR.find(r => r[2].test(hs) && /status|\[/.test(hs)); if (rap && /\[/.test(hs)) { d.rapor[rap[0]] = v; return; }
-      const a = LW_ANGKA.find(x => x[1].test(hs)); if (a && /jumlah|mutasi/i.test(hs)) { d[a[0]] = lwN(v); return; }
-      const t = LW_TEKS.find(x => x[1].test(hs)); if (t && d[t[0]] == null) d[t[0]] = v; } });
-  return d; }
-function lwParse(aoa) { const H = aoa[0] || [], rows = aoa.slice(1).filter(r => r.some(c => String(c || '').trim())), per = {};
+function lwDariBaris(H, R) {
+  const d = { rapor: {} }, candidates = [], put = (key,v) => { if(v && !d[key]) d[key]=v; };
+  const num = {'l akhir':'akhirL','p akhir':'akhirP','l masuk':'masukL','p masuk':'masukP','l keluar':'keluarL','p keluar':'keluarP','l awal':'awalL','p awal':'awalP'};
+  const fields = {'wali kelas':'wali','keterangan mutasi':'catMutasi','kondisi akademik':'nilaiLengkap','kasus perlu keputusan rapat':'kasus','kendala utama':'kendala','usulan rapat':'usulan','kendala rapor':'raporKet','respons orang tua':'responsOrtu','kendala komunikasi':'kendalaKomunikasi','kebutuhan sarpras':'kebutuhanSarpras','rencana semester genap':'rencanaGenap','dukungan bidang':'dukunganBidang'};
+  H.forEach((h,i) => {
+    const v = R[i] == null ? '' : String(R[i]).trim(), hs = String(h).trim(), key=hs.toLowerCase().replace(/\s+/g,' ');
+    if (!v) return;
+    if (/^kelas(?:\s*[-–—]\s*wali kelas)?$/i.test(hs)) {
+      const m=v.match(/^\s*(?:kelas\s*)?(VIII|VII|IX|[789])\s*[.-]?\s*([A-J])(?=\s|$|[-–—:])/i);
+      if(m){const kelas=m[1].toUpperCase().replace('VIII','8').replace('VII','7').replace('IX','9')+m[2].toUpperCase(); candidates.push(kelas); const nama=v.slice(m[0].length).replace(/^\s*[-–—:]\s*/,'').trim();put('wali',nama);}
+      return;
+    }
+    if (/^(timestamp|stempel waktu|cap waktu)/i.test(hs)) {d.waktu=v;return;}
+    if(num[key]){d[num[key]]=lwN(v);return;}
+    if(fields[key]){put(fields[key],v);return;}
+    if(/^kondisi (kelas|sarana)\s*\[/i.test(hs)){const k=key.startsWith('kondisi kelas')?'kondisiKelas':'kondisiSarana';(d[k]||(d[k]={}))[hs.match(/\[(.*?)\]/)[1]]=v;return;}
+    if(/^kelengkapan rapor\s*\[nilai mapel\]/i.test(hs)){d.rapor.nilai=v;return;}
+    const rap=LW_RAPOR.find(r=>r[2].test(hs));if(rap&&/\[/.test(hs)){d.rapor[rap[0]]=v;return;}
+    const a=LW_ANGKA.find(x=>x[1].test(hs));if(a&&/jumlah|mutasi/i.test(hs)){d[a[0]]=lwN(v);return;}
+    const t=LW_TEKS.find(x=>x[1].test(hs));if(t)put(t[0],v);
+  });
+  const kelas=[...new Set(candidates)]; if(kelas.length===1)d.kelas=kelas[0];
+  if(d.rapor.koku&&!d.koku)d.koku=d.rapor.koku;
+  if(d.rapor.ekskul&&!d.ekskulRapor)d.ekskulRapor=d.rapor.ekskul;
+  return d;
+}
+function lwParse(aoa) { const H = aoa[0] || [], rows = aoa.slice(1).filter(r => r.some(c => String(c || '').trim())), per = Object.create(null);
   rows.forEach(r => { const d = lwDariBaris(H, r); if (d.kelas) per[d.kelas] = d; }); return Object.values(per); }
 let LW_TARIK = 0, LW_ST = '· diambil otomatis saat menu ini dibuka';
 const lwKelas = () => [...new Set([...kelasAll(), ...live('rombel').filter(r => r.tp === tpAktif() && !r.hapus).map(r => r.nama)])].filter(Boolean).sort(sortKelas);
@@ -5448,6 +5467,7 @@ function lwKelasHTML(d) { const R = d.rapor || {}, daftar = (k, l) => { const L 
   return `<div class="lw-judul"><h1>Kelas ${esc(d.kelas)}</h1><p>Wali kelas: ${esc(d.wali || '-')} · ${(d.akhirL || 0) + (d.akhirP || 0)} siswa (L ${d.akhirL || 0} · P ${d.akhirP || 0})${(d.masukL || d.masukP || d.keluarL || d.keluarP) ? ` · mutasi +${(d.masukL || 0) + (d.masukP || 0)} / −${(d.keluarL || 0) + (d.keluarP || 0)}` : ''}</p></div>
    <div class="lw-3">${daftar('absen', 'Ketidakhadiran tinggi')}${daftar('kktp', 'Belum mencapai KKTP')}${daftar('perhatian', 'Perlu perhatian khusus')}${daftar('kasus', 'Kasus khusus')}${daftar('prestasi', 'Prestasi')}
     <div class="lw-list"><h3>Kesiapan rapor</h3>${LW_RAPOR.map(([k, l]) => `<div class="small">${/sudah/i.test(R[k] || '') ? '✅' : '⬜'} ${l}</div>`).join('')}<div class="small" style="margin-top:4px">Nilai: <b>${esc(d.nilaiLengkap || '-')}</b>${d.mapelBelum ? ` (${esc(d.mapelBelum)})` : ''} · Kokurikuler: <b>${esc(d.koku || '-')}</b> · Ekskul: <b>${esc(d.ekskulRapor || '-')}</b></div></div></div>
+   ${d.kondisiKelas || d.kondisiSarana || d.kebutuhanSarpras || d.rencanaGenap || d.dukunganBidang || d.responsOrtu || d.kendalaKomunikasi || d.raporKet || d.catMutasi ? `<div class="lw-2"><div><h3>Kondisi kelas & komunikasi</h3>${Object.entries(d.kondisiKelas||{}).map(([k,v])=>`<div class="small"><b>${esc(k)}:</b> ${esc(v)}</div>`).join('')}${[['Respons orang tua',d.responsOrtu],['Kendala komunikasi',d.kendalaKomunikasi],['Mutasi',d.catMutasi],['Kendala rapor',d.raporKet]].filter(x=>x[1]).map(([k,v])=>`<div class="small"><b>${k}:</b> ${esc(v)}</div>`).join('')}</div><div><h3>Sarana & tindak lanjut</h3>${Object.entries(d.kondisiSarana||{}).map(([k,v])=>`<div class="small"><b>${esc(k)}:</b> ${esc(v)}</div>`).join('')}${[['Kebutuhan sarpras',d.kebutuhanSarpras],['Rencana semester genap',d.rencanaGenap],['Dukungan bidang',d.dukunganBidang]].filter(x=>x[1]).map(([k,v])=>`<div class="small"><b>${k}:</b> ${esc(v)}</div>`).join('')}</div></div>` : ''}
    ${d.positif || d.kendala || d.usulan ? `<p class="small" style="margin-top:6px">${d.positif ? `<b>Positif:</b> ${esc(d.positif)} ` : ''}${d.kendala ? `<br><b>Kendala:</b> ${esc(d.kendala)} ` : ''}${d.usulan ? `<br><b>Usulan:</b> ${esc(d.usulan)}` : ''}</p>` : ''}`; }
 function lwSlides() { const D = lwData(), S1 = [], ang = [...new Set(D.map(d => lwAngkatan(d.kelas)))].sort();
   S1.push({ judul: 'Sekolah', html: lwRingkasHTML(`Kondisi ${cfg('sekolah') || 'Sekolah'}`, `Laporan wali kelas · semester ${cfg('sem') || ''} ${cfg('tp') || ''} · ${D.length} dari ${lwKelas().length || D.length} kelas melapor`, D, false) });
