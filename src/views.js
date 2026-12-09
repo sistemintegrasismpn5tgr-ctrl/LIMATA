@@ -61,6 +61,7 @@ const MENU = [
   { k: 'b-bos', t: 'BOS', r: ['Bendahara', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Pimpinan & sistem' },
   { k: 'sistem', t: 'Tahun Pelajaran & Pemeliharaan', r: ['Admin Sistem', 'Kesiswaan', 'Kurikulum', 'TU', 'Kepala Sekolah'] },
+  { k: 'menu-atur', t: 'Menu & Hak Akses', r: ['Admin Sistem', 'Kepala Sekolah'] },
   { k: 'admin-center', t: 'Admin Control Center', r: ['Admin Sistem'] },
   { k: 'development', t: 'LIMATA Development Center', r: ['Admin Sistem'], kunci: 1 },
   { k: 'setuju', t: 'Persetujuan Peran', r: ['Kepala Sekolah', 'Admin Sistem'] },
@@ -70,12 +71,19 @@ const MENU = [
 ];
 const VIEWS = {};
 let cur = 'beranda';
-const lihatMenu = m => m.kunci ? has(...m.r) : isAdmin() || has(...m.r);
+/* Dynamic Menu Builder: config 'menuAtur' = { sembunyi:[k], label:{k:teks}, peran:{k:[peran]}, urut:{k:angka} }.
+   Hanya mengatur tampilan menu; hak baca/tulis data tetap diperiksa server. Menu terkunci (kunci) tidak bisa dibuka untuk peran lain. */
+const menuAtur = () => { try { return JSON.parse(cfg('menuAtur') || '{}') || {}; } catch (e) { return {}; } };
+const rMenu = m => { const o = (menuAtur().peran || {})[m.k]; return Array.isArray(o) && o.length && !m.kunci ? o : m.r; };
+const lihatMenu = m => { const A = menuAtur(); if ((A.sembunyi || []).includes(m.k) && !isAdmin()) return false; const r = rMenu(m); return m.kunci ? has(...r) : isAdmin() || has(...r); };
+const judulMenu = m => (menuAtur().label || {})[m.k] || m.t;
+function menuTampil() { const U = menuAtur().urut || {}, out = []; let blok = []; const flush = () => { blok.map((m, i) => [m, U[m.k] ?? i]).sort((a, b) => a[1] - b[1]).forEach(x => out.push(x[0])); blok = []; };
+  MENU.forEach(m => { if (m.sep) { flush(); out.push(m); } else blok.push(m); }); flush(); return out; }
 const boleh = k => k === 'beranda' || MENU.some(m => m.k === k && lihatMenu(m));
 function startApp() {
   $('#login').hidden = true; $('#app').hidden = false;
   let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
-  MENU.forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${m.t}</a>`; });
+  menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${esc(judulMenu(m))}</a>`; });
   $('#nav').innerHTML = html;
   pasangCari(); pasangLonceng();
   $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Lihat sebagai<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;

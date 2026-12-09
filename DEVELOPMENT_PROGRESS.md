@@ -35,6 +35,11 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Tabel sumber dimuat di latar 1,5 detik setelah aplikasi tampil (lazy) sehingga tidak memperlambat pembukaan.
 - Perbaikan: tanggal lokal (WIB) untuk hitung hari kerja cuti, perkiraan KGB/pensiun, bulan sebelumnya, dan tanggal +7 hari (sebelumnya bisa bergeser 1 hari karena konversi UTC).
 
+### Tahap 5 — Dynamic Menu Builder & matriks hak akses ✅
+- Config `menuAtur` {sembunyi, label, peran, urut}: ubah nama, urutan (per kelompok), sembunyikan, dan peran yang melihat menu (`#menu-atur`, Admin/KS). Menu rahasia (kunci) tidak bisa dibuka ke peran lain; rute yang disembunyikan ikut tertutup.
+- Hanya tampilan — hak baca/tulis data tetap di server (TULIS + penyaringan ambil_).
+- Matriks hak akses: tabel × peran (tulis) + catatan baca khusus server; ringkasan per peran (menu terlihat & data yang boleh ditulis); unduh Excel (tulis data & lihat menu).
+
 ## Sesi 9 Des 2026 — Tata Usaha (instruksi lanjutan)
 
 ### Selesai (kode tersimpan & teruji E2E dengan data fiktif)

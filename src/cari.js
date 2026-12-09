@@ -82,6 +82,8 @@ const CARI_BAGIAN = [
   ['dapodik-op', null, null, 'Operator Dapodik', 'cek data nisn nip ganda perbaikan'],
   ['persuratan', null, null, 'Persuratan & pengarsipan', 'nomor surat register arsip'],
   ['template', null, null, 'Template dokumen', 'format surat kop draf'],
+  ['menu-atur', 'maTab', 'menu', 'Penyusun menu', 'atur menu sembunyikan urutan nama menu'],
+  ['menu-atur', 'maTab', 'matriks', 'Matriks hak akses', 'izin peran akses rbac'],
   ['dokumen', null, null, 'Document Center', 'arsip digital pdf scan unggah berkas drive'],
   ['kepeg-saya', null, null, 'Kepegawaian saya', 'ajukan cuti rekap hadir slip'],
   ['surat-tu', null, null, 'Register Surat TU', 'agenda surat masuk keluar buku agenda'],
