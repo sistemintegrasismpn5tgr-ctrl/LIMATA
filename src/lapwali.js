@@ -93,16 +93,52 @@ function lwSlides() { const D = lwData(), S1 = [], ang = [...new Set(D.map(d => 
     L.forEach(d => S1.push({ judul: d.kelas, kelas: d.kelas, html: lwKelasHTML(d) })); });
   S1.push({ judul: 'Catatan', html: `<div class="lw-judul"><h1>Catatan rapat</h1><p>Rangkuman tindak lanjut per kelas</p></div><table class="lw-t"><tbody>${D.map(d => `<tr><td style="width:70px"><b>${esc(d.kelas)}</b></td><td style="white-space:pre-wrap;text-align:left">${esc(d.catatanRapat || '–')}</td></tr>`).join('')}</tbody></table>` });
   return S1; }
+/* Morph berbasis FLIP: kartu yang sama bergerak dari posisi sebelumnya, konten baru masuk halus. */
+function lwMorphNodes(root) {
+  const map = new Map(), slide = root.querySelector('.lw-slide');
+  if (!slide) return map;
+  const add = (key, el) => { if (el) map.set(key, el); };
+  add('judul', slide.querySelector('.lw-judul'));
+  const keys = ['siswa','mutasi','absen','kktp','perhatian','kasus','prestasi'];
+  slide.querySelectorAll('.lw-kartu .lw-k').forEach((el, n) => add(keys[n], el));
+  const listKeys = ['absen','kktp','perhatian','kasus','prestasi','rapor'];
+  slide.querySelectorAll('.lw-3 .lw-list').forEach((el, n) => add(listKeys[n], el));
+  return map;
+}
+function lwMorphSnapshot(root) {
+  const map = new Map();
+  lwMorphNodes(root).forEach((el, key) => map.set(key, el.getBoundingClientRect()));
+  return map;
+}
+function lwMorphPlay(root, before) {
+  if (!before.size || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  const timing = { duration: 430, easing: 'cubic-bezier(.22,.8,.25,1)' };
+  lwMorphNodes(root).forEach((el, key) => {
+    if (typeof el.animate !== 'function') return;
+    const a = before.get(key), b = el.getBoundingClientRect();
+    if (!a || !a.width || !a.height || !b.width || !b.height) {
+      el.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}], timing); return;
+    }
+    const sx = Math.max(.65, Math.min(1.45, a.width / b.width)), sy = Math.max(.65, Math.min(1.45, a.height / b.height));
+    el.animate([{transformOrigin:'top left',transform:'translate('+(a.left-b.left)+'px,'+(a.top-b.top)+'px) scale('+sx+','+sy+')',opacity:.78},{transformOrigin:'top left',transform:'none',opacity:1}], timing);
+  });
+  root.querySelectorAll('.lw-slide .lw-2, .lw-slide > .lw-t, .lw-slide > p').forEach(el => {
+    if (typeof el.animate === 'function') el.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}], timing);
+  });
+}
 /* ---------- mode presentasi layar penuh ---------- */
 function lwPresentasi(mulai) {
   let S1 = lwSlides(), i = Math.max(0, Math.min(mulai || 0, S1.length - 1));
   const p = document.createElement('div'); p.id = 'lwP'; p.className = 'lw-pres'; document.body.append(p);
   const bisaCatat = has('Kurikulum', 'Kepala Sekolah');
-  const tampil = () => { S1 = lwSlides(); const s = S1[i], d = s.kelas ? lwData().find(x => x.kelas === s.kelas) : null;
-    p.innerHTML = `<div class="lw-top"><select id="lwLompat">${S1.map((x, j) => `<option value="${j}" ${j === i ? 'selected' : ''}>${j + 1}. ${esc(x.judul)}</option>`).join('')}</select><span>${i + 1} / ${S1.length}</span><button class="btn sm" id="lwFs">Layar penuh</button><button class="btn sm" id="lwTutup">Tutup ✕</button></div>
+  p.innerHTML = '<header class="lw-brand"><img src="assets/logo-kota.png" alt="Lambang Kota Tangerang"><img src="assets/logo-smpn5.png" alt="Logo SMP Negeri 5 Tangerang"><div><strong>SMP Negeri 5 Tangerang</strong><span>Rapat evaluasi · Laporan wali kelas</span></div></header><div class="lw-stage"></div>';
+  const stage = p.querySelector('.lw-stage');
+  const tampil = () => { const old = p.querySelector('#lwC'); if (old) old.blur(); const before = lwMorphSnapshot(stage); S1 = lwSlides(); const s = S1[i], d = s.kelas ? lwData().find(x => x.kelas === s.kelas) : null;
+    stage.innerHTML = `<div class="lw-top"><select id="lwLompat">${S1.map((x, j) => `<option value="${j}" ${j === i ? 'selected' : ''}>${j + 1}. ${esc(x.judul)}</option>`).join('')}</select><span>${i + 1} / ${S1.length}</span><button class="btn sm" id="lwFs">Layar penuh</button><button class="btn sm" id="lwTutup">Tutup ✕</button></div>
      <div class="lw-slide">${s.html}</div>
      ${d ? `<div class="lw-cat"><label><b>Catatan rapat kelas ${esc(d.kelas)}</b> ${bisaCatat ? '<span class="small mut">(tersimpan otomatis)</span>' : ''}</label><textarea id="lwC" rows="3" ${bisaCatat ? '' : 'disabled'} placeholder="Ketik keputusan / tindak lanjut untuk kelas ini…">${esc(d.catatanRapat || '')}</textarea></div>` : ''}
      <div class="lw-nav"><button class="btn" id="lwPrev" ${i ? '' : 'disabled'}>‹ Sebelumnya</button><button class="btn pri" id="lwNext" ${i < S1.length - 1 ? '' : 'disabled'}>Berikutnya ›</button></div>`;
+    p.scrollTop = 0; lwMorphPlay(stage, before);
     $('#lwPrev').onclick = () => { i--; tampil(); }; $('#lwNext').onclick = () => { i++; tampil(); }; $('#lwLompat').onchange = e => { i = +e.target.value; tampil(); };
     $('#lwTutup').onclick = tutup; $('#lwFs').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : p.requestFullscreen()).catch(() => { }); };
     const c = $('#lwC'); if (c && bisaCatat) { let tm; const simpan = () => { const r = d._r; simpanBaris('lapWali', [Object.assign({}, r, { catatan: c.value })], 'catatan rapat ' + d.kelas); r.catatan = c.value; };
