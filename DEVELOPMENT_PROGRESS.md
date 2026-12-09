@@ -25,6 +25,10 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Menu **Document Center** (`#dokumen`): klasifikasi, pencarian, riwayat versi, buka/unduh, ubah, hapus. Terintegrasi dengan Kepegawaian (unggah per jenis dokumen → checklist otomatis tercentang) & Kepegawaian Saya (pegawai mengunggah berkasnya sendiri).
 - **Aktivasi**: kode memanggil Drive secara tidak langsung (`drive_()`) supaya izin Drive tidak mendadak diwajibkan pada seluruh aplikasi saat deploy otomatis. Untuk mengaktifkan: dilakukan bersama pemilik akun sekolah (lihat "Aktivasi Document Center" di README) — sampai itu dilakukan, hanya unggah/buka dokumen yang menampilkan pesan "belum diaktifkan".
 
+### Tahap 3 — Template dengan susunan kolom dinamis ✅
+- Template bertipe tabel (`tabel:1`) punya `kolom` [{l judul, f isi, w lebar mm, a rata}] dan daftar `field` yang boleh dipilih. Editor: ubah judul/isi/lebar/rata, naik-turun, tambah, hapus; pratinjau; simpan versi (DRAF/Resmi).
+- `tabelDinamis(kode, rows)` + `cetakTabelTpl` dipakai Daftar Nominatif, Register Penyerahan Ijazah, Register Legalisasi (format lama jadi bawaan).
+
 ## Sesi 9 Des 2026 — Tata Usaha (instruksi lanjutan)
 
 ### Selesai (kode tersimpan & teruji E2E dengan data fiktif)
@@ -43,7 +47,7 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 
 ### Belum / lanjutan berikutnya
 - Format resmi dokumen (surat tugas, SKUMPTK, SKL, dll.) masih DRAF — tinggal diubah di menu Template bila sekolah memberi format.
-- Kolom "Susunan kolom" template untuk dokumen tabel (daftar hadir, laporan) masih tetap di kode; template mengatur teks/kertas/huruf/penandatangan.
+- Susunan kolom dinamis baru diterapkan pada 3 dokumen tabel TU; dokumen tabel lain (daftar hadir pegawai berformat khusus, laporan gaji) masih tetap di kode.
 - Nomor surat di Layanan TU lama kini juga diambil terpusat di server (nomor manual yang diketik sendiri tetap dicatat apa adanya, server menolak nomor ganda).
 - Uji perangkat seluler menyeluruh untuk menu TU baru (tata letak dasar responsif sudah ikut gaya lama).
 - Gerbang launching di `docs/PETA-KELAYAKAN.md` masih terbuka.
