@@ -23,7 +23,7 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Aksi `unggahDokumen` (PDF/JPG/PNG/WEBP/DOCX/XLSX, maks 8 MB, versi via `induk`), `ubahDokumen` (judul, kategori, klasifikasi, akses, hapus lunak), `bukaDokumen` (tercatat di log).
 - Akses: `pribadi` (pengunggah & pegawai ybs.), `semua`, `peran:<daftar>`; kategori Keuangan hanya KS/Bendahara; Admin tidak otomatis membuka dokumen pribadi.
 - Menu **Document Center** (`#dokumen`): klasifikasi, pencarian, riwayat versi, buka/unduh, ubah, hapus. Terintegrasi dengan Kepegawaian (unggah per jenis dokumen → checklist otomatis tercentang) & Kepegawaian Saya (pegawai mengunggah berkasnya sendiri).
-- **Aktivasi**: kode memanggil Drive secara tidak langsung (`drive_()`) supaya izin Drive tidak mendadak diwajibkan pada seluruh aplikasi saat deploy otomatis. Untuk mengaktifkan: pemilik akun sekolah menambahkan izin Drive (lihat bagian "Aktivasi Document Center" di README) — sampai itu dilakukan, hanya unggah/buka dokumen yang menampilkan pesan "belum diaktifkan".
+- **Aktivasi**: kode memanggil Drive secara tidak langsung (`drive_()`) supaya izin Drive tidak mendadak diwajibkan pada seluruh aplikasi saat deploy otomatis. Untuk mengaktifkan: dilakukan bersama pemilik akun sekolah (lihat "Aktivasi Document Center" di README) — sampai itu dilakukan, hanya unggah/buka dokumen yang menampilkan pesan "belum diaktifkan".
 
 ## Sesi 9 Des 2026 — Tata Usaha (instruksi lanjutan)
 
