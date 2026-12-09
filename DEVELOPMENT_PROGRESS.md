@@ -23,7 +23,7 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Aksi `unggahDokumen` (PDF/JPG/PNG/WEBP/DOCX/XLSX, maks 8 MB, versi via `induk`), `ubahDokumen` (judul, kategori, klasifikasi, akses, hapus lunak), `bukaDokumen` (tercatat di log).
 - Akses: `pribadi` (pengunggah & pegawai ybs.), `semua`, `peran:<daftar>`; kategori Keuangan hanya KS/Bendahara; Admin tidak otomatis membuka dokumen pribadi.
 - Menu **Document Center** (`#dokumen`): klasifikasi, pencarian, riwayat versi, buka/unduh, ubah, hapus. Terintegrasi dengan Kepegawaian (unggah per jenis dokumen → checklist otomatis tercentang) & Kepegawaian Saya (pegawai mengunggah berkasnya sendiri).
-- **Aktivasi**: kode memanggil Drive secara tidak langsung (`drive_()`) supaya izin Drive tidak mendadak diwajibkan pada seluruh aplikasi saat deploy otomatis. Untuk mengaktifkan: dilakukan bersama pemilik akun sekolah (lihat "Aktivasi Document Center" di README) — sampai itu dilakukan, hanya unggah/buka dokumen yang menampilkan pesan "belum diaktifkan".
+- **Aktivasi**: 9 Des 2026 `setup` memanggil Drive langsung; pemilik akun menjalankan `setup` → Izinkan.
 
 ### Tahap 3 — Template dengan susunan kolom dinamis ✅
 - Template bertipe tabel (`tabel:1`) punya `kolom` [{l judul, f isi, w lebar mm, a rata}] dan daftar `field` yang boleh dipilih. Editor: ubah judul/isi/lebar/rata, naik-turun, tambah, hapus; pratinjau; simpan versi (DRAF/Resmi).

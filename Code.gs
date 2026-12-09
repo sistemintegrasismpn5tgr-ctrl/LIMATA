@@ -155,6 +155,8 @@ function setup() {
   Object.keys(TABLES).concat(['users']).forEach(function (n) { sheet_(n); });
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty('PIN_ADMIN')) props.setProperty('PIN_ADMIN', '123456');
+  /* Aktivasi Document Center: memanggil Drive langsung agar izin Google Drive diminta saat setup dijalankan pemilik akun */
+  try { DriveApp.getRootFolder(); folderDok_('Backup'); } catch (e) { Logger.log('Drive belum diizinkan: ' + e.message); }
 }
 
 function doGet(e) { const p = (e && e.parameter) || {}; return p.action === 'daftarNama' ? handle_({action:'daftarNama'}) : out_({ok:false,error:'Gunakan POST untuk permintaan terautentikasi'}); }
