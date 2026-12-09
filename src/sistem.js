@@ -1,11 +1,11 @@
 /* ===== PEMELIHARAAN: kenaikan kelas & TP baru, arsip, backup, keamanan ===== */
 const tpBerikut = tp => { const m = String(tp).match(/(\d{4})\D+(\d{4})/); return m ? `${+m[1] + 1}/${+m[2] + 1}` : tp; };
 VIEWS.sistem = el => {
-  const TAB = [['naik', 'Kenaikan kelas & TP baru'], ['backup', 'Backup data'], ...(isAdmin() ? [['arsip', 'Arsip data lama'], ['aman', 'Keamanan & riwayat masuk']] : [])];
+  const TAB = [['naik', 'Kenaikan kelas & TP baru'], ['backup', 'Backup data'], ...(isAdmin() ? [['pulih', 'Pemulihan data'], ['arsip', 'Arsip data lama'], ['aman', 'Keamanan & riwayat masuk']] : []), ...(isAdmin() || has('Kepala Sekolah') ? [['sehat', 'Kesehatan sistem']] : [])];
   let tab = LS.get('syTab', 'naik'); if (!TAB.some(t => t[0] === tab)) tab = 'naik';
   el.innerHTML = `<div class="sheet"><span class="pill">Tahun pelajaran & pemeliharaan</span><div class="chips" id="syT" style="margin:10px 0 12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="syB"></div></div>`;
   $('#syT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('syTab', b.dataset.k); render(); } };
-  ({ naik: syNaik, backup: syBackup, arsip: syArsip, aman: syAman })[tab]($('#syB'));
+  ({ naik: syNaik, backup: syBackup, arsip: syArsip, aman: syAman, pulih: syPulih, sehat: sySehat })[tab]($('#syB'));
 };
 function syNaik(el) {
   const w = can('siswa') && can('rombel') && can('anggota'), tp = tpAktif(), tb = tpBerikut(tp), rb = rombelTP(), map = kelasMap();
@@ -41,9 +41,10 @@ function syBackup(el) {
   const t = LS.get('backupTerakhir', ''), hari = t ? Math.round((new Date(todayISO()) - new Date(t)) / 864e5) : null, tabel = Object.keys(S.d || {}).filter(k => Array.isArray(S.d[k]) && S.d[k].length);
   el.innerHTML = `<p class="small">Unduh semua data yang bisa diakses akun ini (${tabel.length} tabel, ${tabel.reduce((a, k) => a + S.d[k].length, 0).toLocaleString('id-ID')} baris) ke satu file Excel, satu lembar per tabel. Data rahasia hanya ikut bila akun Anda memang berhak membacanya (isi catatan BK hanya konselor pemilik; kas hanya peran kas/Kepala Sekolah).</p>
    <p>${t ? `Backup terakhir dari perangkat ini: <b>${tgl2(t)}</b> (${hari} hari lalu).` : 'Belum pernah backup dari perangkat ini.'} ${hari == null || hari > 7 ? '<span class="tag wait">Disarankan backup sekarang</span>' : ''}</p>
-   <button class="btn pri" id="buGo">Unduh backup (Excel)</button>
+   <div class="btns"><button class="btn pri" id="buGo">Unduh backup (Excel)</button>${isAdmin() ? '<button class="btn" id="buSv">Buat salinan Google Sheet di Drive (server)</button>' : ''}</div>
    <p class="small mut" style="margin-top:10px">Data utama tetap tersimpan di Google Sheet sekolah. Untuk cadangan lengkap tingkat server, Admin juga bisa membuat salinan Google Sheet (File → Buat salinan) secara berkala.</p>`;
   $('#buGo').onclick = backupSemua;
+  $('#buSv') && ($('#buSv').onclick = async () => { $('#buSv').disabled = true; try { const r = await api('backupServer'); if (!r.ok) throw Error(r.error); toast('Salinan dibuat: ' + r.nama, true); } catch (e) { toast(e.message); } $('#buSv').disabled = false; });
 }
 function syArsip(el) {
   const tp = tpAktif(), m = String(tp).match(/(\d{4})/), batas0 = m ? `${m[1]}-07-01` : todayISO(), T = { presensi: 'Kehadiran siswa (piket)', absenGuru: 'Guru tidak hadir', pengganti: 'Guru pengganti', jurnal: 'Jurnal mengajar', presMapel: 'Presensi per mapel', tatib: 'Tata tertib', kunjungan: 'Kunjungan perpustakaan', jurnalLab: 'Jurnal lab', presEks: 'Presensi ekskul', log: 'Log aktivitas' };
@@ -64,3 +65,35 @@ async function syAman(el) {
   try { const r = await api('log', { aksi: 'masuk', jumlah: 100 }); if (!r.ok) throw Error(r.error); const L = r.log.filter(x => x.aksi === 'masuk').slice(0, 100);
     $('#amL').innerHTML = `<div class="scroll" style="max-height:50vh"><table><thead><tr><th>Waktu</th><th>Nama</th><th>Perangkat</th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(x.waktu)}</td><td>${esc(x.oleh)}</td><td class="small mut">${esc(/Android|iPhone|iPad/.test(x.ket) ? 'HP/tablet' : /Windows/.test(x.ket) ? 'Windows' : /Mac/.test(x.ket) ? 'Mac' : x.ket.slice(0, 40))}</td></tr>`).join('') || '<tr><td colspan="3">Belum ada.</td></tr>'}</tbody></table></div>`; } catch (e) { $('#amL').textContent = 'Gagal memuat: ' + e.message; }
 }
+
+/* ===== Pemulihan dari file backup Excel: simulasi dulu (tanpa menyimpan), lalu pulihkan per tabel ===== */
+function syPulih(el) {
+  el.innerHTML = `<p class="small">Pulihkan data dari file <b>Backup LIMATA (Excel)</b>. Langkah aman: pilih file → <b>Simulasi</b> menampilkan berapa baris baru/berubah/sama per tabel tanpa menyimpan apa pun → centang tabel → <b>Pulihkan</b>. Baris dicocokkan per ID dan digabung (tidak menghapus data yang lebih baru). Aturan hak akses server tetap berlaku.</p>
+   <input type="file" id="plF" accept=".xlsx"><button class="btn" id="plSim" style="margin-left:6px">Simulasi</button><div id="plH" style="margin-top:10px"></div>`;
+  let WB = null; $('#plF').onchange = async e => { const f = e.target.files[0]; if (!f) return; WB = XLSX.read(await f.arrayBuffer(), { type: 'array' }); toast(`${WB.SheetNames.length} lembar terbaca`); };
+  $('#plSim').onclick = async () => { if (!WB) { toast('Pilih file backup'); return; } $('#plH').textContent = 'Memuat data saat ini…'; try { await muatSemua(); } catch (e) { $('#plH').textContent = 'Gagal memuat data: ' + e.message; return; }
+    const peta = Object.fromEntries(Object.keys(TULIS).map(t => [shName(t), t])), H = [];
+    WB.SheetNames.forEach(n => { const t = peta[n]; if (!t) return; const rows = XLSX.utils.sheet_to_json(WB.Sheets[n], { defval: '', raw: false }).filter(r => r.id), kini = Object.fromEntries((S.d[t] || []).map(r => [r.id, r]));
+      let baru = 0, ubah = 0, sama = 0; rows.forEach(r => { const k = kini[r.id]; if (!k) baru++; else if (Object.keys(r).some(c => !/^(diubah|oleh|dibuat|pembuat|versi)$/i.test(c) && String(k[c] ?? '') !== String(r[c] ?? ''))) ubah++; else sama++; });
+      H.push({ t, rows, baru, ubah, sama, boleh: can(t) }); });
+    $('#plH').innerHTML = `<table><thead><tr><th></th><th>Tabel</th><th>Baris di file</th><th>Baru</th><th>Berbeda</th><th>Sama</th><th>Hak tulis</th></tr></thead><tbody>${H.map((h, i) => `<tr><td><input type="checkbox" data-pl="${i}" ${h.boleh && (h.baru || h.ubah) ? '' : 'disabled'}></td><td><b>${esc(h.t)}</b></td><td>${h.rows.length}</td><td>${h.baru}</td><td>${h.ubah}</td><td>${h.sama}</td><td>${h.boleh ? '✓' : '<span class="mut">tidak</span>'}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">Tidak ada lembar yang cocok dengan tabel LIMATA.</td></tr>'}</tbody></table>
+     <p class="small mut">Ini simulasi — belum ada yang disimpan.</p><button class="btn pri" id="plGo">Pulihkan tabel tercentang</button>`;
+    $('#plGo').onclick = async () => { const pilih = $$('[data-pl]:checked').map(c => H[+c.dataset.pl]); if (!pilih.length) { toast('Centang tabel'); return; }
+      if (!await ask('Pulihkan data?', `${pilih.map(h => `${h.t}: ${h.baru} baru, ${h.ubah} diganti`).join('; ')}. Perubahan bisa dibatalkan dengan Urungkan selama belum muat ulang.`, 'Pulihkan')) return;
+      pilih.forEach(h => { const kini = Object.fromEntries((S.d[h.t] || []).map(r => [r.id, r])); const rows = h.rows.filter(r => !kini[r.id] || Object.keys(r).some(c => String(kini[r.id][c] ?? '') !== String(r[c] ?? ''))); for (let i = 0; i < rows.length; i += 300) upsertLocal(h.t, rows.slice(i, i + 300), { undoLabel: 'pulihkan ' + h.t }); });
+      render(); toast('Pemulihan dikirim ke server', true); }; };
+}
+/* ===== Kesehatan sistem: kapasitas Sheet, cache, aktivitas, antrean perangkat ===== */
+function sySehat(el) {
+  el.innerHTML = '<p class="mut">Memeriksa…</p>';
+  const t0 = performance.now();
+  api('kesehatan').then(r => { if (!r.ok) throw Error(r.error); const ms = Math.round(performance.now() - t0), pSel = r.sel / r.batasSel * 100, besar = r.tabel.slice().sort((a, b) => b.baris - a.baris).slice(0, 12);
+    const kartu = (l, v, ok) => `<div class="stat"><b style="color:${ok ? 'inherit' : 'var(--bad)'}">${v}</b><span>${l}</span></div>`;
+    el.innerHTML = `<div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">${kartu('waktu respons server', ms + ' ms', ms < 6000)}${kartu('kapasitas sel Sheet terpakai', pSel.toFixed(1) + '%', pSel < 70)}${kartu('cache server', r.cache ? 'aktif' : 'mati', r.cache)}${kartu('Document Center', r.docAktif ? 'aktif' : 'belum diaktifkan', true)}${kartu('aktivitas hari ini', r.aksiHariIni, true)}${kartu('masuk hari ini', r.masukHariIni, true)}${kartu('akun terkunci/percobaan gagal', r.akunTerkunci, r.akunTerkunci < 5)}${kartu('antrean belum terkirim (perangkat ini)', pending(), !pending())}${kartu('baris log', r.logBaris.toLocaleString('id-ID'), r.logBaris < 50000)}</div>
+     ${pSel > 70 ? '<p class="note" style="margin-top:8px">Kapasitas Google Sheet mendekati batas 10 juta sel. Jalankan <b>Arsip data lama</b>.</p>' : ''}${r.logBaris > 50000 ? '<p class="note">Log aktivitas sangat besar; pertimbangkan mengarsipkan lembar log.</p>' : ''}
+     <h3 style="margin:12px 0 4px">Tabel terbesar</h3><table class="small"><thead><tr><th>Lembar</th><th>Baris</th><th>Kolom</th><th>Sel terpakai</th></tr></thead><tbody>${besar.map(x => `<tr><td>${esc(x.nama)}</td><td>${x.baris.toLocaleString('id-ID')}</td><td>${x.kolom}</td><td>${x.sel.toLocaleString('id-ID')}</td></tr>`).join('')}</tbody></table>
+     <p class="small mut" style="margin-top:6px">Diperiksa ${esc(r.waktu)} · ${r.tabel.length} lembar. Kuota gratis Apps Script: ±6 menit per eksekusi, ±90 menit pemicu/hari; LIMATA tidak memakai pemicu terjadwal.</p><button class="btn sm" id="ksU">Periksa ulang</button>`;
+    $('#ksU').onclick = () => sySehat(el);
+  }).catch(e => { el.innerHTML = `<p class="note">Gagal memeriksa: ${esc(e.message || e)}</p>`; });
+}
+

@@ -284,6 +284,19 @@ function handle_(p) {
         catat_(siapa.nama, 'batalkan pengajuan peran', p.id);
         return out_({ ok: true });
       }
+      case 'kesehatan': {
+        if (!admin && !punya('Kepala Sekolah')) throw new Error('Hanya Admin Sistem atau Kepala Sekolah');
+        const ss = ss_(), sheets = ss.getSheets(), tabel = sheets.map(function (sh) { return { nama: sh.getName(), baris: Math.max(0, sh.getLastRow() - 1), kolom: sh.getLastColumn(), sel: sh.getMaxRows() * sh.getMaxColumns() }; });
+        const sel = tabel.reduce(function (s, x) { return s + x.sel; }, 0), c = cache_(); let cacheOk = false; try { if (c) { c.put('cek', '1', 30); cacheOk = c.get('cek') === '1'; } } catch (e) { }
+        const pr = PropertiesService.getScriptProperties().getProperties(), kunci = Object.keys(pr).filter(function (k) { return /^gagal|^kunci/.test(k); }).length;
+        const log = baca_('log'), hari = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), log24 = log.filter(function (x) { return String(x.waktu).slice(0, 10) === hari; });
+        return out_({ ok: true, waktu: waktu_(), sel: sel, batasSel: 10000000, tabel: tabel, cache: cacheOk, akunTerkunci: kunci, aksiHariIni: log24.length, masukHariIni: log24.filter(function (x) { return x.aksi === 'masuk'; }).length, logBaris: log.length, versiData: CACHE_V, docAktif: dokAktif_() });
+      }
+      case 'backupServer': {
+        if (!admin) throw new Error('Hanya Admin Sistem');
+        const hasil = dokCoba_(function () { const ss = ss_(), nama = 'LIMATA Backup ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH.mm'), f = drive_().getFileById(ss.getId()).makeCopy(nama, folderDok_('Backup')); return { nama: nama, id: f.getId() }; });
+        catat_(siapa.nama, 'backup server', hasil.nama); return out_({ ok: true, nama: hasil.nama });
+      }
       case 'unggahDokumen': { const row = dokCoba_(function () { return unggahDok_(p, siapa); }); catat_(siapa.nama, 'unggah dokumen', row.judul + ' v' + row.versi); delete row.fileId; return out_({ ok: true, dok: row }); }
       case 'bukaDokumen': {
         const x = baca_('dokumen').filter(function (r) { return r.id === p.id && r.hapus !== '1'; })[0];
@@ -649,6 +662,7 @@ function validasiAlur_(rows, siapa) {
 /* ===== Document Center =====
    Akses Google Drive sengaja dipanggil tidak langsung agar izin Drive tidak langsung diwajibkan pada seluruh aplikasi.
    Aktivasi sekali oleh pemilik skrip (lihat DEVELOPMENT_PROGRESS.md): sampai diaktifkan, hanya fitur dokumen yang menolak. */
+function dokAktif_() { try { drive_().getRootFolder(); return true; } catch (e) { return false; } }
 function drive_() { const d = globalThis['Drive' + 'App']; if (!d) throw new Error('Document Center belum diaktifkan'); return d; }
 function dokCoba_(f) { try { return f(); } catch (e) { if (/permission|izin|authoriz|otoris|Drive|tidak memiliki/i.test(String(e && e.message))) throw new Error('Document Center belum diaktifkan: pemilik akun sekolah perlu memberi izin Google Drive satu kali (lihat panduan Admin).'); throw e; } }
 const KAT_DOK = ['Kepegawaian', 'Kesiswaan', 'Kurikulum', 'Persuratan', 'Keuangan', 'Sarpras', 'Humas', 'Rapat & notulen', 'SK & peraturan', 'SOP & panduan', 'Lainnya'];

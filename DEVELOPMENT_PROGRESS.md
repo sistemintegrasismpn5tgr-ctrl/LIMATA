@@ -45,6 +45,12 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Jenis bawaan: pengadaan/perbaikan barang (Sarpras→Bendahara→KS), izin kegiatan siswa, permohonan surat, usulan program, perbaikan data; jenis & tahapan bisa diatur (config `alurJenis`).
 - Menu **Pengajuan & Persetujuan** (`#alur`): Perlu tindakan saya (+ tautan tindakan menunggu di modul lain: cuti, gaji, surat Humas, tatib, pengajuan peran), Pengajuan saya, Semua (KS/Admin), Arsip, Jenis & tahapan; cetak lembar pengajuan. Terhubung ke lonceng pemberitahuan.
 
+### Tahap 7 — Backup, pemulihan, audit, kesehatan sistem ✅
+- Backup Excel kini memuat semua tabel yang boleh dibaca (memuat dulu tabel lazy). Admin: **salinan Google Sheet di Drive** (`backupServer`, folder Document Center/Backup; butuh aktivasi Drive).
+- **Pemulihan data** (Admin): pilih file backup → **simulasi** per tabel (baru/berbeda/sama, tanpa menyimpan) → pulihkan tabel tercentang (gabung per ID, tidak menghapus data lebih baru, batch 300, bisa Urungkan, hak akses server tetap berlaku).
+- **Kesehatan sistem** (Admin/KS, aksi `kesehatan`): waktu respons, kapasitas sel Sheet (batas 10 juta), cache server, status Document Center, aktivitas & masuk hari ini, akun terkunci, antrean perangkat, ukuran log, tabel terbesar.
+- Audit log berhalaman & pencarian (Tahap 1).
+
 ## Sesi 9 Des 2026 — Tata Usaha (instruksi lanjutan)
 
 ### Selesai (kode tersimpan & teruji E2E dengan data fiktif)
