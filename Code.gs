@@ -293,9 +293,9 @@ function handle_(p) {
         if (!admin && !['Kurikulum', 'Kepala Sekolah'].some(punya)) throw new Error('Hanya Kurikulum, Kepala Sekolah atau Admin Sistem');
         const url = String((baca_('config').filter(function (c) { return c.id === 'lwFormSheet'; })[0] || {}).value || ''), m = url.match(/[-\w]{25,}/);
         if (!m) throw new Error('Link spreadsheet jawaban Google Form belum diisi');
-        let ssF; try { ssF = SpreadsheetApp.openById(m[0]); } catch (e) { throw new Error('LIMATA belum diberi akses ke spreadsheet jawaban form. Bagikan spreadsheet itu (Pelihat) ke ' + Session.getEffectiveUser().getEmail()); }
+        let ssF; try { ssF = SpreadsheetApp.openById(m[0]); } catch (e) { throw new Error('LIMATA tidak dapat membuka spreadsheet jawaban. Pastikan link benar dan spreadsheet dibagikan sebagai Pelihat kepada akun pemilik deployment Apps Script LIMATA.'); }
         const sh = ssF.getSheets()[0], aoa = sh.getLastRow() ? sh.getDataRange().getDisplayValues() : [];
-        return out_({ ok: true, aoa: aoa, nama: ssF.getName(), akun: Session.getEffectiveUser().getEmail() });
+        return out_({ ok: true, aoa: aoa, nama: ssF.getName() });
       }
       case 'kesehatan': {
         if (!admin && !punya('Kepala Sekolah')) throw new Error('Hanya Admin Sistem atau Kepala Sekolah');
