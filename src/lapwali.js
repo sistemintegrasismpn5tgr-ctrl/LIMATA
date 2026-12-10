@@ -42,7 +42,7 @@ let LW_TARIK = 0, LW_ST = '· diambil otomatis saat menu ini dibuka';
 const lwKelas = () => [...new Set([...kelasAll(), ...live('rombel').filter(r => r.tp === tpAktif() && !r.hapus).map(r => r.nama)])].filter(Boolean).sort(sortKelas);
 VIEWS.lapwali = el => {
   if (perluGS(el, 'lapWali')) return;
-  const D = lwData(), w = can('lapWali'), penuh = has('Kurikulum', 'Kepala Sekolah');
+  const D = lwData(), w = can('lapWali'), penuh = can('lapWali') && has('Kurikulum', 'Kepala Sekolah', 'Admin Sistem');
   el.innerHTML = `<div class="sheet"><span class="pill">Laporan wali kelas · rapat ${esc(cfg('sem') || '')} ${esc(cfg('tp') || '')}</span>
    <p class="small mut" style="margin:6px 0">Hasil laporan wali kelas langsung jadi bahan presentasi rapat dinas: <b>kondisi sekolah → per angkatan → per kelas</b>, lengkap dengan kolom catatan rapat untuk setiap kelas (tersimpan otomatis). Tidak perlu membuat PPT.</p>
    <div class="btns" style="margin:8px 0"><button class="btn pri" id="lwPres" ${D.length ? '' : 'disabled'}>▶ Mulai presentasi rapat</button>${penuh ? '<button class="btn" id="lwTarik">🔄 Ambil dari Google Form</button><button class="btn" id="lwImp">Impor dari Google Form (Excel/CSV)</button><button class="btn" id="lwTempel">Tempel dari Google Sheet</button>' : ''}${w ? '<button class="btn" id="lwIsi">Isi / ubah laporan satu kelas</button>' : ''}${D.length ? '<button class="btn" id="lwCetak">Cetak bahan rapat</button><button class="btn" id="lwNotul">Cetak catatan rapat</button>' : ''}</div>
@@ -68,7 +68,7 @@ VIEWS.lapwali = el => {
 };
 /* isi langsung di LIMATA (untuk kelas yang belum mengisi form, atau wali kelas) */
 function lwForm(kelasAwal) {
-  const D = lwData(), penuh = has('Kurikulum', 'Kepala Sekolah'), kls = penuh ? lwKelas() : live('rombel').filter(r => r.tp === tpAktif() && r.waliId === S.id).map(r => r.nama);
+  const D = lwData(), penuh = can('lapWali') && has('Kurikulum', 'Kepala Sekolah', 'Admin Sistem'), kls = penuh ? lwKelas() : live('rombel').filter(r => r.tp === tpAktif() && r.waliId === S.id).map(r => r.nama);
   if (!kls.length) { toast('Anda belum tercatat sebagai wali kelas'); return; }
   const k0 = kelasAwal || kls[0], d = D.find(x => x.kelas === k0) || { rapor: {} }, wk = waliOf(k0);
   const area = (k, l, ph) => `<label class="f" style="grid-column:1/-1">${l}<textarea data-lw="${k}" rows="3" placeholder="${esc(ph || 'Satu siswa per baris; tulis Tidak ada bila tidak ada')}">${esc(d[k] || '')}</textarea></label>`;
@@ -150,7 +150,7 @@ function lwMorphPlay(root, before) {
 function lwPresentasi(mulai) {
   let S1 = lwSlides(), i = Math.max(0, Math.min(mulai || 0, S1.length - 1));
   const p = document.createElement('div'); p.id = 'lwP'; p.className = 'lw-pres'; document.body.append(p);
-  const bisaCatat = has('Kurikulum', 'Kepala Sekolah');
+  const bisaCatat = can('lapWali') && has('Kurikulum', 'Kepala Sekolah', 'Admin Sistem');
   p.innerHTML = '<header class="lw-brand"><img src="assets/logo-kota.png" alt="Lambang Kota Tangerang"><img src="assets/logo-smpn5.png" alt="Logo SMP Negeri 5 Tangerang"><div><strong>SMP Negeri 5 Tangerang</strong><span>Rapat evaluasi · Laporan wali kelas</span></div></header><div class="lw-stage"></div>';
   const stage = p.querySelector('.lw-stage');
   const tampil = () => { const old = p.querySelector('#lwC'); if (old) old.blur(); const before = lwMorphSnapshot(stage); S1 = lwSlides(); const s = S1[i], d = s.kelas ? lwData().find(x => x.kelas === s.kelas) : null;
