@@ -242,6 +242,10 @@ th{background:#f7f9f7}tr.click:hover td{background:#f1f7f2}
 .lock{color:var(--peachD)}
 .kop{display:block;width:100%;max-width:190mm;margin:0 auto 6px}
 .pw .eye{border-color:var(--line);background:#f4f7f4;color:var(--deep)}
+.oc-j{gap:6px}.oc-j .chip{font-size:14px;padding:8px 12px}
+.oc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:46vh;overflow:auto}
+.oc-s{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;background:#fff;cursor:pointer;font:inherit;min-height:52px}
+.oc-s:hover{border-color:var(--pri,#1f6f4a)}.oc-s span{font-size:12px;color:#777}.oc-s.sudah{opacity:.55;cursor:default;background:#f4f4f1}
 </style>
 </head>
 <body>
@@ -250,11 +254,13 @@ th{background:#f7f9f7}tr.click:hover td{background:#f1f7f2}
   <div class="logo"><img src="assets/logo-kota.png" alt="Lambang Kota Tangerang"><img src="assets/logo-smpn5.png" alt="Logo SMP Negeri 5 Tangerang"></div><div class="ttl">LIMATA</div><p class="mut" style="font-size:1rem">Sistem Informasi Terintegrasi<br><b>UPT Satuan Pendidikan SMP Negeri 5 Tangerang</b></p>
   <form id="fLogin" class="row" style="flex-direction:column;align-items:stretch">
    <label class="f" id="lUrl" hidden>Alamat server (URL Apps Script)<input id="iUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
-   <label class="f">Nama<select id="iUser"><option value="">Memuat daftar nama…</option></select></label>
+   <label class="f" id="lUser">Nama<select id="iUser"><option value="">Memuat daftar nama…</option></select></label>
+   <label class="f" id="lNis" hidden>NIS / NISN pengurus OSIS<input id="iNis" inputmode="numeric" autocomplete="username" placeholder="nomor induk siswa"></label>
    <label class="f">PIN<span class="pw"><input id="iPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN dari Admin Sistem"><button type="button" class="eye" aria-label="Tampilkan PIN">Lihat</button></span></label>
    <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="iRem" checked style="min-height:0;width:18px;height:18px"> Ingat nama saja (PIN tidak disimpan)</label>
    <button class="btn pri" style="justify-content:center">Masuk</button>
    <p id="loginMsg" class="small" style="color:var(--bad);margin:0;min-height:1.2em"></p>
+   <a href="#" id="osisMasuk" class="small" style="text-align:center">Masuk sebagai pengurus OSIS</a>
   </form>
  </div>
 </div>
@@ -297,7 +303,7 @@ function normTgl(v) { const s = String(v ?? '').trim(); if (!s) return ''; let y
 /* ===== Peran ===== */
 const PERAN = ['Admin Sistem', 'Kepala Sekolah', 'TU', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas', 'Guru', 'Wali Kelas', 'BK', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer'];
 const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
-const TULIS = { lapWali: ['Kurikulum', 'Kepala Sekolah', 'Wali Kelas', 'Admin Sistem'], alur: PERAN, pegRiwayat: PERAN, hadirPeg: ['TU', 'Kepala Sekolah'], gaji: ['TU', 'Bendahara', 'Kepala Sekolah'], siswaAdm: ['TU', 'Kepala Sekolah'], dapodikCek: ['TU', 'Kepala Sekolah'], template: ['TU', 'Kepala Sekolah', 'Kurikulum'], rawatAset: ['Sarpras','Lab IPA','Lab Komputer','Perpustakaan'], ruangAset: ['Sarpras','Lab IPA','Lab Komputer','Perpustakaan'], siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], profil: ['TU', 'Kurikulum'], tt: ['Kurikulum'], tu: ['TU', 'Kurikulum'], jadwal: ['Kurikulum'], tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'], prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'], bk: ['BK'], aset: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'], kunjungan: ['Perpustakaan'], kas: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah'], disposisi: ['Kepala Sekolah', 'TU', 'Guru', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'BK', 'Wali Kelas', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer', 'Bendahara'], mutasi: ['TU', 'Kesiswaan'], jurnalLab: ['Lab IPA', 'Lab Komputer', 'Guru'], jurnal: ['Guru', 'Kurikulum', 'Wali Kelas'], presMapel: ['Guru', 'Kurikulum', 'Wali Kelas'], supervisi: ['Kurikulum', 'Kepala Sekolah'], kalender: ['Kurikulum', 'Kepala Sekolah', 'TU', 'Kesiswaan'], ujian: ['Kurikulum'], ekskul: ['Kesiswaan', 'OSIS', 'Kurikulum'], anggotaEks: ['Kesiswaan', 'OSIS', 'Guru'], presEks: ['Kesiswaan', 'OSIS', 'Guru'], proker: ['Kesiswaan', 'OSIS'], kokTema: ['Kurikulum'], kokNilai: ['Kurikulum', 'Guru', 'Wali Kelas'], nilai: ['Guru', 'Kurikulum', 'Wali Kelas'], rapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'], hadirRapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'], presensi: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], absenGuru: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], pengganti: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], skenario: ['Kurikulum'], perangkat: ['Kurikulum', 'Kepala Sekolah'], pk: ['Kurikulum', 'Kepala Sekolah'], rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
+const TULIS = { lapWali: ['Kurikulum', 'Kepala Sekolah', 'Wali Kelas', 'Admin Sistem'], alur: PERAN, pegRiwayat: PERAN, hadirPeg: ['TU', 'Kepala Sekolah'], gaji: ['TU', 'Bendahara', 'Kepala Sekolah'], siswaAdm: ['TU', 'Kepala Sekolah'], dapodikCek: ['TU', 'Kepala Sekolah'], template: ['TU', 'Kepala Sekolah', 'Kurikulum'], rawatAset: ['Sarpras','Lab IPA','Lab Komputer','Perpustakaan'], ruangAset: ['Sarpras','Lab IPA','Lab Komputer','Perpustakaan'], siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], profil: ['TU', 'Kurikulum'], tt: ['Kurikulum'], tu: ['TU', 'Kurikulum'], jadwal: ['Kurikulum'], tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru', 'Pengurus OSIS'], prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'], bk: ['BK'], aset: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'], kunjungan: ['Perpustakaan'], kas: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah'], disposisi: ['Kepala Sekolah', 'TU', 'Guru', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'BK', 'Wali Kelas', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer', 'Bendahara'], mutasi: ['TU', 'Kesiswaan'], jurnalLab: ['Lab IPA', 'Lab Komputer', 'Guru'], jurnal: ['Guru', 'Kurikulum', 'Wali Kelas'], presMapel: ['Guru', 'Kurikulum', 'Wali Kelas'], supervisi: ['Kurikulum', 'Kepala Sekolah'], kalender: ['Kurikulum', 'Kepala Sekolah', 'TU', 'Kesiswaan'], ujian: ['Kurikulum'], ekskul: ['Kesiswaan', 'OSIS', 'Kurikulum'], anggotaEks: ['Kesiswaan', 'OSIS', 'Guru'], presEks: ['Kesiswaan', 'OSIS', 'Guru'], proker: ['Kesiswaan', 'OSIS'], kokTema: ['Kurikulum'], kokNilai: ['Kurikulum', 'Guru', 'Wali Kelas'], nilai: ['Guru', 'Kurikulum', 'Wali Kelas'], rapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'], hadirRapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'], presensi: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], absenGuru: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], pengganti: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], skenario: ['Kurikulum'], perangkat: ['Kurikulum', 'Kepala Sekolah'], pk: ['Kurikulum', 'Kepala Sekolah'], rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
 
 /* ===== Keadaan ===== */
 const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: '', peran: [], d: null, as: '' };
@@ -416,12 +422,13 @@ async function doLogin(user, pin, masuk) {
 async function reloadData() { if(S.as)throw Error('Keluar dari pratinjau dahulu'); await flush(); if(pending())throw Error('Masih ada perubahan belum tersimpan'); await doLogin(S.user, S.pin); render(); }
 $('#fLogin').onsubmit = async e => {
   e.preventDefault(); const url = $('#iUrl').value.trim(); if (url) { S.url = url; LS.set('url', url); }
-  const user = $('#iUser').value, pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
+  const osis = !$('#lNis').hidden, user = osis ? ($('#iNis').value.replace(/\s/g, '') ? 'osis:' + $('#iNis').value.replace(/\s/g, '') : '') : $('#iUser').value, pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
   if (!S.url) { $('#loginMsg').textContent = 'Isi alamat server.'; return; }
-  if (!user || !pin) { if (!user && url) await loadNama(); $('#loginMsg').textContent = !user ? 'Pilih nama Anda.' : 'Isi PIN.'; return; }
-  try { $('#loginMsg').textContent = 'Memuat…'; await doLogin(user, pin, true); LS.set('auth', $('#iRem').checked ? { user } : {}); $('#iPin').value=''; startApp(); jagaDiam(true); }
-  catch (er) { $('#loginMsg').textContent = /Terlalu/.test(er.message) ? er.message : /PIN|Nama/.test(er.message) ? 'Nama atau PIN salah. Setelah 5 kali salah, akun dikunci 15 menit.' : 'Gagal: ' + er.message; }
+  if (!user || !pin) { if (!user && url) await loadNama(); $('#loginMsg').textContent = !user ? (osis ? 'Isi NIS/NISN.' : 'Pilih nama Anda.') : 'Isi PIN.'; return; }
+  try { $('#loginMsg').textContent = 'Memuat…'; await doLogin(user, pin, true); if (!osis) LS.set('auth', $('#iRem').checked ? { user } : {}); $('#iPin').value=''; startApp(); jagaDiam(true); }
+  catch (er) { $('#loginMsg').textContent = /Terlalu/.test(er.message) ? er.message : /PIN|Nama/.test(er.message) ? ($('#lNis').hidden ? 'Nama' : 'NIS/NISN') + ' atau PIN salah. Setelah 5 kali salah, akun dikunci 15 menit.' : 'Gagal: ' + er.message; }
 };
+$('#osisMasuk').onclick = e => { e.preventDefault(); const jadi = $('#lNis').hidden; $('#lNis').hidden = !jadi; $('#lUser').hidden = jadi; e.target.textContent = jadi ? 'Masuk sebagai guru / pegawai' : 'Masuk sebagai pengurus OSIS'; $('#loginMsg').textContent = ''; };
 $('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; LS.set('auth', { user: S.user }); location.reload(); };
 $('#reloadBtn').onclick = async () => { try { await reloadData(); toast('Data terbaru dimuat'); } catch (e) { toast('Gagal memuat: ' + e.message); } };
 $('#undoBtn').onclick = doUndo; $('#toastBtn').onclick = doUndo;
@@ -509,13 +516,16 @@ let cur = 'beranda';
    Hanya mengatur tampilan menu; hak baca/tulis data tetap diperiksa server. Menu terkunci (kunci) tidak bisa dibuka untuk peran lain. */
 const menuAtur = () => { try { return JSON.parse(cfg('menuAtur') || '{}') || {}; } catch (e) { return {}; } };
 const rMenu = m => { const o = (menuAtur().peran || {})[m.k]; return Array.isArray(o) && o.length && !m.kunci ? o : m.r; };
-const lihatMenu = m => { const A = menuAtur(); if ((A.sembunyi || []).includes(m.k) && !isAdmin()) return false; const r = rMenu(m); return m.kunci ? has(...r) : isAdmin() || has(...r); };
+const UJI_MENU = ['piket', 'kesiswaan', 'lapwali'];
+const ujiCoba = () => !!(menuAtur().uji || {}).aktif;
+const lihatMenu = m => { const A = menuAtur(); if ((A.sembunyi || []).includes(m.k) && !isAdmin()) return false; if (ujiCoba() && !isAdmin() && !has('Kepala Sekolah', 'Kurikulum') && !((A.uji || {}).menu || UJI_MENU).includes(m.k)) return false; const r = rMenu(m); return m.kunci ? has(...r) : isAdmin() || has(...r); };
 const judulMenu = m => (menuAtur().label || {})[m.k] || m.t;
 function menuTampil() { const U = menuAtur().urut || {}, out = []; let blok = []; const flush = () => { blok.map((m, i) => [m, U[m.k] ?? i]).sort((a, b) => a[1] - b[1]).forEach(x => out.push(x[0])); blok = []; };
   MENU.forEach(m => { if (m.sep) { flush(); out.push(m); } else blok.push(m); }); flush(); return out; }
 const boleh = k => k === 'beranda' || MENU.some(m => m.k === k && lihatMenu(m));
 function startApp() {
   $('#login').hidden = true; $('#app').hidden = false;
+  if (pengurusOsis()) { $('#nav').innerHTML = '<a href="#osis-catat" data-k="osis-catat" class="on">Catatan OSIS</a>'; $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">Pengurus OSIS</span>`; location.hash = 'osis-catat'; setSync(); updUndo(); render(); if (pending()) scheduleFlush(500); return; }
   let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
   menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${esc(judulMenu(m))}</a>`; });
   $('#nav').innerHTML = html;
@@ -532,7 +542,7 @@ function render() {
   if (RENDERING) return; RENDERING = true; clearTimeout(tLonceng); tLonceng = setTimeout(() => { try { perbaruiLonceng(); } catch (e) { } }, 900);
   try {
     const fa = document.activeElement; if (fa && fa !== document.body && $('#view').contains(fa)) fa.blur();
-    cur = location.hash.slice(1) || 'beranda'; if (!VIEWS[cur] || !boleh(cur)) cur = 'beranda';
+    cur = location.hash.slice(1) || 'beranda'; if (!VIEWS[cur] || !boleh(cur)) cur = 'beranda'; if (pengurusOsis()) cur = 'osis-catat';
     $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === cur));
     const h = new Date().getHours(), salam = h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam';
     $('#hello').innerHTML = `Selamat ${salam}, <span class="name">${esc(S.nama)}</span>`;
@@ -2508,7 +2518,7 @@ const psTP = () => live('prestasi').filter(x => x.tp === tpAktif());
 const tbOk = x => x.status === 'Terverifikasi';
 const kelasWali = () => rombelTP().filter(r => r.waliId === S.id).map(r => r.nama);
 /* lingkup lihat: Kesiswaan/BK/Kepsek/Admin/OSIS semua kelas; wali kelas hanya kelasnya; guru hanya catatannya sendiri */
-const tbSemua = () => isAdmin() || has('Kesiswaan', 'BK', 'Kepala Sekolah');
+const tbSemua = () => isAdmin() || has('Kesiswaan', 'BK', 'Kepala Sekolah', 'OSIS');
 const tbLihat = x => tbSemua() || kelasWali().includes(x.kelas) || x.pencatat === S.nama;
 const bisaVerif = () => isAdmin() || has('Kesiswaan');
 const sNama = id => (live('siswa').find(s => s.id === id) || {}).nama || '(siswa terhapus)';
@@ -2519,7 +2529,7 @@ const PER_OPS = [['7', '7 hari terakhir'], ['bln', 'Bulan ini'], ['all', 'Tahun 
 
 VIEWS.kesiswaan = el => {
   if (perluGS(el, 'tatib')) return;
-  const TAB = [['catat', 'Catat pelanggaran'], ['riwayat', 'Riwayat & verifikasi'], ['siswa', 'Rekap per siswa'], ['kelas', 'Rekap per kelas'], ['prestasi', 'Prestasi'], ['atur', 'Jenis & poin']];
+  const TAB = [['catat', 'Catat pelanggaran'], ['riwayat', 'Riwayat & verifikasi'], ['siswa', 'Rekap per siswa'], ['kelas', 'Rekap per kelas'], ['prestasi', 'Prestasi'], ['atur', 'Jenis & poin']].concat(isAdmin() || has('OSIS', 'Kesiswaan') ? [['akunosis', 'Akun pengurus OSIS']] : []);
   let tab = LS.get('ksTab', 'catat'); if (!TAB.some(t => t[0] === tab)) tab = 'catat';
   const L = tbTP().filter(tbLihat).filter(tbOk), hari = L.filter(x => x.tanggal === todayISO()), draft = tbTP().filter(x => (x.status || 'Draft') === 'Draft').length;
   el.innerHTML = `<div class="sheet"><span class="pill">Kesiswaan · TP ${esc(tpAktif())}${tbSemua() ? '' : kelasWali().length ? ' · kelas ' + esc(kelasWali().join(', ')) : ' · catatan saya'}</span>
@@ -2529,7 +2539,7 @@ VIEWS.kesiswaan = el => {
     <div class="stat"><b>${psTP().filter(tbLihat).filter(x => x.status === 'Terverifikasi').length}</b><span>prestasi terverifikasi</span></div></div>
    <div class="chips" id="ksT2" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="ksB"></div></div>`;
   $('#ksT2').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('ksTab', b.dataset.k); render(); } };
-  ({ catat: ksCatat, riwayat: ksRiwayat, siswa: ksSiswa, kelas: ksKelas, prestasi: ksPrestasi, atur: ksAtur })[tab]($('#ksB'));
+  ({ catat: ksCatat, riwayat: ksRiwayat, siswa: ksSiswa, kelas: ksKelas, prestasi: ksPrestasi, atur: ksAtur, akunosis: ksAkunOsis })[tab]($('#ksB'));
 };
 function pilihKelasSiswa(id, kls) { return `<label class="f">Kelas<select id="${id}K">${optHtml(kls, LS.get(id + 'K', kls[0]))}</select></label>`; }
 function ksCatat(el) {
@@ -5205,8 +5215,11 @@ VIEWS['menu-atur'] = el => {
   pasangTabs(el, 'maT', 'maTab'); ({ menu: maMenu, matriks: maMatriks, peran: maPeran })[tab]($('#maB'), w);
 };
 function maMenu(el, w) {
-  const A = menuAtur(), L = menuTampil();
-  el.innerHTML = `<p class="small mut">Ubah nama, urutan, sembunyikan, atau atur peran yang melihat setiap menu. <b>Ini hanya tampilan menu</b> — hak baca/tulis data tetap diperiksa server, sehingga menu yang dibuka untuk peran lain tidak otomatis membuka data rahasia. Menu bertanda 🔒 (rahasia) tidak bisa dibuka untuk peran lain. ${w ? '' : 'Hanya Admin/Kepala Sekolah yang bisa menyimpan.'}</p>
+  const A = menuAtur(), L = menuTampil(), U = A.uji || {}, um = U.menu || UJI_MENU;
+  el.innerHTML = `<div class="note ${U.aktif ? 'warn' : ''}" style="margin-bottom:10px"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="maU" ${U.aktif ? 'checked' : ''} ${w ? '' : 'disabled'} style="width:18px;height:18px;min-height:0"> Mode uji coba bertahap</label>
+    <p class="small" style="margin:4px 0 6px">Saat aktif, guru dan peran lain hanya melihat menu yang dicentang. Admin Sistem, Kepala Sekolah, dan Kurikulum tetap melihat semua menu. Data tidak berubah; matikan kapan saja untuk membuka semua menu.</p>
+    <div class="pick" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px;max-height:180px">${L.filter(m => !m.sep).map(m => `<label class="small"><input type="checkbox" data-mu2="${esc(m.k)}" ${um.includes(m.k) ? 'checked' : ''} ${w ? '' : 'disabled'}> ${esc(judulMenu(m))}</label>`).join('')}</div>
+    ${w ? '<div class="btns" style="margin-top:6px"><button class="btn sm pri" id="maUS">Simpan mode uji coba</button></div>' : ''}</div>`+`<p class="small mut">Ubah nama, urutan, sembunyikan, atau atur peran yang melihat setiap menu. <b>Ini hanya tampilan menu</b> — hak baca/tulis data tetap diperiksa server, sehingga menu yang dibuka untuk peran lain tidak otomatis membuka data rahasia. Menu bertanda 🔒 (rahasia) tidak bisa dibuka untuk peran lain. ${w ? '' : 'Hanya Admin/Kepala Sekolah yang bisa menyimpan.'}</p>
    <div class="scroll" style="max-height:62vh"><table><thead><tr><th>Urutan</th><th>Menu</th><th>Nama tampil</th><th>Peran yang melihat</th><th>Sembunyi</th></tr></thead><tbody>
    ${L.map(m => m.sep ? `<tr><td colspan="5" style="background:#f6f3ea"><b>${esc(m.sep)}</b></td></tr>` : `<tr data-mk="${esc(m.k)}"><td style="white-space:nowrap"><button class="btn sm" data-mu="${esc(m.k)}" data-d="-1" ${w ? '' : 'disabled'}>↑</button><button class="btn sm" data-mu="${esc(m.k)}" data-d="1" ${w ? '' : 'disabled'}>↓</button></td>
      <td class="small">${m.kunci ? '🔒 ' : ''}${esc(m.t)}</td><td><input data-ml="${esc(m.k)}" value="${esc((A.label || {})[m.k] || '')}" placeholder="${esc(m.t)}" ${w ? '' : 'disabled'}></td>
@@ -5214,6 +5227,7 @@ function maMenu(el, w) {
      <td class="c"><input type="checkbox" data-ms="${esc(m.k)}" ${(A.sembunyi || []).includes(m.k) ? 'checked' : ''} ${w ? '' : 'disabled'}></td></tr>`).join('')}</tbody></table></div>
    ${w ? '<div class="btns" style="margin-top:8px"><button class="btn pri" id="maS">Simpan nama & sembunyi</button><button class="btn" id="maR">Kembalikan susunan bawaan</button></div>' : ''}`;
   const simpan = (A2, lbl) => { simpanBaris('config', [{ id: 'menuAtur', value: JSON.stringify(A2) }], lbl || 'atur menu'); startApp(); render(); };
+  $('#maUS') && ($('#maUS').onclick = () => { const A2 = menuAtur(); A2.uji = { aktif: $('#maU').checked, menu: [...el.querySelectorAll('[data-mu2]:checked')].map(c => c.dataset.mu2) }; simpan(A2, A2.uji.aktif ? 'aktifkan mode uji coba' : 'matikan mode uji coba'); toast(A2.uji.aktif ? 'Mode uji coba aktif: ' + A2.uji.menu.length + ' menu untuk guru' : 'Semua menu dibuka kembali', true); });
   el.querySelectorAll('[data-mu]').forEach(b => b.onclick = () => { const k = b.dataset.mu, blok = []; let cur = []; menuTampil().forEach(m => { if (m.sep) { blok.push(cur); cur = []; } else cur.push(m.k); }); blok.push(cur);
     const g = blok.find(x => x.includes(k)), i = g.indexOf(k), j = i + +b.dataset.d; if (j < 0 || j >= g.length) return; [g[i], g[j]] = [g[j], g[i]]; const A2 = menuAtur(); A2.urut = A2.urut || {}; g.forEach((x, n) => A2.urut[x] = n); simpan(A2, 'urutkan menu'); });
   el.querySelectorAll('[data-mp]').forEach(b => b.onclick = () => { const m = MENU.find(x => x.k === b.dataset.mp), cur = rMenu(m);
@@ -5565,5 +5579,68 @@ function lwPresentasi(mulai) {
   const tutup = () => { const c = $('#lwC'); if (c) c.blur(); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); p.remove(); document.removeEventListener('keydown', kunci); render(); };
   document.addEventListener('keydown', kunci); tampil();
 }
+/* ===== CATATAN OSIS: akun pengurus OSIS (siswa) + pengelolaan akun oleh pembina ===== */
+const OSIS_JENIS_DEF = ['Terlambat datang', 'Kaos kaki tidak sesuai', 'Sepatu tidak sesuai', 'Tidak memakai gesper', 'Tidak memakai topi (upacara)', 'Tidak memakai kacu', 'Memakai aksesoris', 'Kerudung tidak sesuai aturan'];
+const pengurusOsis = () => !!(S.peran && S.peran.includes('Pengurus OSIS'));
+function osisJenis() { let a = []; try { a = JSON.parse(cfg('osisJenis') || '[]'); } catch (e) { } return Array.isArray(a) && a.length ? a : OSIS_JENIS_DEF; }
+/* jenis + poin untuk pengurus: hanya jenis yang ada di daftar tata tertib sekolah */
+const osisJenisPoin = () => { const J = TB().jenis; return osisJenis().map(n => J.find(j => j[0] === n)).filter(Boolean); };
+const jamSekarang = () => new Date().toTimeString().slice(0, 5);
+
+VIEWS['osis-catat'] = el => {
+  const JP = osisJenisPoin(), sel = LS.get('ocJ', JP.length ? JP[0][0] : ''), jn = JP.find(j => j[0] === sel) || JP[0];
+  const hari = todayISO(), saya = live('tatib').filter(x => x.pencatat === S.nama && x.tanggal === hari).sort((a, b) => String(b.jam || '').localeCompare(String(a.jam || '')));
+  const kls = kelasAll(), q = LS.get('ocQ', ''), k = LS.get('ocK', '');
+  const daftar = (q.trim().length >= 2 ? siswaAktif().filter(s => s.nama.toLowerCase().includes(q.trim().toLowerCase())) : k ? (kelasMap()[k] || []) : []).slice(0, 60);
+  const sudah = new Set(saya.filter(x => x.jenis === (jn || [])[0]).map(x => x.siswaId));
+  el.innerHTML = `<div class="sheet oc">
+   <span class="pill">Catatan OSIS · ${esc(tglID(hari))}</span>
+   <p class="small mut" style="margin:6px 0 10px">1) Pilih jenis pelanggaran → 2) cari nama atau pilih kelas → 3) ketuk nama siswa. Catatan langsung tersimpan sebagai <b>Draft</b> dan diverifikasi Kesiswaan.</p>
+   ${JP.length ? `<div class="chips oc-j">${JP.map(([n]) => `<button class="chip ${jn && jn[0] === n ? 'on' : ''}" data-j="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : '<p class="note warn">Belum ada jenis catatan untuk pengurus. Hubungi pembina OSIS.</p>'}
+   <div class="row" style="gap:8px;margin:10px 0"><label class="f" style="flex:2;min-width:180px">Cari nama siswa<input id="ocQ" value="${esc(q)}" placeholder="ketik minimal 2 huruf" autocomplete="off"></label>
+    <label class="f" style="flex:1;min-width:110px">atau kelas<select id="ocK"><option value="">—</option>${optHtml(kls, k)}</select></label></div>
+   <div class="oc-list">${daftar.length ? daftar.map(s => `<button class="oc-s ${sudah.has(s.id) ? 'sudah' : ''}" data-s="${esc(s.id)}" ${sudah.has(s.id) ? 'disabled' : ''}><b>${esc(s.nama)}</b><span>${esc(s.kelas || '')}${sudah.has(s.id) ? ' · sudah dicatat' : ''}</span></button>`).join('') : `<p class="small mut">${q.trim().length >= 2 ? 'Nama tidak ditemukan.' : 'Ketik nama atau pilih kelas.'}</p>`}</div>
+   <h3 style="margin:16px 0 6px">Catatan saya hari ini (${saya.length})</h3>
+   ${saya.length ? `<div class="scroll"><table><thead><tr><th>Jam</th><th>Siswa</th><th>Jenis</th><th></th></tr></thead><tbody>${saya.map(x => `<tr><td>${esc(x.jam || '')}</td><td><b>${esc(sNama(x.siswaId))}</b><div class="small mut">${esc(x.kelas)}</div></td><td class="small">${esc(x.jenis)}</td><td style="white-space:nowrap"><span class="tag ${x.status === 'Terverifikasi' ? 'ok' : x.status === 'Ditolak' ? 'no' : 'wait'}">${esc(x.status || 'Draft')}</span>${(x.status || 'Draft') === 'Draft' ? ` <button class="btn sm" data-h="${esc(x.id)}">Hapus</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small mut">Belum ada.</p>'}
+  </div>`;
+  el.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { LS.set('ocJ', b.dataset.j); render(); });
+  const qi = $('#ocQ'); let t; qi.oninput = () => { clearTimeout(t); t = setTimeout(() => { LS.set('ocQ', qi.value); render(); const n = $('#ocQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
+  $('#ocK').onchange = e => { LS.set('ocK', e.target.value); LS.set('ocQ', ''); render(); };
+  el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    if (!jn) return; const s = siswaAktif().find(x => x.id === b.dataset.s); if (!s) return;
+    simpanBaris('tatib', [{ id: uid('tb'), tp: tpAktif(), tanggal: hari, jam: jamSekarang(), siswaId: s.id, kelas: s.kelas, jenis: jn[0], poin: String(jn[1]), ket: '', pencatat: S.nama, status: 'Draft', verifikator: '' }], 'catat ' + jn[0]);
+    render(); toast(`${s.nama} – ${jn[0]} tercatat`, true);
+  });
+  el.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const x = live('tatib').find(r => r.id === b.dataset.h); if (!x) return; simpanBaris('tatib', [Object.assign({}, x, { hapus: '1' })], 'hapus catatan OSIS'); render(); toast('Catatan dihapus', true); });
+};
+
+/* ===== Pembina: akun pengurus OSIS & jenis catatan yang boleh dicatat pengurus ===== */
+function ksAkunOsis(el) {
+  if (!(isAdmin() || has('OSIS', 'Kesiswaan'))) { el.innerHTML = '<p class="mut">Hanya pembina OSIS, Kesiswaan, atau Admin.</p>'; return; }
+  if (!('akunOsis' in S.d)) { el.innerHTML = '<p class="note">Menu ini butuh Code.gs versi terbaru.</p>'; return; }
+  const A = live('akunOsis'), sm = Object.fromEntries(live('siswa').map(s => [s.id, s])), q = LS.get('aoQ', '');
+  const cari = q.trim().length >= 2 ? siswaAktif().filter(s => s.nama.toLowerCase().includes(q.trim().toLowerCase()) && !A.some(a => a.siswaId === s.id)).slice(0, 12) : [];
+  const J = TB().jenis.map(j => j[0]), pilih = osisJenis();
+  el.innerHTML = `<p class="small mut">Pengurus OSIS (siswa) masuk ke LIMATA dengan <b>NIS/NISN + PIN</b> lewat tautan "Masuk sebagai pengurus OSIS" di halaman masuk. Nama siswa tidak muncul di daftar nama. Mereka hanya bisa mencatat jenis pelanggaran yang dicentang di bawah untuk <b>hari ini</b>; semua catatan masuk sebagai Draft dan diverifikasi Kesiswaan di tab Riwayat &amp; verifikasi.</p>
+   <div class="row" style="gap:8px;align-items:end;margin:8px 0"><label class="f" style="min-width:240px">Tambah pengurus — cari nama siswa<input id="aoQ" value="${esc(q)}" autocomplete="off"></label><label class="f">Jabatan<input id="aoJ" placeholder="mis. Sekbid Kedisiplinan" style="min-width:200px"></label></div>
+   ${cari.length ? `<div class="pick" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px;margin-bottom:8px">${cari.map(s => `<button class="btn" data-ab="${esc(s.id)}" style="justify-content:flex-start">＋ ${esc(s.nama)} <span class="mut small">&nbsp;${esc(s.kelas || '')}</span></button>`).join('')}</div>` : ''}
+   <div class="scroll"><table><thead><tr><th>Nama</th><th>Kelas</th><th>NIS / NISN (untuk masuk)</th><th>Jabatan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+   ${A.length ? A.map(a => { const s = sm[a.siswaId] || {}; return `<tr><td><b>${esc(s.nama || '(siswa terhapus)')}</b></td><td>${esc(s.kelas || '')}</td><td>${esc(s.nis || s.nisn || '–')}</td><td><input data-aj="${esc(a.id)}" value="${esc(a.jabatan || '')}" style="min-width:160px"></td><td><span class="tag ${a.aktif === '0' ? 'no' : 'ok'}">${a.aktif === '0' ? 'Nonaktif' : 'Aktif'}</span></td>
+     <td style="white-space:nowrap"><button class="btn sm" data-ar="${esc(a.id)}">PIN baru</button><button class="btn sm" data-aa="${esc(a.id)}">${a.aktif === '0' ? 'Aktifkan' : 'Nonaktifkan'}</button><button class="btn sm" data-ah="${esc(a.id)}">Hapus</button></td></tr>`; }).join('') : '<tr><td colspan="6" class="mut">Belum ada akun pengurus.</td></tr>'}</tbody></table></div>
+   <h3 style="margin:16px 0 6px">Jenis yang boleh dicatat pengurus OSIS</h3>
+   <div class="pick" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px">${J.map(n => `<label><input type="checkbox" data-oj="${esc(n)}" ${pilih.includes(n) ? 'checked' : ''} > ${esc(n)}</label>`).join('')}</div>
+   <div class="btns" style="margin-top:8px"><button class="btn" id="aoS">Simpan jenis</button></div>`;
+  const qi = $('#aoQ'); let t; qi.oninput = () => { clearTimeout(t); t = setTimeout(() => { LS.set('aoQ', qi.value); render(); const n = $('#aoQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
+  const kirim = async (body, pesan) => { if (S.as) { toast('Pratinjau: tindakan server diblokir'); return; } try { const r = await api('akunOsis', body); if (!r.ok) throw Error(r.error); const L = S.d.akunOsis; const i = L.findIndex(x => x.id === r.row.id); i >= 0 ? (L[i] = r.row) : L.push(r.row); render();
+      if (r.pin) { const s = sm[r.row.siswaId] || {}; dialog(`<h2>${esc(pesan)}</h2><p>Berikan kepada <b>${esc(s.nama || '')}</b> (${esc(s.kelas || '')}):</p><div class="note" style="font-size:18px">NIS/NISN: <b>${esc(s.nis || s.nisn || '')}</b><br>PIN: <b style="letter-spacing:3px">${esc(r.pin)}</b></div><p class="small mut">PIN hanya tampil sekali. Cara masuk: buka LIMATA → "Masuk sebagai pengurus OSIS" → isi NIS/NISN dan PIN. Kalau lupa, tekan "PIN baru".</p>`); }
+      else toast(pesan); } catch (e) { toast('Gagal: ' + e.message); } };
+  el.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => { LS.set('aoQ', ''); kirim({ op: 'buat', siswaId: b.dataset.ab, jabatan: $('#aoJ').value.trim() }, 'Akun pengurus OSIS dibuat'); });
+  el.querySelectorAll('[data-ar]').forEach(b => b.onclick = () => kirim({ op: 'reset', id: b.dataset.ar }, 'PIN baru dibuat'));
+  el.querySelectorAll('[data-aa]').forEach(b => b.onclick = () => { const a = A.find(x => x.id === b.dataset.aa); kirim({ op: 'aktif', id: a.id, aktif: a.aktif === '0' }, a.aktif === '0' ? 'Akun diaktifkan' : 'Akun dinonaktifkan'); });
+  el.querySelectorAll('[data-ah]').forEach(b => b.onclick = async () => { if (await ask('Hapus akun pengurus?', 'Siswa tidak bisa masuk lagi. Catatan yang sudah dibuat tetap tersimpan.', 'Hapus')) kirim({ op: 'hapus', id: b.dataset.ah }, 'Akun dihapus'); });
+  el.querySelectorAll('[data-aj]').forEach(i => i.onchange = () => kirim({ op: 'jabatan', id: i.dataset.aj, jabatan: i.value.trim() }, 'Jabatan disimpan'));
+  $('#aoS').onclick = async () => { const v = [...el.querySelectorAll('[data-oj]:checked')].map(c => c.dataset.oj); if (!v.length) { toast('Centang minimal satu jenis'); return; } if (S.as) { toast('Pratinjau: tindakan server diblokir'); return; }
+    try { const r = await api('akunOsis', { op: 'jenis', jenis: v }); if (!r.ok) throw Error(r.error); const C = S.d.config, i = C.findIndex(c => c.id === 'osisJenis'), row = { id: 'osisJenis', value: JSON.stringify(v) }; i >= 0 ? (C[i] = row) : C.push(row); render(); toast('Jenis catatan pengurus disimpan'); } catch (e) { toast('Gagal: ' + e.message); } };
+};
 }</script>
 </body></html>

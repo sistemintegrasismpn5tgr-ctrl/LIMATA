@@ -9,7 +9,7 @@ const psTP = () => live('prestasi').filter(x => x.tp === tpAktif());
 const tbOk = x => x.status === 'Terverifikasi';
 const kelasWali = () => rombelTP().filter(r => r.waliId === S.id).map(r => r.nama);
 /* lingkup lihat: Kesiswaan/BK/Kepsek/Admin/OSIS semua kelas; wali kelas hanya kelasnya; guru hanya catatannya sendiri */
-const tbSemua = () => isAdmin() || has('Kesiswaan', 'BK', 'Kepala Sekolah');
+const tbSemua = () => isAdmin() || has('Kesiswaan', 'BK', 'Kepala Sekolah', 'OSIS');
 const tbLihat = x => tbSemua() || kelasWali().includes(x.kelas) || x.pencatat === S.nama;
 const bisaVerif = () => isAdmin() || has('Kesiswaan');
 const sNama = id => (live('siswa').find(s => s.id === id) || {}).nama || '(siswa terhapus)';
@@ -20,7 +20,7 @@ const PER_OPS = [['7', '7 hari terakhir'], ['bln', 'Bulan ini'], ['all', 'Tahun 
 
 VIEWS.kesiswaan = el => {
   if (perluGS(el, 'tatib')) return;
-  const TAB = [['catat', 'Catat pelanggaran'], ['riwayat', 'Riwayat & verifikasi'], ['siswa', 'Rekap per siswa'], ['kelas', 'Rekap per kelas'], ['prestasi', 'Prestasi'], ['atur', 'Jenis & poin']];
+  const TAB = [['catat', 'Catat pelanggaran'], ['riwayat', 'Riwayat & verifikasi'], ['siswa', 'Rekap per siswa'], ['kelas', 'Rekap per kelas'], ['prestasi', 'Prestasi'], ['atur', 'Jenis & poin']].concat(isAdmin() || has('OSIS', 'Kesiswaan') ? [['akunosis', 'Akun pengurus OSIS']] : []);
   let tab = LS.get('ksTab', 'catat'); if (!TAB.some(t => t[0] === tab)) tab = 'catat';
   const L = tbTP().filter(tbLihat).filter(tbOk), hari = L.filter(x => x.tanggal === todayISO()), draft = tbTP().filter(x => (x.status || 'Draft') === 'Draft').length;
   el.innerHTML = `<div class="sheet"><span class="pill">Kesiswaan · TP ${esc(tpAktif())}${tbSemua() ? '' : kelasWali().length ? ' · kelas ' + esc(kelasWali().join(', ')) : ' · catatan saya'}</span>
@@ -30,7 +30,7 @@ VIEWS.kesiswaan = el => {
     <div class="stat"><b>${psTP().filter(tbLihat).filter(x => x.status === 'Terverifikasi').length}</b><span>prestasi terverifikasi</span></div></div>
    <div class="chips" id="ksT2" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="ksB"></div></div>`;
   $('#ksT2').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('ksTab', b.dataset.k); render(); } };
-  ({ catat: ksCatat, riwayat: ksRiwayat, siswa: ksSiswa, kelas: ksKelas, prestasi: ksPrestasi, atur: ksAtur })[tab]($('#ksB'));
+  ({ catat: ksCatat, riwayat: ksRiwayat, siswa: ksSiswa, kelas: ksKelas, prestasi: ksPrestasi, atur: ksAtur, akunosis: ksAkunOsis })[tab]($('#ksB'));
 };
 function pilihKelasSiswa(id, kls) { return `<label class="f">Kelas<select id="${id}K">${optHtml(kls, LS.get(id + 'K', kls[0]))}</select></label>`; }
 function ksCatat(el) {

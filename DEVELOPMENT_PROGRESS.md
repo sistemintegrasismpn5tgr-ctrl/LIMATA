@@ -98,3 +98,12 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Uji: E2E emulator (27 kelas fiktif, 32 slide, 33 halaman cetak, tanpa galat JS); regresi & uji peran lulus.
 - Sambungan langsung ke Google Form: Kurikulum menempel link spreadsheet jawaban form sekali (config `lwFormSheet`); aksi server `lapWaliTarik` (Kurikulum/KS/Admin) membaca sheet pertama. Data diambil otomatis setiap menu dibuka (maks. tiap 2 menit) dan hanya kelas yang baru/berubah yang disimpan; catatan rapat tidak tertimpa. Syarat: spreadsheet dibagikan (Pelihat) ke akun pemilik Apps Script.
 - Daftar kelas acuan = kelas siswa aktif ∪ rombel TP aktif (agar 30 kelas tetap terhitung walau ada kelas tanpa siswa).
+
+## Tahap: Catatan OSIS oleh pengurus (siswa) + mode uji coba (10 Des 2026)
+- Tabel baru `akunOsis` (id, siswaId, jabatan, pinHash, aktif, hapus). Dikelola Pembina OSIS/Kesiswaan/Admin lewat aksi `akunOsis` (buat, PIN baru, aktif/nonaktif, hapus, jabatan, jenis). PIN hanya tampil sekali.
+- Login pengurus: "Masuk sebagai pengurus OSIS" → NIS/NISN + PIN (`osis:<nis>`). Nama siswa tidak masuk daftar nama publik.
+- Server membatasi akun pengurus: getAll hanya siswa (id, nama, kelas, jk), rombel TP aktif, catatan tatib miliknya 14 hari, config terbatas; aksi lain ditolak; tulis hanya `tatib` jenis yang diizinkan (default terlambat + 7 atribut, bisa diatur pembina), tanggal hari ini, status Draft, poin ≤ 10. Verifikasi tetap oleh Kesiswaan.
+- Tampilan pengurus ramah HP: pilih jenis → cari nama/pilih kelas → ketuk nama (tersimpan otomatis, bisa diurungkan/dihapus selama Draft).
+- Pembina OSIS kini melihat semua catatan tata tertib (baca), tab baru "Akun pengurus OSIS" di menu Tata Tertib & Prestasi.
+- Menu & Hak Akses: **Mode uji coba bertahap** — saat aktif, peran selain Admin/KS/Kurikulum hanya melihat menu terpilih (bawaan: Dasbor Guru Piket, Tata Tertib & Prestasi, Laporan Wali Kelas).
+- Uji: regresi (tambahan pemeriksaan pengurus OSIS) & 17 peran lulus; E2E emulator: buat akun → login NIS salah/benar → catat 3 (HP 390px) → hapus → Kesiswaan verifikasi → mode uji coba (guru hanya melihat menu terpilih), tanpa galat JS.

@@ -202,3 +202,23 @@ assert.equal(kc.keBaris_('x',{id:'1',a:'-5'})[1],'-5');
   assert.equal(JSON.parse(ctx.validasiAlur_([{...t3,status:'Revisi',catatan:'harga salah'}],tu('k1',['Kepala Sekolah']))[0].riwayat).length,5); }
 
 (async()=>{let response={ok:false,error:'denied'};const q=vm.createContext({S:{as:''},Q:{siswa:{a:{id:'a'}}},flushing:false,setSync:()=>{},scheduleFlush:()=>{},toast:()=>{},LS:{set:()=>true},qKey:()=>'',pending:()=>1,api:async()=>response});vm.runInContext(c.slice(c.indexOf('async function flush()'),c.indexOf('function setSync(')),q);await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:0};await q.flush();assert.equal(q.Q.siswa.a.id,'a');response={ok:true,n:1};await q.flush();assert.equal(Object.keys(q.Q.siswa).length,0);console.log('107 pemeriksaan regresi: lulus');})().catch(e=>{console.error(e);process.exitCode=1});
+
+/* Pengurus OSIS (siswa): login NIS + PIN, data terbatas, hanya catat jenis OSIS hari ini sebagai Draft */
+{ const hari='2026-12-10', T={siswa:[{id:'s1',nis:'1234',nisn:'0099',nama:'Siswa Satu',kelas:'7A',ortu:'RAHASIA',hpOrtu:'0812',alamat:'Jl. X',hapus:''}],akunOsis:[{id:'os1',siswaId:'s1',pinHash:'os1#246810',aktif:'1',hapus:''}],
+    config:[{id:'tp',value:'2026/2027'},{id:'menuAtur',value:'{}'},{id:'tatib',value:'{}'}],rombel:[{id:'r7',nama:'7A',tp:'2026/2027',waliId:'w',hapus:''}],anggota:[],tatib:[{id:'x',pencatat:'Guru Lain',tanggal:hari,jenis:'Terlambat datang'},{id:'y',pencatat:'Siswa Satu (OSIS)',tanggal:hari,jenis:'Terlambat datang'}],bk:[{id:'b'}]};
+  const o=vm.createContext({baca_:t=>T[t]||[],bersih_:r=>({...r}),hash_:(id,pin)=>id+'#'+pin,TZ:'Asia/Jakarta',Utilities:{formatDate:(d,z,f)=>f==='yyyy-MM-dd'&&Math.abs(Date.now()-d)<6e4?hari:'2026-11-26'}});
+  vm.runInContext(g.slice(g.indexOf('/* ===== Akun pengurus OSIS'),g.indexOf('/** Simpan/perbarui pegawai'))+g.slice(g.indexOf('function tanggalSah_'),g.indexOf('function validasiSarpras_')),o);
+  assert.equal(o.siapaOsis_('1234','000000'),null); assert.equal(o.siapaOsis_('9999','246810'),null);
+  const os=o.siapaOsis_('0099','246810'); assert.deepEqual([os.nama,os.peran[0],os.osis],['Siswa Satu (OSIS)','Pengurus OSIS',true]);
+  T.akunOsis[0].aktif='0'; assert.equal(o.siapaOsis_('1234','246810'),null); T.akunOsis[0].aktif='1';
+  const D=o.dataOsis_(os); assert.deepEqual(Object.keys(D).sort(),['anggota','config','rombel','siswa','tatib']);
+  assert.equal(D.siswa[0].hpOrtu,undefined); assert.equal(D.siswa[0].alamat,undefined); assert.equal(D.siswa[0].ortu,undefined);
+  assert.deepEqual(D.tatib.map(x=>x.id),['y']); assert.ok(!D.config.some(c=>c.id==='menuAtur'));
+  const c={id:'tbN',tp:'2026/2027',tanggal:hari,siswaId:'s1',kelas:'7A',jenis:'Terlambat datang',poin:'2',status:'Draft'};
+  assert.equal(o.validasiKesiswaan_('tatib',[c],os)[0].pencatat,'Siswa Satu (OSIS)');
+  assert.throws(()=>o.validasiKesiswaan_('tatib',[{...c,jenis:'Berkelahi',poin:'50'}],os));
+  assert.throws(()=>o.validasiKesiswaan_('tatib',[{...c,tanggal:'2026-12-01'}],os));
+  assert.throws(()=>o.validasiKesiswaan_('tatib',[{...c,status:'Terverifikasi'}],os));
+  assert.throws(()=>o.validasiKesiswaan_('tatib',[{...c,poin:'40'}],os));
+  assert.throws(()=>o.validasiKesiswaan_('prestasi',[{...c,lomba:'x'}],os));
+  assert.ok(/siapa\.osis[\s\S]{0,400}upsert'[\s\S]{0,40}tatib/.test(g),'aksi pengurus OSIS dibatasi di handle_'); }

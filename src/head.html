@@ -242,6 +242,10 @@ th{background:#f7f9f7}tr.click:hover td{background:#f1f7f2}
 .lock{color:var(--peachD)}
 .kop{display:block;width:100%;max-width:190mm;margin:0 auto 6px}
 .pw .eye{border-color:var(--line);background:#f4f7f4;color:var(--deep)}
+.oc-j{gap:6px}.oc-j .chip{font-size:14px;padding:8px 12px}
+.oc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:46vh;overflow:auto}
+.oc-s{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;background:#fff;cursor:pointer;font:inherit;min-height:52px}
+.oc-s:hover{border-color:var(--pri,#1f6f4a)}.oc-s span{font-size:12px;color:#777}.oc-s.sudah{opacity:.55;cursor:default;background:#f4f4f1}
 </style>
 </head>
 <body>
@@ -250,11 +254,13 @@ th{background:#f7f9f7}tr.click:hover td{background:#f1f7f2}
   <div class="logo"><img src="assets/logo-kota.png" alt="Lambang Kota Tangerang"><img src="assets/logo-smpn5.png" alt="Logo SMP Negeri 5 Tangerang"></div><div class="ttl">LIMATA</div><p class="mut" style="font-size:1rem">Sistem Informasi Terintegrasi<br><b>UPT Satuan Pendidikan SMP Negeri 5 Tangerang</b></p>
   <form id="fLogin" class="row" style="flex-direction:column;align-items:stretch">
    <label class="f" id="lUrl" hidden>Alamat server (URL Apps Script)<input id="iUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
-   <label class="f">Nama<select id="iUser"><option value="">Memuat daftar nama…</option></select></label>
+   <label class="f" id="lUser">Nama<select id="iUser"><option value="">Memuat daftar nama…</option></select></label>
+   <label class="f" id="lNis" hidden>NIS / NISN pengurus OSIS<input id="iNis" inputmode="numeric" autocomplete="username" placeholder="nomor induk siswa"></label>
    <label class="f">PIN<span class="pw"><input id="iPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN dari Admin Sistem"><button type="button" class="eye" aria-label="Tampilkan PIN">Lihat</button></span></label>
    <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="iRem" checked style="min-height:0;width:18px;height:18px"> Ingat nama saja (PIN tidak disimpan)</label>
    <button class="btn pri" style="justify-content:center">Masuk</button>
    <p id="loginMsg" class="small" style="color:var(--bad);margin:0;min-height:1.2em"></p>
+   <a href="#" id="osisMasuk" class="small" style="text-align:center">Masuk sebagai pengurus OSIS</a>
   </form>
  </div>
 </div>

@@ -28,6 +28,7 @@ const TABLES = {
   /* Smart Workflow: pengajuan → verifikasi → persetujuan → (koreksi) → arsip */
   /* Laporan wali kelas untuk rapat (impor Google Form / isi langsung) + catatan rapat per kelas */
   lapWali: ['id','tp','sem','kelas','data','catatan','hapus'],
+  akunOsis: ['id','siswaId','jabatan','pinHash','aktif','hapus'],
   alur: ['id','jenis','judul','isi','pengaju','pengajuNama','tahap','status','langkah','catatan','riwayat','refDok','tanggal','hapus'],
   dokumen: ['id','induk','versi','judul','kategori','klasifikasi','modul','refId','akses','pemilik','fileId','nama','mime','ukuran','tanggal','ket','hapus'],
   publikasiHumas: ['id','judul','tanggal','kanal','isi','tautan','izin','status','pembuatId','peninjauId','catatan','hapus'],
@@ -117,7 +118,7 @@ const TULIS = {
   jadwal: ['Kurikulum'],
   skenario: ['Kurikulum'],
   perangkat: ['Kurikulum', 'Kepala Sekolah'],
-  tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru'],
+  tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru', 'Pengurus OSIS'],
   prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'],
   bk: ['BK'],
   rawatAset: ['Sarpras','Lab IPA','Lab Komputer','Perpustakaan'],
@@ -187,7 +188,12 @@ function handle_(p) {
     if (p.action === 'getAll' && p.masuk) catat_(siapa.nama, 'masuk', String(p.perangkat || '').slice(0, 120));
     const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
     const admin = punya('Admin Sistem');
+    if (siapa.osis) {
+      if (p.action === 'getAll') return out_({ ok: true, id: siapa.id, nama: siapa.nama, peran: siapa.peran, data: dataOsis_(siapa), tersedia: ['siswa', 'rombel', 'anggota', 'tatib', 'config'], sebagian: true });
+      if (p.action !== 'upsert' || p.table !== 'tatib') throw new Error('Akun pengurus OSIS hanya untuk mencatat atribut & keterlambatan');
+    }
     switch (p.action) {
+      case 'akunOsis': { const r = kelolaAkunOsis_(p, siapa); catat_(siapa.nama, 'akun pengurus OSIS ' + p.op, r.row.id); return out_({ ok: true, row: r.row, pin: r.pin }); }
       case 'simpanPublikasiHumas': {
         const row=withLock_(function(){const o=validasiPublikasiHumas_(p.row,siapa);upsert_('publikasiHumas',[o],siapa.nama);return o;});
         catat_(siapa.nama,'publikasi Humas',row.id+' '+row.status);return out_({ok:true,row:row});
@@ -389,9 +395,54 @@ function siapa_(user, pin) {
   const nama = String(user || '').trim();
   const u = baca_('users').filter(function (x) { return x.aktif !== '0' && norm_(x.nama) === norm_(nama) && x.pinHash === hash_(x.id, pin); })[0];
   if (u && peranOf_(u).length) return { id: u.id, nama: u.nama, peran: peranOf_(u) };
+  if (/^osis:/i.test(nama)) return siapaOsis_(nama.slice(5).trim(), pin);
   if (norm_(nama) === norm_('Admin Sistem (PIN utama)') && pin === (PropertiesService.getScriptProperties().getProperty('PIN_ADMIN') || '123456'))
     return { id: 'admin', nama: 'Admin Sistem', peran: ['Admin Sistem'], utama: true };
   return null;
+}
+
+/* ===== Akun pengurus OSIS (siswa): login NIS/NISN + PIN; tidak tampil di daftar nama ===== */
+const OSIS_JENIS_ = ['Terlambat datang', 'Kaos kaki tidak sesuai', 'Sepatu tidak sesuai', 'Tidak memakai gesper', 'Tidak memakai topi (upacara)', 'Tidak memakai kacu', 'Memakai aksesoris', 'Kerudung tidak sesuai aturan'];
+function osisJenis_() { let o = {}; try { o = JSON.parse(String((baca_('config').filter(function (c) { return c.id === 'osisJenis'; })[0] || {}).value || '[]')); } catch (e) { } return Array.isArray(o) && o.length ? o.map(String) : OSIS_JENIS_; }
+function siapaOsis_(no, pin) {
+  no = String(no || '').replace(/\s/g, ''); if (!no) return null;
+  const m = baca_('siswa').filter(function (x) { return x.hapus !== '1' && (String(x.nis) === no || String(x.nisn) === no); })[0]; if (!m) return null;
+  const a = baca_('akunOsis').filter(function (x) { return x.siswaId === m.id && x.hapus !== '1' && x.aktif !== '0' && x.pinHash === hash_(x.id, pin); })[0]; if (!a) return null;
+  return { id: a.id, nama: m.nama + ' (OSIS)', peran: ['Pengurus OSIS'], siswaId: m.id, osis: true };
+}
+function dataOsis_(siapa) {
+  const tp = String((baca_('config').filter(function (c) { return c.id === 'tp'; })[0] || {}).value || ''), batas = Utilities.formatDate(new Date(Date.now() - 14 * 864e5), TZ, 'yyyy-MM-dd');
+  const izin = ['tp', 'sem', 'tatib', 'osisJenis', 'namaSekolah'];
+  return {
+    siswa: baca_('siswa').filter(function (x) { return x.hapus !== '1' && (!x.status || /aktif/i.test(x.status)); }).map(function (x) { return { id: x.id, nama: x.nama, kelas: x.kelas, jk: x.jk, hapus: '' }; }),
+    rombel: baca_('rombel').filter(function (x) { return x.hapus !== '1' && x.tp === tp; }).map(function (x) { return { id: x.id, nama: x.nama, tp: x.tp, hapus: '' }; }),
+    anggota: [],
+    tatib: baca_('tatib').filter(function (x) { return x.pencatat === siapa.nama && String(x.tanggal) >= batas; }),
+    config: baca_('config').filter(function (c) { return izin.indexOf(c.id) >= 0; })
+  };
+}
+function kelolaAkunOsis_(p, siapa) {
+  const pn = siapa.peran; if (!['OSIS', 'Kesiswaan', 'Admin Sistem'].some(function (r) { return pn.indexOf(r) >= 0; })) throw new Error('Hanya Pembina OSIS, Kesiswaan, atau Admin');
+  if (p.op === 'jenis') { const v = (Array.isArray(p.jenis) ? p.jenis : []).map(String).filter(function (x) { return x.trim() && x.length < 120; }).slice(0, 60); if (!v.length) throw new Error('Pilih minimal satu jenis');
+    withLock_(function () { upsert_('config', [{ id: 'osisJenis', value: JSON.stringify(v) }], siapa.nama); }); return { row: { id: 'osisJenis' }, pin: '' }; }
+  return withLock_(function () {
+    const L = baca_('akunOsis'); let a = L.filter(function (x) { return x.id === p.id; })[0], pin = '';
+    if (p.op === 'buat') {
+      const m = baca_('siswa').filter(function (x) { return x.id === p.siswaId && x.hapus !== '1'; })[0]; if (!m) throw new Error('Siswa tidak ditemukan');
+      if (!m.nis && !m.nisn) throw new Error('Siswa belum punya NIS/NISN untuk login');
+      a = L.filter(function (x) { return x.siswaId === m.id && x.hapus !== '1'; })[0] || { id: 'os' + Utilities.getUuid().slice(0, 8), siswaId: m.id, hapus: '' };
+      a.jabatan = String(p.jabatan || a.jabatan || 'Pengurus').slice(0, 60); a.aktif = '1'; pin = pinAcak_(); a.pinHash = hash_(a.id, pin);
+    } else {
+      if (!a) throw new Error('Akun tidak ditemukan');
+      if (p.op === 'reset') { pin = pinAcak_(); a.pinHash = hash_(a.id, pin); a.aktif = '1'; }
+      else if (p.op === 'aktif') a.aktif = p.aktif ? '1' : '0';
+      else if (p.op === 'hapus') { a.hapus = '1'; a.aktif = '0'; }
+      else if (p.op === 'jabatan') a.jabatan = String(p.jabatan || '').slice(0, 60);
+      else throw new Error('Perintah tidak dikenal');
+    }
+    upsert_('akunOsis', [a], siapa.nama);
+    const o = Object.assign({}, a); delete o.pinHash; return { row: o, pin: pin };
+  });
 }
 
 /** Simpan/perbarui pegawai. Peran sensitif dan peran untuk diri sendiri diajukan ke Kepala Sekolah. */
@@ -491,6 +542,7 @@ function ambil_(siapa, pilih) {
     siswaAdm: function () { return sub.indexOf('kesiswaan') >= 0 || ks || punya('Kesiswaan') ? baca_('siswaAdm') : []; },
     dapodikCek: function () { return sub.indexOf('dapodik') >= 0 || ks || punya('Admin Sistem') ? baca_('dapodikCek') : []; },
     template: function () { return baca_('template'); },
+    akunOsis: function () { return ['OSIS', 'Kesiswaan', 'Admin Sistem'].some(punya) ? baca_('akunOsis').map(function (x) { const o = Object.assign({}, x); delete o.pinHash; return o; }) : []; },
     lapWali: function () { const semua = ['Kurikulum', 'Kepala Sekolah', 'Kesiswaan', 'BK', 'TU', 'Admin Sistem'].some(punya); return baca_('lapWali').filter(function (x) { return semua || rombelNilai.some(function (r) { return r.nama === x.kelas && r.waliId === siapa.id; }); }); },
     alur: function () { return baca_('alur').filter(function (x) { return x.pengaju === siapa.id || punya('Kepala Sekolah') || punya('Admin Sistem') || langkahAlur_(x).some(function (l) { return punya(l.peran); }); }); },
     dokumen: function () { return baca_('dokumen').filter(function (x) { return bolehDok_(x, siapa); }).map(function (x) { const o = Object.assign({}, x); delete o.fileId; return o; }); },
@@ -1026,7 +1078,7 @@ function validasiRpel_(rows,siapa){
 function tanggalSah_(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;}
 function samaBidang_(a,b,fields){return fields.every(function(k){return String(a[k]??'')===String(b[k]??'');});}
 function validasiKesiswaan_(t,rows,siapa){
- const p=siapa.peran, verif=p.includes('Kesiswaan')||p.includes('Admin Sistem'), lama=baca_(t), siswa=baca_('siswa'), rombel=baca_('rombel'), anggota=baca_('anggota'), ids=new Set();
+ const p=siapa.peran, osis=!!siapa.osis, jOsis=osis?osisJenis_():[], hari=osis?Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd'):'', verif=!osis&&(p.includes('Kesiswaan')||p.includes('Admin Sistem')), lama=baca_(t), siswa=baca_('siswa'), rombel=baca_('rombel'), anggota=baca_('anggota'), ids=new Set();
  const fields=t==='tatib'?['tp','tanggal','jam','siswaId','kelas','jenis','poin','ket']:['tp','tanggal','siswaId','kelas','lomba','bidang','tingkat','juara','penyelenggara','ket'];
  return rows.map(function(r){
   if(ids.has(r.id))throw Error('ID catatan ganda');ids.add(r.id);
@@ -1046,6 +1098,7 @@ function validasiKesiswaan_(t,rows,siapa){
   const kelas=rombel.filter(x=>x.tp===o.tp&&x.hapus!=='1'&&x.nama===o.kelas);
   if(m.kelas!==o.kelas&&!anggota.some(x=>x.siswaId===m.id&&x.tp===o.tp&&x.hapus!=='1'&&kelas.some(z=>z.id===x.rombelId)))throw Error('Kelas tidak sesuai data siswa');
   if(!verif&&p.includes('Wali Kelas')&&!p.some(x=>['Guru','BK','OSIS'].includes(x))&&!kelas.some(x=>x.waliId===siapa.id))throw Error('Bukan kelas binaan');
+  if(osis&&(t!=='tatib'||jOsis.indexOf(String(o.jenis))<0||Number(o.poin)>10||o.tanggal!==hari||status!=='Draft'))throw Error('Pengurus OSIS hanya mencatat atribut/keterlambatan hari ini; pembina yang memverifikasi');
   if(t==='tatib'&&(!String(o.jenis||'').trim()||!Number.isSafeInteger(Number(o.poin))||Number(o.poin)<0||Number(o.poin)>1000))throw Error('Jenis atau poin tidak valid');
   if(t==='prestasi'&&!String(o.lomba||'').trim())throw Error('Nama lomba wajib diisi');
   o.pencatat=siapa.nama;o.verifikator=status==='Terverifikasi'?siapa.nama:'';o.status=status;return o;
