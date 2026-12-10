@@ -97,7 +97,7 @@ const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
 const TULIS = {
   pegRiwayat: PERAN,
   alur: PERAN,
-  lapWali: ['Kurikulum', 'Kepala Sekolah', 'Wali Kelas'],
+  lapWali: ['Kurikulum', 'Kepala Sekolah', 'Wali Kelas', 'Admin Sistem'],
   hadirPeg: ['TU', 'Kepala Sekolah'],
   gaji: ['TU', 'Bendahara', 'Kepala Sekolah'],
   siswaAdm: ['TU', 'Kepala Sekolah'],
@@ -290,7 +290,7 @@ function handle_(p) {
         return out_({ ok: true });
       }
       case 'lapWaliTarik': {
-        if (!admin && !['Kurikulum', 'Kepala Sekolah'].some(punya)) throw new Error('Hanya Kurikulum atau Kepala Sekolah');
+        if (!admin && !['Kurikulum', 'Kepala Sekolah'].some(punya)) throw new Error('Hanya Kurikulum, Kepala Sekolah atau Admin Sistem');
         const url = String((baca_('config').filter(function (c) { return c.id === 'lwFormSheet'; })[0] || {}).value || ''), m = url.match(/[-\w]{25,}/);
         if (!m) throw new Error('Link spreadsheet jawaban Google Form belum diisi');
         let ssF; try { ssF = SpreadsheetApp.openById(m[0]); } catch (e) { throw new Error('LIMATA belum diberi akses ke spreadsheet jawaban form. Bagikan spreadsheet itu (Pelihat) ke ' + Session.getEffectiveUser().getEmail()); }
@@ -631,7 +631,7 @@ function validasiTU_(t, rows, siapa) {
 }
 /* ===== Laporan wali kelas ===== */
 function validasiLapWali_(rows, siapa) {
-  const punya = function (r) { return siapa.peran.indexOf(r) >= 0; }, penuh = punya('Kurikulum') || punya('Kepala Sekolah'), lamaMap = {};
+  const punya = function (r) { return siapa.peran.indexOf(r) >= 0; }, penuh = punya('Kurikulum') || punya('Kepala Sekolah') || punya('Admin Sistem'), lamaMap = {};
   baca_('lapWali').forEach(function (r) { lamaMap[r.id] = r; });
   const tp = (baca_('config').filter(function (c) { return c.id === 'tp'; })[0] || {}).value || '';
   const rombel = baca_('rombel').filter(function (r) { return r.tp === tp && r.waliId === siapa.id; }).map(function (r) { return r.nama; });
