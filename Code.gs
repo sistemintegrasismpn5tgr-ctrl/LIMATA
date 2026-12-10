@@ -638,6 +638,7 @@ function validasiLapWali_(rows, siapa) {
   return rows.map(function (o) {
     o = bersih_(o); o.kelas = teks_(o.kelas, 20, 'Kelas'); o.data = jsonTeks_(o.data, 40000); o.catatan = teks_(o.catatan, 5000, 'Catatan rapat');
     if (!penuh) { const lama = lamaMap[o.id];
+      if (o.hapus === '1' || (lama && lama.hapus === '1')) throw new Error('Hapus/pulihkan laporan hanya oleh pengelola rapat');
       if (rombel.indexOf(o.kelas) < 0 || (lama && rombel.indexOf(lama.kelas) < 0)) throw new Error('Wali kelas hanya mengisi laporan kelasnya sendiri');
       o.catatan = lama ? lama.catatan : ''; }
     return o;
