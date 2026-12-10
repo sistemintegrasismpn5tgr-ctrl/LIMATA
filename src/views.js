@@ -21,7 +21,7 @@ const MENU = [
   { k: 'supervisi', t: 'Supervisi Akademik', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
   { k: 'ujian', t: 'Ujian / Asesmen', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
   { k: 'kokurikuler', t: 'Kokurikuler', r: ['Kurikulum', 'Guru', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
-  { k: 'lapwali', t: 'Laporan Wali Kelas (Rapat)', r: ['Kurikulum', 'Kepala Sekolah', 'Wali Kelas', 'Kesiswaan', 'BK', 'TU'] },
+  { k: 'lapwali', t: 'Laporan Wali Kelas (Rapat)', r: ['Kurikulum', 'Kepala Sekolah', 'Wali Kelas', 'Kesiswaan', 'BK', 'TU', 'Admin Sistem'] },
   { k: 'kalender', t: 'Kalender Akademik', r: SEMUA },
   { sep: 'Kesiswaan & BK' },
   { k: 'piket', t: 'Dasbor Guru Piket', r: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Admin Sistem', 'Wali Kelas', 'BK', 'TU'] },
