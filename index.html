@@ -2791,7 +2791,7 @@ const KOND = [['baik', 'Baik'], ['rusakRingan', 'Rusak ringan'], ['rusakBerat', 
 VIEWS.sarpras = el => {
   if (perluGS(el, 'aset')) return;
   const US = unitSaya(), semua = UNIT.map(u => u[0]); let u = LS.get('spU', US[0] || 'Sarpras'); if (!semua.includes(u)) u = semua[0];
-  const TAB = [['aset', u === 'Perpustakaan' ? 'Koleksi' : 'Inventaris'], ['ruang','Gedung & Ruangan'], ['kir','KIR'], ['profil','Profil Aset'], ['rawat','Pemeliharaan'], ['pinjam', 'Peminjaman'], ['rusak', 'Laporan kerusakan'], ...(u==='Sarpras'&&lwSarprasBoleh()?[['lapwali-sp','Kebutuhan kelas (rapat)']]:[]), ...(u === 'Perpustakaan' ? [['kunjung', 'Kunjungan'], ['prekap', 'Rekap & laporan']] : /^Lab/.test(u) ? [['jurnal', 'Jurnal penggunaan lab']] : [])];
+  const TAB = [['aset', u === 'Perpustakaan' ? 'Koleksi' : 'Inventaris'], ['ruang','Gedung & Ruangan'], ['kir','KIR'], ['profil','Profil Aset'], ['rawat','Pemeliharaan'], ['pinjam', 'Peminjaman'], ['rusak', 'Laporan kerusakan'], ...(u==='Sarpras'&&lwSarprasBoleh()?[['lapwali-sp','Kebutuhan kelas (rapat)'],['final-sp','Distribusi, KIB & opname']]:[]), ...(u === 'Perpustakaan' ? [['kunjung', 'Kunjungan'], ['prekap', 'Rekap & laporan']] : /^Lab/.test(u) ? [['jurnal', 'Jurnal penggunaan lab']] : [])];
   let tab = LS.get('spT', 'aset'); if (!TAB.some(t => t[0] === tab)) tab = 'aset';
   const A = live('aset').filter(x => x.unit === u), P = live('pinjam').filter(x => x.unit === u && x.status !== 'Kembali'), R = live('kerusakan').filter(x => x.unit === u && x.status !== 'Selesai');
   const tot = k => A.reduce((s, x) => s + nNum(x[k]), 0), telat = P.filter(x => x.tglKembali && x.tglKembali < todayISO()).length;
@@ -2801,7 +2801,7 @@ VIEWS.sarpras = el => {
    <div class="chips" id="spT" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="spB"></div></div>`;
   $('#spU').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('spU', b.dataset.k); render(); } };
   $('#spT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('spT', b.dataset.k); render(); } };
-  ({ aset: spAset, ruang: spRuang, kir: spKIR, profil: spProfilAset, rawat: spRawatAset, pinjam: spPinjam, rusak: spRusak, kunjung: spKunjung, jurnal: spJurnal, prekap: spPRekap, 'lapwali-sp': spLaporanWali })[tab]($('#spB'), u, bisaUnit(u));
+  ({ aset: spAset, ruang: spRuang, kir: spKIR, profil: spProfilAset, rawat: spRawatAset, pinjam: spPinjam, rusak: spRusak, kunjung: spKunjung, jurnal: spJurnal, prekap: spPRekap, 'lapwali-sp': spLaporanWali, 'final-sp': spFinalPanel })[tab]($('#spB'), u, bisaUnit(u));
 };
 function spLaporanWali(el){el.innerHTML='<p>Rekap kondisi dan kebutuhan sarpras seluruh kelas dari laporan wali kelas semester aktif.</p><div class="btns"><button class="btn" id="spLwBuka">Buka rekap kebutuhan kelas</button><button class="btn pri" id="spVerBuka">Verifikasi & prioritas</button></div>';$('#spLwBuka').onclick=lwBukaSarpras;$('#spVerBuka').onclick=spVerifikasiKelas;}
 
@@ -2844,6 +2844,72 @@ function spAnggaranForm(r){
       try{const res=await api(canReal?'spCatatRealisasi':'spAjukanAnggaran',payload);if(!res.ok)throw Error(res.error);close();toast(canReal?'Realisasi tercatat':'Pengajuan tersimpan',true);spVerifikasiKelas();}catch(e){toast(e.message);b.disabled=false;}
     });
   });
+}
+
+
+/* Finalisasi Sarpras: satu panel ringkas, data server, tidak menebak nilai/klasifikasi. */
+const SPF_KIB=['A – Tanah','B – Peralatan dan mesin','C – Gedung dan bangunan','D – Jalan, irigasi dan jaringan','E – Aset tetap lainnya','F – Konstruksi dalam pengerjaan','Non-KIB / perlu klasifikasi'];
+const SPF_FIELDS=['id','unit','kode','nama','kategori','lokasi','jumlah','baik','rusakRingan','rusakBerat','tahun','sumber','ket','hapus'];
+const spfSnapshot=a=>Object.fromEntries(SPF_FIELDS.map(k=>[k,String(a[k]??'')]));
+const spfInput=(id,label,v='',type='text')=>'<label class="f">'+label+'<input id="'+id+'" type="'+type+'" value="'+esc(v??'')+'"'+(type==='number'?' min="0" step="1"':'')+'></label>';
+const spfSel=(id,label,opts,v='')=>'<label class="f">'+label+'<select id="'+id+'">'+optHtml(['',...opts],v)+'</select></label>';
+const spfArea=(id,label,v='')=>'<label class="f">'+label+'<textarea id="'+id+'" rows="3">'+esc(v)+'</textarea></label>';
+const spfVal=id=>$('#'+id).value.trim();
+function spfTable(H,R){return lwSpTabel(H,R);}
+function spfExport(n,H,R,period){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([[period],H,...R]),'Rekap');saveFile(n+'.xlsx',xlsxBlob(wb));}
+function spfPrint(n,H,R,period){const pages=[];for(let i=0;i<Math.max(1,R.length);i+=12)pages.push(halaman(kopImg()+'<p class="jd">'+esc(n.toUpperCase())+'</p><p class="jd">'+esc(period)+'</p>'+spfTable(H,R.slice(i,i+12))+(i+12>=R.length?ttdDua('Mengetahui,<br>Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek'),esc(cfg('kota')||'Tangerang')+', '+tglHariIni()+'<br>Wakasek Sarpras,',penanggung('Sarpras').nama,penanggung('Sarpras').nip):''),true));pratinjau(n,pages);}
+function spFinalPanel(el){
+ el.innerHTML='<p>Distribusi hasil realisasi, KIB internal, pemeriksaan fisik dan laporan akhir.</p><button class="btn pri" id="spfOpen">Buka administrasi Sarpras</button>';$('#spfOpen').onclick=()=>spFinalBuka();
+}
+async function spFinalBuka(tab='dist'){
+ const uidAktif=S.id;if(S.as||!lwSarprasBoleh())return;
+ let d;try{d=await api('spFinalData');if(!d.ok)throw Error(d.error);}catch(e){toast(e.message);return;}if(S.id!==uidAktif||S.as)return;
+ const A=d.aset||[],R=d.realisasi||[],D=d.distribusi||[],K=d.kib||[],O=d.opname||[],P='Semester '+d.sem+' · TP '+d.tp, w=spvTulis();
+ const reg=a=>K.find(x=>x.id===a.id)||{}, dist=r=>D.find(x=>x.id===r.id), periode=x=>x.tp===d.tp&&x.sem===d.sem;
+ const tabs=[['dist','Distribusi'],['kib','KIB internal'],['op','Stok opname'],['lap','Laporan akhir']];
+ const title=tabs.find(x=>x[0]===tab)[1];let H=[], rows=[], actions=[], info='', stats='';
+ if(tab==='dist'){
+   H=['Kelas','Barang','Jumlah','Tanggal realisasi','Lokasi tujuan','Penerima','Status distribusi'];
+   R.filter(periode).forEach(r=>{const x=dist(r);rows.push([r.kelas,r.barang,r.jumlah+' '+r.satuan,r.tanggal,x?.lokasi||'',x?.penerima||'',x?.status||'Belum dicatat']);actions.push(w&&x?.status!=='Tercatat'?()=>spfDistribusi(r,x,d):null);});
+   info='Pilih ruangan terdaftar. Untuk aset yang sudah masuk inventaris, tautkan saja agar stok tidak ganda. Barang pengganti lama tidak otomatis dihapus.';
+ }else if(tab==='kib'){
+   H=['Kode','Nama aset','Lokasi','Jumlah','Kelompok KIB','No register','Tanggal perolehan','Nilai total (Rp)','Dokumen'];
+   A.forEach(a=>{const k=reg(a);rows.push([a.kode,a.nama,a.lokasi,a.jumlah,k.kelompok||'Belum diklasifikasi',k.register||'',k.tglPerolehan||'',k.nilai||'',k.dokumen||'']);actions.push(w?()=>spfKib(a,k):null);});
+   info='Register internal berbasis baris inventaris. Klasifikasi, nilai dan nomor register diisi berdasarkan dokumen aset resmi; format BMD daerah perlu diverifikasi.';
+ }else if(tab==='op'){
+   H=['Tanggal','Kode','Aset','Lokasi','Jumlah sistem saat cek','Jumlah fisik','Baik','Rusak ringan','Rusak berat','Selisih','Status','Catatan'];
+   O.filter(periode).slice().sort((a,b)=>b.tanggal.localeCompare(a.tanggal)).forEach(o=>{let n=0;try{n=Number(JSON.parse(o.sistem).jumlah)}catch(e){}const f=Number(o.baik)+Number(o.ringan)+Number(o.berat);rows.push([o.tanggal,o.kode,o.nama,o.lokasi,n,f,o.baik,o.ringan,o.berat,f-n,o.status,o.catatan]);actions.push(has('Kepala Sekolah')&&!o.review?()=>spfReview(o):null);});
+   info='Pemeriksaan fisik disimpan sebagai riwayat. Tidak mengubah jumlah atau kondisi inventaris otomatis. Kepala Sekolah meninjau hasil; rekonsiliasi hanya setelah koreksi resmi inventaris.';
+ }else{
+   const kebutuhan=d.kebutuhan||[],real=R.filter(periode),nom=x=>Number(x||0),sum=(l,f)=>l.reduce((s,x)=>s+nom(f(x)),0),approved=kebutuhan.filter(x=>x.pengajuan?.status==='Disetujui'),pending=real.filter(x=>dist(x)?.status!=='Tercatat');
+   const overview=[['Jenis inventaris aktif',A.length],['Jumlah barang terdaftar',sum(A,x=>x.jumlah)],['Rusak ringan/berat',sum(A,x=>x.rusakRingan)+sum(A,x=>x.rusakBerat)],['Kebutuhan aktif',kebutuhan.length],['Belum diverifikasi',kebutuhan.filter(x=>!x.verifikasi||x.berubah).length],['Estimasi pengajuan disetujui aktif (Rp)',sum(approved,x=>x.pengajuan.estimasi)],['Realisasi periode (Rp)',sum(real,x=>x.biaya)],['Realisasi belum tercatat distribusinya',pending.length],['Aset belum diklasifikasi KIB',A.filter(a=>!reg(a).kelompok).length],['Catatan opname selisih belum rekonsiliasi',O.filter(x=>periode(x)&&['Perlu rekonsiliasi','Ditinjau – selisih terbuka'].includes(x.status)).length]];
+   H=['Indikator','Jumlah / nilai'];rows=overview;stats='<p class="small mut">Estimasi aktif dan realisasi periode memiliki cakupan berbeda; bukan saldo anggaran resmi. Jumlah inventaris merupakan agregat lintas satuan.</p>';info='Laporan ringkas untuk rapat pimpinan; rincian tersedia di tab masing-masing. Bukan BKU atau laporan BMD resmi.';
+ }
+ dialog('<h2 data-wide>'+esc(title)+'</h2><p>'+esc(P)+'</p><div class="chips">'+tabs.map(([k,n])=>'<button class="chip '+(tab===k?'on':'')+'" data-spft="'+k+'">'+n+'</button>').join('')+'</div><p class="note small">'+esc(info)+'</p>'+stats+'<div class="btns">'+(tab==='op'&&w?'<button class="btn pri" id="spfNew">+ Pemeriksaan fisik</button>':'')+'<button class="btn" id="spfX">Unduh Excel</button><button class="btn" id="spfP">Cetak F4</button></div><div class="scroll" style="max-height:55vh;margin-top:10px"><table><thead><tr>'+H.map(h=>'<th>'+esc(h)+'</th>').join('')+(tab!=='lap'?'<th>Aksi</th>':'')+'</tr></thead><tbody>'+(rows.map((r,i)=>'<tr>'+r.map(v=>'<td style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(v===''?'—':v)+'</td>').join('')+(tab!=='lap'?'<td>'+(actions[i]?'<button class="btn sm" data-spfa="'+i+'">Buka</button>':'')+'</td>':'')+'</tr>').join('')||'<tr><td colspan="'+(H.length+1)+'">Belum ada data.</td></tr>')+'</tbody></table></div>',close=>{
+   $$('[data-spft]').forEach(b=>b.onclick=()=>{close();spFinalBuka(b.dataset.spft);});$$('[data-spfa]').forEach(b=>b.onclick=()=>{close();actions[Number(b.dataset.spfa)]();});
+   $('#spfNew')&&($('#spfNew').onclick=()=>{close();spfOpname(d);});$('#spfX').onclick=()=>spfExport(title,H,rows,P);$('#spfP').onclick=()=>{close();spfPrint(title,H,rows,P);};
+ });
+}
+function spfForm(title,body,action,payload,tab){
+ dialog('<h2>'+esc(title)+'</h2>'+body+'<div class="btns" style="margin-top:12px"><button class="btn pri" id="spfSave">Simpan</button><button class="btn" id="spfBack">Kembali</button></div>',close=>{
+ $('#spfBack').onclick=()=>{close();spFinalBuka(tab);};
+ $('#spfSave').onclick=async()=>{const b=$('#spfSave');b.disabled=true;try{const p=payload(),r=await api(action,p);if(!r.ok)throw Error(r.error);close();toast('Tersimpan di server',true);await segarkanTabel('aset');spFinalBuka(tab);}catch(e){toast(e.message);b.disabled=false;}};
+ });
+}
+function spfDistribusi(r,x,d){
+ if(x?.status==='Menunggu sinkronisasi'){spfForm('Lanjutkan sinkronisasi','<p>Rencana sudah tercatat. Sistem memeriksa kondisi aset sebelum melanjutkan agar tidak terjadi penambahan ganda.</p>','spDistribusiSimpan',()=>({id:r.id}),'dist');return;}
+ const A=d.aset||[],ruang=(d.ruang||[]).map(x=>x.nama);
+ spfForm('Distribusi '+r.kelas+' · '+r.barang,'<p>Jumlah realisasi: '+esc(r.jumlah+' '+r.satuan)+'</p>'+spfSel('sfdMode','Jenis pencatatan',['Barang baru','Perbaikan','Pindah lokasi','Sudah tercatat'])+spfSel('sfdLok','Ruangan tujuan',ruang)+spfSel('sfdA','Aset lama (bila digunakan)',A.map(a=>[a.id,a.nama+' · '+a.lokasi+' · '+a.kode]))+spfInput('sfdKode','Kode baru (untuk barang baru)')+spfSel('sfdKat','Kategori barang baru',UNIT_KAT.Sarpras)+spfInput('sfdDana','Sumber dana barang baru')+spfInput('sfdRi','Unit rusak ringan dipulihkan (perbaikan)','0','number')+spfInput('sfdRb','Unit rusak berat dipulihkan (perbaikan)','0','number')+spfInput('sfdT','Tanggal distribusi / penanganan',todayISO(),'date')+spfInput('sfdP','Penerima / penanggung jawab')+spfArea('sfdC','Catatan / referensi serah terima'),'spDistribusiSimpan',()=>({id:r.id,mode:spfVal('sfdMode'),lokasi:spfVal('sfdLok'),asetId:spfVal('sfdA'),kode:spfVal('sfdKode'),kategori:spfVal('sfdKat'),sumberDana:spfVal('sfdDana'),ringan:spfVal('sfdRi'),berat:spfVal('sfdRb'),tanggal:spfVal('sfdT'),penerima:spfVal('sfdP'),catatan:spfVal('sfdC')}),'dist');
+}
+function spfKib(a,k){
+ spfForm('KIB · '+a.nama,spfSel('sfkK','Kelompok KIB',SPF_KIB,k.kelompok)+spfInput('sfkR','No register (sesuai dokumen)',k.register)+spfInput('sfkT','Tanggal perolehan',k.tglPerolehan,'date')+spfInput('sfkN','Nilai total baris (Rp)',k.nilai,'number')+spfInput('sfkD','Referensi dokumen',k.dokumen)+spfArea('sfkC','Keterangan',k.ket),'spKibSimpan',()=>({id:a.id,kelompok:spfVal('sfkK'),register:spfVal('sfkR'),tglPerolehan:spfVal('sfkT'),nilai:spfVal('sfkN'),dokumen:spfVal('sfkD'),ket:spfVal('sfkC')}),'kib');
+}
+function spfOpname(d){
+ const A=d.aset||[];if(!A.length){toast('Inventaris belum tersedia');spFinalBuka('op');return;}
+ spfForm('Pemeriksaan fisik aset',spfSel('sfoA','Aset yang diperiksa',A.map(a=>[a.id,a.nama+' · '+a.lokasi+' · jumlah sistem '+a.jumlah]))+spfInput('sfoT','Tanggal pemeriksaan',todayISO(),'date')+spfInput('sfoB','Jumlah fisik baik','','number')+spfInput('sfoR','Jumlah rusak ringan','','number')+spfInput('sfoX','Jumlah rusak berat','','number')+spfArea('sfoC','Catatan selisih / pemeriksaan'),'spOpnameSimpan',()=>{const a=A.find(x=>x.id===spfVal('sfoA'));if(!a)throw Error('Pilih aset');return {id:uid('spo'),asetId:a.id,snapshot:JSON.stringify(spfSnapshot(a)),tanggal:spfVal('sfoT'),baik:spfVal('sfoB'),ringan:spfVal('sfoR'),berat:spfVal('sfoX'),catatan:spfVal('sfoC')};},'op');
+}
+function spfReview(o){
+ spfForm('Review opname · '+o.nama,'<p>'+esc(o.lokasi)+' · '+esc(o.status)+'</p>'+spfSel('sfrS','Keputusan',['Direkonsiliasi','Ditinjau – selisih terbuka'])+spfArea('sfrC','Catatan keputusan'),'spOpnameReview',()=>({id:o.id,status:spfVal('sfrS'),catatan:spfVal('sfrC')}),'op');
 }
 
 function spAset(el, u, w) {
