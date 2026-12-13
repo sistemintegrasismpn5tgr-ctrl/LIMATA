@@ -179,6 +179,8 @@ function cariSelect(sel, ph) {
 }
 
 /* HP/tablet: daftar semua menu per kelompok dalam satu layar (menu samping berubah jadi strip mendatar) */
-function bukaMenuHp() { let sep = '', html = ''; menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep" style="margin:10px 0 4px">${esc(sep)}</div>`; sep = ''; } html += `<a class="notif-i" href="#${m.k}" data-mh="1"><b>${esc(judulMenu(m))}</b></a>`; });
+function bukaMenuHp() {
+  if (isAdmin()) { dialog(`<h2>Menu Admin</h2><div class="admin-menu-dialog">${adminNavHtml(true)}</div>`, close => { $$('[data-mh]').forEach(a => a.onclick = () => close()); }); return; }
+  let sep = '', html = ''; menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep" style="margin:10px 0 4px">${esc(sep)}</div>`; sep = ''; } html += `<a class="notif-i" href="#${m.k}" data-mh="1"><b>${esc(judulMenu(m))}</b></a>`; });
   dialog(`<h2>Semua menu</h2><a class="notif-i" href="#beranda" data-mh="1"><b>Beranda</b></a>${html}`, close => { $$('[data-mh]').forEach(a => a.onclick = () => close()); }); }
 document.addEventListener('click', e => { if (e.target && e.target.id === 'menuHp') bukaMenuHp(); });
