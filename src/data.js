@@ -117,7 +117,7 @@ VIEWS.rombel = el => {
   const kelasTeks = uniq(siswaAktif().filter(s => !placed.has(s.id)).map(s => s.kelas).filter(Boolean)).sort(sortKelas);
   el.innerHTML = `<div class="sheet"><span class="pill">Rombel & penempatan siswa</span>${w ? '' : viewOnly('rombel')}
    <div class="row" style="margin-bottom:12px"><label class="f">Tahun pelajaran<select id="rTP">${tps.map(t => `<option ${t === tp ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
-   ${w ? `<form id="rAdd" class="row"><label class="f">Rombel baru (bisa sekaligus, mis. 7A-7J)<input id="rN" placeholder="7A-7J, 8A, 9A-9K" style="width:240px"></label><button class="btn pri sm">Buat rombel</button></form>` : ''}</div>
+   ${w ? `<form id="rAdd" class="row"><label class="f">Rombel baru (bisa sekaligus, mis. 7A-7J)<input id="rN" placeholder="7A-7J, 8A, 9A-9K" style="width:240px"></label><button class="btn pri sm">Buat rombel</button></form><button class="btn" id="rOtomatis">Pembagian kelas otomatis</button>` : ''}</div>
    <div class="scroll"><table><thead><tr><th>Rombel</th><th>Wali kelas</th><th class="n">Siswa</th>${w ? '<th></th>' : ''}</tr></thead><tbody>${rb.map(r => `<tr><td><b>${esc(r.nama)}</b></td><td>${w ? `<select data-wali="${esc(r.id)}"><option value="">— belum —</option>${guru.map(g => `<option value="${esc(g.id)}" ${g.id === r.waliId ? 'selected' : ''}>${esc(g.nama)}</option>`).join('')}</select>` : esc(userName(r.waliId) || '–')}</td><td class="n">${isi(r.id)}</td>${w ? `<td><button class="btn sm dan" data-rdel="${esc(r.id)}">Hapus</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="4" class="mut">Belum ada rombel untuk ${esc(tp)}.</td></tr>`}</tbody></table></div></div>
    ${rb.length ? `<div class="sheet"><span class="pill">Penempatan siswa · ${esc(tp)}</span>
    <div class="row" style="margin-bottom:10px"><label class="f">Rombel tujuan<select id="rSel">${rb.map(r => `<option value="${esc(r.id)}" ${r.id === rid ? 'selected' : ''}>${esc(r.nama)} (${isi(r.id)} siswa)</option>`).join('')}</select></label></div>
@@ -135,6 +135,7 @@ VIEWS.rombel = el => {
   $('#rK') && ($('#rK').onchange = e => { LS.set('rK', e.target.value); render(); });
   $('#rQ') && ($('#rQ').onchange = e => { LS.set('rQ', e.target.value); render(); });
   if (!w) return;
+  $('#rOtomatis')&&($('#rOtomatis').onclick=()=>ksBagiBuka(tp));
   $('#rAdd').onsubmit = e => { e.preventDefault(); const names = expandKelas($('#rN').value); if (!names.length) return; const baru = names.filter(n => !rb.some(r => r.nama === n)).map(n => ({ id: uid('rb'), nama: n, tp, waliId: '', hapus: '' })); if (!baru.length) { toast('Rombel itu sudah ada'); return; } upsertLocal('rombel', baru, { undoLabel: `buat ${baru.length} rombel` }); render(); toast(`${baru.length} rombel dibuat: ${baru.map(r => r.nama).join(', ')}`, true); };
   el.querySelectorAll('[data-wali]').forEach(s => s.onchange = () => { const r = rb.find(x => x.id === s.dataset.wali); upsertLocal('rombel', [Object.assign({}, r, { waliId: s.value })], { undoLabel: 'ubah wali ' + r.nama }); toast('Wali kelas ' + r.nama + ' tersimpan', true); });
   el.querySelectorAll('[data-rdel]').forEach(b => b.onclick = async () => { const r = rb.find(x => x.id === b.dataset.rdel), n = isi(r.id); if (!await ask('Hapus rombel ' + r.nama + '?', n ? `${n} siswa di dalamnya ikut dilepas dari rombel ini. ` + 'Bisa dibatalkan dengan Urungkan.' : 'Bisa dibatalkan dengan Urungkan.', 'Hapus')) return; const lepas = ang.filter(a => a.rombelId === r.id).map(a => Object.assign({}, a, { hapus: '1' })); if (lepas.length) upsertLocal('anggota', lepas); upsertLocal('rombel', [Object.assign({}, r, { hapus: '1' })], { undoLabel: 'hapus rombel ' + r.nama }); if (lepas.length) { const u = UNDO.pop(); pushUndo('hapus rombel ' + r.nama, () => { u.fn(); upsertLocal('anggota', lepas.map(a => Object.assign({}, a, { hapus: '' }))); }); } render(); toast('Rombel dihapus', true); });
@@ -148,6 +149,64 @@ VIEWS.rombel = el => {
   });
   $('#rOut') && ($('#rOut').onclick = () => { const ids = $$('#rMem input:checked').map(i => i.value); if (!ids.length) { toast('Centang siswa dulu'); return; } upsertLocal('anggota', ang.filter(a => ids.includes(a.id)).map(a => Object.assign({}, a, { hapus: '1' })), { undoLabel: `keluarkan ${ids.length} siswa dari ${room.nama}` }); render(); toast(`${ids.length} siswa dikeluarkan`, true); });
 };
+
+
+/* Simulasi lokal, kriteria transparan; server memvalidasi aturan keras saat penerapan. */
+function ksBagiRancang(SIS,T,existing,opts){
+ const M=new Map(T.map(r=>[r.id,{id:r.id,nama:r.nama,rows:[],jk:{},asal:{},total:0,nilaiN:0}]));
+ const pool=new Map(SIS.map(s=>[s.id,s])), pos=new Map(), pisah=new Map();
+ for(const [a,b] of opts.pisah||[]){if(!pisah.has(a))pisah.set(a,new Set());if(!pisah.has(b))pisah.set(b,new Set());pisah.get(a).add(b);pisah.get(b).add(a);}
+ const tambah=(s,r)=>{r.rows.push(s.id);r.jk[s.jk]=(r.jk[s.jk]||0)+1;r.asal[s.kelas]=(r.asal[s.kelas]||0)+1;if(Number.isFinite(s.nilai)){r.total+=s.nilai;r.nilaiN++;}pos.set(s.id,r.id);};
+ for(const a of existing){pos.set(a.siswaId,a.rombelId);const r=M.get(a.rombelId);if(r)tambah(pool.get(a.siswaId)||{id:a.siswaId,jk:'',kelas:''},r);}
+ const calon=SIS.filter(s=>!pos.has(s.id)&&s.calon).sort((a,b)=>(pisah.get(b.id)?.size||0)-(pisah.get(a.id)?.size||0)||(opts.nilai?((b.nilai??-1)-(a.nilai??-1)):0)||String(a.nama).localeCompare(String(b.nama),'id'));
+ const rata=calon.filter(s=>Number.isFinite(s.nilai));const avg=rata.length?rata.reduce((n,s)=>n+s.nilai,0)/rata.length:0;
+ const rows=[],gagal=[];
+ for(const s of calon){
+   const available=[...M.values()].filter(r=>r.rows.length<opts.kapasitas&&![...(pisah.get(s.id)||[])].some(id=>pos.get(id)===r.id));
+   const score=r=>r.rows.length*20+(opts.jk?(r.jk[s.jk]||0)*7:0)+(opts.asal&&s.kelas?(r.asal[s.kelas]||0)*5:0)+(opts.nilai&&Number.isFinite(s.nilai)?Math.abs((r.total+s.nilai)-(r.nilaiN+1)*avg)/10:0);
+   available.sort((a,b)=>score(a)-score(b)||String(a.nama).localeCompare(String(b.nama),'id',{numeric:true}));
+   if(!available.length){gagal.push(s);continue;}const r=available[0];tambah(s,r);rows.push({siswaId:s.id,rombelId:r.id});
+ }
+ return {rows,gagal};
+}
+function ksBagiPasangan(teks,siswa){
+ const map=new Map();for(const s of siswa){if(s.nis){const k=String(s.nis).trim();map.set(k,map.has(k)?null:s.id);}}
+ return teks.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(line=>{const p=line.split(/[,;\t]/).map(s=>s.trim());if(p.length!==2||!map.get(p[0])||!map.get(p[1])||p[0]===p[1])throw Error('Pasangan tidak valid / NIS tidak unik: '+line);return p.map(k=>map.get(k));});
+}
+async function ksBagiBuka(tp){
+ if(S.as||!has('Admin Sistem','Kurikulum','Kesiswaan'))return;
+ let d;try{await flush();if(pending())throw Error('Sinkronkan perubahan dahulu');d=await api('ksBagiData',{tp});if(!d.ok)throw Error(d.error);}catch(e){toast(e.message);return;}
+ if(!d.rombel.length){toast('Buat rombel tujuan terlebih dahulu');return;}
+ const placed=new Set(d.anggota.map(a=>a.siswaId)),free=d.siswa.filter(s=>!placed.has(s.id)), asal=[...new Set(free.map(s=>s.kelas||''))].sort(sortKelas);
+ dialog('<h2 data-wide>Pembagian kelas otomatis · '+esc(tp)+'</h2><p class="note small">Simulasi tidak mengubah data. Siswa yang sudah punya rombel pada tahun tujuan tetap di kelasnya. Untuk naik kelas gunakan rombel tahun pelajaran mendatang.</p><div class="grid2"><div><h3>Sumber siswa (belum ditempatkan)</h3><div class="pick" id="kbaAsal">'+asal.map(k=>'<label><input type="checkbox" value="'+esc(k)+'"><span>'+esc(k||'Belum ada kelas asal')+' · '+free.filter(s=>(s.kelas||'')===k).length+' siswa</span></label>').join('')+'</div></div><div><h3>Rombel tujuan</h3><div class="pick" id="kbaTujuan">'+d.rombel.slice().sort((a,b)=>sortKelas(a.nama,b.nama)).map(r=>'<label><input type="checkbox" value="'+esc(r.id)+'"><span>'+esc(r.nama)+' · '+d.anggota.filter(a=>a.rombelId===r.id).length+' terisi</span></label>').join('')+'</div></div></div><label class="f">Kapasitas maksimum per kelas<input id="kbaKap" type="number" min="1" max="100" value="32"></label><div class="grid2"><label class="chk"><input type="checkbox" id="kbaJK" checked> Pemerataan L/P</label><label class="chk"><input type="checkbox" id="kbaAs" checked> Sebaran kelas asal</label><label class="chk"><input type="checkbox" id="kbaN"> Pemerataan nilai opsional</label></div><label class="f">Nilai opsional (NIS,nilai; satu siswa per baris, 0–100)<textarea id="kbaNilai" rows="4" placeholder="12345,85"></textarea></label><label class="f">Pasangan siswa yang harus dipisah (NIS,NIS; satu pasangan per baris)<textarea id="kbaPisah" rows="3"></textarea></label><p class="small mut">Nilai hanya untuk pemerataan, bukan penolakan siswa. Agama, catatan BK, dan kondisi kesehatan tidak dipakai.</p><button class="btn pri" id="kbaSim">Buat simulasi</button>',close=>{
+ $('#kbaSim').onclick=()=>{
+  try{
+   const origins=new Set($$('#kbaAsal input:checked').map(x=>x.value)),ids=$$('#kbaTujuan input:checked').map(x=>x.value),T=d.rombel.filter(r=>ids.includes(r.id)),kap=Number($('#kbaKap').value);
+   if(!origins.size||!T.length||!Number.isInteger(kap)||kap<1||kap>100)throw Error('Pilih siswa, tujuan dan kapasitas valid');
+   const nilai=new Map(),nis=new Map();d.siswa.forEach(s=>{if(s.nis){const k=String(s.nis).trim();nis.set(k,nis.has(k)?null:s.id);}});
+   if($('#kbaN').checked)for(const line of $('#kbaNilai').value.split(/\r?\n/).filter(x=>x.trim())){const p=line.split(/[,;\t]/).map(x=>x.trim()),n=Number(p[1]);if(p.length!==2||!nis.get(p[0])||!p[1]||!Number.isFinite(n)||n<0||n>100||nilai.has(nis.get(p[0])))throw Error('Nilai/NIS tidak valid: '+line);nilai.set(nis.get(p[0]),n);}
+   const opts={kapasitas:kap,jk:$('#kbaJK').checked,asal:$('#kbaAs').checked,nilai:$('#kbaN').checked,pisah:ksBagiPasangan($('#kbaPisah').value,d.siswa)};
+   const SIS=d.siswa.map(s=>({...s,calon:origins.has(s.kelas||'')&&!placed.has(s.id),nilai:nilai.get(s.id)}));
+   if(!SIS.some(s=>s.calon))throw Error('Tidak ada calon siswa');
+   const plan=ksBagiRancang(SIS,T,d.anggota,opts);close();ksBagiPreview(d,SIS,T,opts,plan);
+  }catch(e){toast(e.message);}
+ };
+ });
+}
+function ksBagiPreview(d,SIS,T,opts,plan){
+ const Smap=new Map(SIS.map(s=>[s.id,s])),Rmap=new Map(T.map(r=>[r.id,r.nama])),rows=plan.rows.map(x=>({...x})),gagal=plan.gagal;
+ const H=['NIS','Nama','L/P','Kelas asal','Nilai (opsional)','Rombel tujuan'];
+ const out=()=>rows.map(x=>{const s=Smap.get(x.siswaId);return [s.nis,s.nama,s.jk,s.kelas,s.nilai??'',Rmap.get(x.rombelId)||''];});
+ const summary=()=>T.map(r=>{const ids=d.anggota.filter(a=>a.rombelId===r.id).map(a=>a.siswaId).concat(rows.filter(x=>x.rombelId===r.id).map(x=>x.siswaId)),ss=ids.map(id=>Smap.get(id)).filter(Boolean),n=ss.filter(s=>Number.isFinite(s.nilai));return [r.nama,ids.length,ss.filter(s=>s.jk==='L').length,ss.filter(s=>s.jk==='P').length,n.length?(n.reduce((a,s)=>a+s.nilai,0)/n.length).toFixed(1):'—'];});
+ const invalid=()=>{const p=new Map(d.anggota.map(a=>[a.siswaId,a.rombelId]));rows.forEach(x=>p.set(x.siswaId,x.rombelId));return summary().some(x=>x[1]>opts.kapasitas)||(opts.pisah||[]).some(([a,b])=>p.has(a)&&p.get(a)===p.get(b));};
+ dialog('<h2 data-wide>Pratinjau pembagian kelas</h2><p>'+esc(d.tp)+' · '+rows.length+' siswa teralokasi · '+gagal.length+' belum teralokasi</p><p class="small mut">Pemerataan merupakan pendekatan heuristik, bukan jaminan hasil optimal. Perubahan tujuan manual tetap diuji terhadap kapasitas dan pasangan pemisahan.</p><div id="kbRing"></div>'+(gagal.length?'<p class="note warn">Belum teralokasi: '+esc(gagal.map(s=>s.nama).join(', '))+'. Ubah kriteria atau tambahkan kapasitas; penerapan diblokir.</p>':'')+'<div class="scroll" style="max-height:45vh"><table><thead><tr>'+H.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((x,i)=>{const s=Smap.get(x.siswaId);return '<tr>'+[s.nis,s.nama,s.jk,s.kelas,s.nilai??''].map(v=>'<td>'+esc(v||'—')+'</td>').join('')+'<td><select data-kbr="'+i+'">'+optHtml(T.map(r=>[r.id,r.nama]),x.rombelId)+'</select></td></tr>';}).join('')+'</tbody></table></div><div class="btns"><button class="btn" id="kbX">Unduh simulasi Excel</button><button class="btn" id="kbBack">Ubah kriteria</button><button class="btn pri" id="kbApply">Tetapkan pembagian</button></div><p id="kbMsg" class="small"></p>',close=>{
+ const draw=()=>{$('#kbRing').innerHTML=lwSpTabel(['Rombel','Jumlah','L','P','Rerata nilai tersedia'],summary());$('#kbApply').disabled=!!(gagal.length||invalid()||!rows.length);$('#kbMsg').textContent=invalid()?'Kapasitas atau aturan pemisahan belum terpenuhi.':'';};
+ $$('[data-kbr]').forEach(b=>b.onchange=()=>{rows[Number(b.dataset.kbr)].rombelId=b.value;draw();});draw();
+ $('#kbBack').onclick=()=>{close();ksBagiBuka(d.tp);};
+ $('#kbX').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([H,...out()]),'Pembagian');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Rombel','Jumlah','L','P','Rerata nilai tersedia'],...summary()]),'Rekap');saveFile('Simulasi pembagian kelas.xlsx',xlsxBlob(wb));};
+ $('#kbApply').onclick=async()=>{if(gagal.length||invalid())return;if(!confirm('Tetapkan '+rows.length+' siswa pada '+d.tp+'? Rombel yang sudah ditetapkan tidak dipindah.'))return;const b=$('#kbApply');b.disabled=true;try{const r=await api('ksBagiTerap',{tp:d.tp,rows,tujuan:T.map(x=>x.id),kapasitas:opts.kapasitas,pisah:opts.pisah});if(!r.ok)throw Error(r.error);close();toast(r.jumlah+' siswa ditempatkan',true);await reloadData();}catch(e){toast(e.message);b.disabled=false;}};
+ });
+}
 
 /* ===== Data induk: MATA PELAJARAN ===== */
 /* JP per minggu bawaan (struktur Kurikulum Merdeka SMP); periksa dan sesuaikan dengan struktur kurikulum sekolah */
