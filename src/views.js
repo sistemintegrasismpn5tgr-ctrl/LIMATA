@@ -29,7 +29,7 @@ const MENU = [
   { k: 'kesiswaan', t: 'Tata Tertib & Prestasi', r: ['Kesiswaan', 'Kurikulum', 'OSIS', 'BK', 'Wali Kelas', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'ekskul', t: 'Ekstrakurikuler & OSIS', r: ['Kesiswaan', 'OSIS', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'bk', t: 'Layanan BK (rahasia)', r: ['BK', 'Kepala Sekolah', 'Admin Sistem'] },
-  { k: 'bk-terusan', t: 'Laporan administratif BK', r: ['BK','TU','Kesiswaan','Kurikulum','Kepala Sekolah'] },
+  { k: 'bk-terusan', t: 'Laporan administratif BK', r: ['BK','TU','Kesiswaan','Kurikulum','Kepala Sekolah'], kunci: true },
   { sep: 'Sarana & layanan' },
   { k: 'sarpras', t: 'Sarpras, Lab & Perpustakaan', r: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Humas' },
