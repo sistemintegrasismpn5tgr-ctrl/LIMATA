@@ -220,6 +220,22 @@ aside{background:#fff;border-right:1px solid var(--line);backdrop-filter:none}
 .brand{display:flex;gap:10px;align-items:center}.brand img{width:40px;height:40px;object-fit:contain}.brand b{font-size:1.1rem;letter-spacing:.02em}.brand span{font-family:inherit;font-size:.8rem}
 nav a{border-radius:8px;min-height:38px;padding:7px 12px;font-size:.95rem}nav a:hover{background:var(--mint)}nav a.on{background:var(--mint);box-shadow:inset 3px 0 0 var(--deep);color:var(--deep)}
 nav .sep{font-family:inherit;text-transform:uppercase;letter-spacing:.06em;font-size:.72rem;font-weight:600;padding:12px 12px 2px}
+
+/* Admin: kelompok submenu yang dapat dibuka/tutup. */
+#nav.admin-nav{min-height:0;gap:4px}
+.admin-nav-group{flex:none;min-width:0}
+.admin-nav-group>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:38px;padding:7px 12px;border-radius:8px;font-size:.95rem;font-weight:600;color:var(--ink);cursor:pointer}
+.admin-nav-group>summary::-webkit-details-marker{display:none}
+.admin-nav-group>summary::after{content:"›";font-size:1.2rem;line-height:1;transition:transform .15s ease;color:var(--muted)}
+.admin-nav-group[open]>summary::after{transform:rotate(90deg)}
+.admin-nav-group>summary:hover,.admin-nav-group[open]>summary,.admin-nav-group.active-group>summary{background:var(--mint);color:var(--deep)}
+.admin-nav-group>summary:focus-visible{outline:2px solid var(--deep);outline-offset:-2px}
+.admin-nav-children{margin:3px 0 5px 13px;padding-left:7px;border-left:1px solid var(--line)}
+#nav.admin-nav .admin-nav-children a,.admin-menu-dialog .admin-nav-children a{min-height:34px;padding:6px 9px;font-size:.86rem;line-height:1.35;white-space:normal}
+.admin-menu-dialog a{display:flex;align-items:center;min-height:38px;padding:7px 12px;color:var(--ink);text-decoration:none;border-radius:8px;font-weight:500}
+.admin-menu-dialog a:hover{background:var(--mint)}
+@media(max-width:860px){#nav.admin-nav{display:none}.admin-menu-dialog{max-height:65vh;overflow:auto}}
+
 .who{border-radius:8px;box-shadow:0 0 0 1px var(--line) inset}
 .top h1{font-size:clamp(1.25rem,2.4vw,1.6rem)}.top h1 .name{color:var(--deep)}
 .sheet{border-radius:10px;padding:20px clamp(14px,2vw,24px);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(20,40,25,.06)}
