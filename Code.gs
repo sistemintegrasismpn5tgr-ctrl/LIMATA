@@ -30,6 +30,7 @@ const TABLES = {
   lapWali: ['id','tp','sem','kelas','data','catatan','hapus'],
   lwTindak: ['id','tp','sem','kelas','bidang','keputusan','pj','target','status','hasil','versi','hapus'],
   spKebutuhan: ['id','tp','sem','kelas','item','sumber','barang','jumlah','satuan','prioritas','penanganan','status','catatan','versi','hapus'],
+  spRealisasi: ['id','kebutuhanId','tp','sem','kelas','barang','jumlah','satuan','estimasi','biaya','tanggal','bukti','hasil','hapus'],
   akunOsis: ['id','siswaId','jabatan','pinHash','aktif','hapus'],
   alur: ['id','jenis','judul','isi','pengaju','pengajuNama','tahap','status','langkah','catatan','riwayat','refDok','tanggal','hapus'],
   dokumen: ['id','induk','versi','judul','kategori','klasifikasi','modul','refId','akses','pemilik','fileId','nama','mime','ukuran','tanggal','ket','hapus'],
@@ -308,6 +309,16 @@ function handle_(p) {
         catat_(siapa.nama,'tindak lanjut rapat',row.id+' · '+row.bidang+' · '+row.status);
         return out_({ok:true,row});
       }
+      case 'spAjukanAnggaran': {
+        if(!spKebutuhanTulis_(siapa))throw new Error('Hanya Sarpras atau Admin dapat mengajukan');
+        const row=withLock_(function(){const o=spAjukanAnggaran_(p,siapa);upsert_('alur',[o],siapa.nama);return o;});
+        catat_(siapa.nama,'pengajuan sarpras',row.id);return out_({ok:true,row});
+      }
+      case 'spCatatRealisasi': {
+        if(!spKebutuhanTulis_(siapa))throw new Error('Hanya Sarpras atau Admin dapat mencatat realisasi');
+        const row=withLock_(function(){const o=spCatatRealisasi_(p);upsert_('spRealisasi',[o],siapa.nama);return o;});
+        catat_(siapa.nama,'realisasi sarpras',row.id);return out_({ok:true,row});
+      }
       case 'spKebutuhanList': {
         if(!spKebutuhanAkses_(siapa))throw new Error('Akses verifikasi sarpras ditolak');
         return out_(Object.assign({ok:true},spKebutuhanData_()));
@@ -580,6 +591,7 @@ function ambil_(siapa, pilih) {
     akunOsis: function () { return ['OSIS', 'Kesiswaan', 'Admin Sistem'].some(punya) ? baca_('akunOsis').map(function (x) { const o = Object.assign({}, x); delete o.pinHash; return o; }) : []; },
     lwTindak: function () { return lwTindakBaca_(siapa); },
     spKebutuhan: function () { return spKebutuhanAkses_(siapa)?baca_('spKebutuhan').filter(r=>r.hapus!=='1'):[]; },
+    spRealisasi: function () { return (spKebutuhanAkses_(siapa)||punya('Bendahara'))?baca_('spRealisasi').filter(r=>r.hapus!=='1'):[]; },
     lapWali: function () { const semua = ['Kurikulum', 'Kepala Sekolah', 'Kesiswaan', 'BK', 'TU', 'Admin Sistem'].some(punya); return baca_('lapWali').filter(function (x) { return semua || rombelNilai.some(function (r) { return r.nama === x.kelas && r.waliId === siapa.id; }); }); },
     alur: function () { return baca_('alur').filter(function (x) { return x.pengaju === siapa.id || punya('Kepala Sekolah') || punya('Admin Sistem') || langkahAlur_(x).some(function (l) { return punya(l.peran); }); }); },
     dokumen: function () { return baca_('dokumen').filter(function (x) { return bolehDok_(x, siapa); }).map(function (x) { const o = Object.assign({}, x); delete o.fileId; return o; }); },
@@ -769,13 +781,15 @@ function spKebutuhanSumber_(p,rows){
 }
 function spKebutuhanData_(){
   const p=lwTindakPeriode_(), sumber=spKebutuhanSumber_(p,baca_('lapWali')), lama=baca_('spKebutuhan').filter(r=>r.tp===p.tp&&r.sem===p.sem&&r.hapus!=='1');
-  const map=new Map(lama.map(r=>[r.id,r])), aktif=sumber.map(s=>{const l=map.get(s.id);return {...s,verifikasi:l||null,berubah:!!l&&l.sumber!==s.sumber};});
+  const A=baca_('alur').filter(r=>spAlurId_(r.id)), R=baca_('spRealisasi').filter(r=>r.hapus!=='1');
+  const map=new Map(lama.map(r=>[r.id,r])), aktif=sumber.map(s=>{const l=map.get(s.id), list=spAlurUntuk_(s.id,A), a=list.find(spAlurAktif_)||list[0], real=R.find(r=>r.kebutuhanId===s.id);return {...s,verifikasi:l||null,berubah:!!l&&l.sumber!==s.sumber,pengajuan:a?{id:a.id,status:a.status,tahap:a.tahap,estimasi:spAlurMeta_(a).estimasi,catatan:a.catatan}:null,realisasi:real||null};});
   const ids=new Set(sumber.map(r=>r.id));return {tp:p.tp,sem:p.sem,rows:aktif,riwayat:lama.filter(r=>!ids.has(r.id))};
 }
 function spKebutuhanValidasi_(p){
   const data=spKebutuhanData_(), s=data.rows.find(r=>r.id===p.id);
   if(!s)throw new Error('Kebutuhan tidak lagi tercantum pada laporan aktif. Muat ulang.');
   const lama=s.verifikasi;
+  if(spAlurUntuk_(s.id).some(spAlurAktif_)||baca_('spRealisasi').some(r=>r.kebutuhanId===s.id&&r.hapus!=='1'))throw Error('Verifikasi terkunci karena ada pengajuan aktif atau realisasi');
   if(String(p.versi||'')!==String(lama?lama.versi:''))throw new Error('Data berubah. Muat ulang sebelum menyimpan.');
   if(String(p.sumber||'')!==s.sumber)throw new Error('Jawaban wali kelas berubah. Periksa kembali.');
   const status=teks_(p.status,40,'Status'),prioritas=teks_(p.prioritas,20,'Prioritas'),penanganan=teks_(p.penanganan,40,'Penanganan'),barang=teks_(p.barang,500,'Barang'),jumlah=teks_(p.jumlah,10,'Jumlah'),satuan=teks_(p.satuan,30,'Satuan'),catatan=teks_(p.catatan,3000,'Catatan');
@@ -787,6 +801,61 @@ function spKebutuhanValidasi_(p){
   if(!lama&&['Dalam penanganan','Selesai'].includes(status))throw new Error('Verifikasi dahulu sebelum penanganan');
   if(s.berubah&&['Dalam penanganan','Selesai'].includes(status))throw new Error('Sumber berubah. Verifikasi kembali dahulu');
   return {id:s.id,tp:s.tp,sem:s.sem,kelas:s.kelas,item:s.item,sumber:s.sumber,barang,jumlah,satuan:jumlah?satuan:'',prioritas:status==='Tidak diperlukan'?'':prioritas,penanganan,status,catatan,versi:String(lama?Number(lama.versi||0)+1:1),hapus:''};
+}
+
+
+/* Pengajuan terhubung ke kebutuhan: alur baku, snapshot verifikasi, satu realisasi akhir per pengajuan. */
+const SP_ALUR_JENIS_='Pengadaan / perbaikan barang';
+const SP_ALUR_LANGKAH_=[{peran:'Sarpras',aksi:'Verifikasi kebutuhan'},{peran:'Bendahara',aksi:'Verifikasi anggaran'},{peran:'Kepala Sekolah',aksi:'Persetujuan'}];
+function spAlurId_(id){return String(id||'').startsWith('spk|');}
+function spAlurMeta_(r){
+  if(!spAlurId_(r.id))return null;
+  const m=String(r.id).match(/^spk\|(.+)\|a([1-9]\d*)$/),v=String(r.isi||'').match(/^Versi verifikasi: ([1-9]\d*)\nEstimasi biaya \(Rp\): (\d+)\n/);
+  return m&&v?{kebutuhanId:m[1],attempt:Number(m[2]),versi:v[1],estimasi:v[2]}:null;
+}
+function spAlurUntuk_(id,A){return (A||baca_('alur')).filter(r=>r.hapus!=='1'&&spAlurMeta_(r)?.kebutuhanId===id).sort((a,b)=>spAlurMeta_(b).attempt-spAlurMeta_(a).attempt);}
+function spAlurAktif_(r){return r&&['Diajukan','Disetujui'].includes(r.status);}
+function spRupiah_(v){const s=String(v??'').trim();if(!/^\d{1,13}$/.test(s)||!Number.isSafeInteger(Number(s)))throw Error('Nominal rupiah harus bilangan bulat tidak negatif');return String(Number(s));}
+function spSumberCocok_(a){
+  const m=spAlurMeta_(a);if(!m)throw Error('Referensi kebutuhan tidak valid');
+  const d=spKebutuhanData_(),s=d.rows.find(x=>x.id===m.kebutuhanId),v=s?.verifikasi;
+  if(!v||s.berubah||String(v.versi)!==m.versi||v.status!=='Terverifikasi')throw Error('Verifikasi kebutuhan berubah atau tidak aktif. Minta revisi sebelum melanjutkan.');
+  return v;
+}
+function spAjukanAnggaran_(p,siapa){
+  const d=spKebutuhanData_(),s=d.rows.find(x=>x.id===p.id),v=s?.verifikasi;
+  if(!v||s.berubah||v.status!=='Terverifikasi'||String(v.versi)!==String(p.versi)||!v.jumlah||!v.satuan)throw Error('Verifikasi aktif dan jumlah barang wajib lengkap');
+  if(!['Pengadaan','Penggantian','Perbaikan','Penataan / redistribusi'].includes(v.penanganan))throw Error('Penanganan tidak valid');
+  const A=spAlurUntuk_(s.id);if(A.some(spAlurAktif_)||baca_('spRealisasi').some(r=>r.kebutuhanId===s.id&&r.hapus!=='1'))throw Error('Kebutuhan sudah memiliki pengajuan aktif atau realisasi');
+  const biaya=spRupiah_(p.estimasi),alasan=teks_(p.alasan,1000,'Dasar estimasi');if(!alasan)throw Error('Isi dasar estimasi / penanganan');
+  const id='spk|'+s.id+'|a'+((A[0]?spAlurMeta_(A[0]).attempt:0)+1),judul=teks_('Kelas '+v.kelas+' – '+v.barang.slice(0,150),200,'Judul');
+  const isi='Versi verifikasi: '+v.versi+'\nEstimasi biaya (Rp): '+biaya+'\nKelas: '+v.kelas+'\nBarang: '+v.barang+'\nJumlah: '+v.jumlah+' '+v.satuan+'\nPrioritas: '+v.prioritas+'\nPenanganan: '+v.penanganan+'\nDasar estimasi: '+alasan;
+  return {id,jenis:SP_ALUR_JENIS_,judul,isi,pengaju:siapa.id,pengajuNama:siapa.nama,tahap:'0',status:'Diajukan',langkah:JSON.stringify(SP_ALUR_LANGKAH_),catatan:'',riwayat:JSON.stringify([{w:waktu_(),o:siapa.nama,a:'Diajukan dari verifikasi sarpras',c:''}]),refDok:'',tanggal:waktu_().slice(0,10),hapus:''};
+}
+function spValidasiAlur_(o,lama,siapa){
+  if(!lama||lama.hapus==='1'||!spAlurMeta_(lama))throw Error('Pengajuan terkait kebutuhan hanya dibuat dari Sarpras');
+  if(o.hapus==='1'||o.lewati==='1')throw Error('Pengajuan terkait tidak dapat dihapus atau melewati verifikasi');
+  const r={...lama},th=Number(lama.tahap),cat=teks_(o.catatan,1000,'Catatan'),ke=o.status,roles=siapa.peran;
+  if(baca_('spRealisasi').some(x=>x.id===lama.id&&x.hapus!=='1'))throw Error('Pengajuan telah direalisasikan; riwayat dikunci');
+  let aksi='';
+  if(lama.status==='Disetujui'&&ke==='Revisi'&&roles.includes('Kepala Sekolah')&&cat){r.status='Revisi';r.tahap='0';aksi='Koreksi persetujuan';}
+  else{
+    const step=SP_ALUR_LANGKAH_[th];if(lama.status!=='Diajukan'||!step||!roles.includes(step.peran))throw Error('Tahap tidak dapat diproses oleh peran ini');
+    if(['Revisi','Ditolak'].includes(ke)){if(!cat)throw Error('Alasan wajib diisi');r.status=ke;aksi=ke+' ('+step.aksi+')';}
+    else{const next=th+1,akhir=next===SP_ALUR_LANGKAH_.length;if(String(o.tahap)!==String(next)||ke!==(akhir?'Disetujui':'Diajukan'))throw Error('Tahapan persetujuan tidak valid');spSumberCocok_(lama);r.tahap=String(next);r.status=ke;aksi=step.aksi+': disetujui';}
+  }
+  let riw=[];try{riw=JSON.parse(lama.riwayat||'[]')}catch(e){}riw.push({w:waktu_(),o:siapa.nama,a:aksi,c:cat});r.riwayat=JSON.stringify(riw);r.catatan=cat;return r;
+}
+function spCatatRealisasi_(p){
+  const a=baca_('alur').find(x=>x.id===p.alurId&&x.hapus!=='1'),m=a&&spAlurMeta_(a);
+  if(!m||a.status!=='Disetujui'||Number(a.tahap)!==SP_ALUR_LANGKAH_.length)throw Error('Pengajuan belum disetujui lengkap');
+  if(baca_('spRealisasi').some(r=>r.kebutuhanId===m.kebutuhanId&&r.hapus!=='1'))throw Error('Realisasi sudah dicatat');
+  const v=spSumberCocok_(a),biaya=spRupiah_(p.biaya),tanggal=teks_(p.tanggal,10,'Tanggal'),bukti=teks_(p.bukti,200,'Referensi bukti'),hasil=teks_(p.hasil,3000,'Hasil pelaksanaan');
+  if(Number(biaya)>Number(m.estimasi))throw Error('Realisasi melebihi anggaran disetujui; revisi pengajuan diperlukan');
+  const dt=new Date(tanggal+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)||isNaN(dt.getTime())||dt.toISOString().slice(0,10)!==tanggal||tanggal>waktu_().slice(0,10)||tanggal<a.tanggal||!hasil)throw Error('Isi tanggal pelaksanaan yang valid dan hasil pelaksanaan');
+  if(Number(biaya)>0&&!bukti)throw Error('Isi referensi bukti transaksi / dokumen');
+  if(String(p.jumlah)!==String(v.jumlah))throw Error('Realisasi akhir hanya untuk jumlah penuh sesuai persetujuan');
+  return {id:a.id,kebutuhanId:v.id,tp:v.tp,sem:v.sem,kelas:v.kelas,barang:v.barang,jumlah:v.jumlah,satuan:v.satuan,estimasi:m.estimasi,biaya,tanggal,bukti,hasil,hapus:''};
 }
 
 function validasiLapWali_(rows, siapa) {
@@ -819,7 +888,9 @@ const ST_ALUR = ['Diajukan', 'Revisi', 'Disetujui', 'Ditolak', 'Arsip'];
 function validasiAlur_(rows, siapa) {
   const punya = function (r) { return siapa.peran.indexOf(r) >= 0; }, lamaMap = {}, J = jenisAlur_(); baca_('alur').forEach(function (r) { lamaMap[r.id] = r; });
   return rows.map(function (o) {
-    o = bersih_(o); const lama = lamaMap[o.id], catatan = teks_(o.catatan, 1000, 'Catatan');
+    o = bersih_(o); const lama = lamaMap[o.id];
+    if(spAlurId_(o.id))return spValidasiAlur_(o,lama,siapa);
+    const catatan = teks_(o.catatan, 1000, 'Catatan');
     let riw = []; try { riw = JSON.parse(lama && lama.riwayat || '[]'); } catch (e) { }
     const log = function (aksi) { riw.push({ w: waktu_(), o: siapa.nama, a: aksi, c: catatan }); };
     if (!lama) {
