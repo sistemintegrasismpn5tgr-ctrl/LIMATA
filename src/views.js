@@ -29,6 +29,7 @@ const MENU = [
   { k: 'kesiswaan', t: 'Tata Tertib & Prestasi', r: ['Kesiswaan', 'Kurikulum', 'OSIS', 'BK', 'Wali Kelas', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'ekskul', t: 'Ekstrakurikuler & OSIS', r: ['Kesiswaan', 'OSIS', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'bk', t: 'Layanan BK (rahasia)', r: ['BK', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'bk-terusan', t: 'Laporan administratif BK', r: ['BK','TU','Kesiswaan','Kurikulum','Kepala Sekolah'] },
   { sep: 'Sarana & layanan' },
   { k: 'sarpras', t: 'Sarpras, Lab & Perpustakaan', r: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Humas' },
@@ -88,7 +89,7 @@ const boleh = k => k === 'beranda' || MENU.some(m => m.k === k && lihatMenu(m));
 
 /* Admin: navigasi ringkas per bidang. Hak akses tetap memakai lihatMenu(). */
 const ADMIN_NAV_GROUPS = ['Data induk', 'Kurikulum', 'Kesiswaan & BK', 'Sarana & layanan', 'Humas', 'Tata Usaha', 'BOS & BOP', 'Pimpinan & sistem'];
-const ADMIN_NAV_MOVE = { 'surat-tu': 'Tata Usaha', 'b-tu': 'Tata Usaha', 'b-kurikulum': 'Kurikulum', 'b-kesiswaan': 'Kesiswaan & BK', 'b-sarpras': 'Sarana & layanan', 'b-humas': 'Humas', 'b-bos': 'BOS & BOP' };
+const ADMIN_NAV_MOVE = { 'bk-terusan': 'Kesiswaan & BK', 'surat-tu': 'Tata Usaha', 'b-tu': 'Tata Usaha', 'b-kurikulum': 'Kurikulum', 'b-kesiswaan': 'Kesiswaan & BK', 'b-sarpras': 'Sarana & layanan', 'b-humas': 'Humas', 'b-bos': 'BOS & BOP' };
 function adminMenuGroups() {
   const groups = new Map(ADMIN_NAV_GROUPS.map(g => [g, []])); const direct = []; let sep = '';
   menuTampil().forEach(m => {
