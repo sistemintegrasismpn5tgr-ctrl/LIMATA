@@ -63,6 +63,11 @@ const TABLES = {
   tatib:     ['id', 'tp', 'tanggal', 'jam', 'siswaId', 'kelas', 'jenis', 'poin', 'ket', 'pencatat', 'status', 'verifikator', 'hapus'],
   prestasi:  ['id', 'tp', 'tanggal', 'siswaId', 'kelas', 'lomba', 'bidang', 'tingkat', 'juara', 'penyelenggara', 'ket', 'pencatat', 'status', 'verifikator', 'hapus'],
   bk:        ['id', 'tp', 'tanggal', 'siswaId', 'kelas', 'layanan', 'masalah', 'tindak', 'status', 'konselor', 'hapus'],
+  bkKasus: ['id','tp','tanggal','kategori','judul','siswa','kronologi','status','hasil','konselor','versi','hapus'],
+  bkTahap: ['id','kasusId','tanggal','jenis','uraian','hasil','target','konselor','hapus'],
+  bkBukti: ['id','kasusId','tanggal','judul','nama','mime','fileId','konselor','hapus'],
+  bkTerusan: ['id','kasusId','tp','siswaId','nama','kelas','jenis','tujuan','tanggal','nomor','ringkasan','tindakan','buktiPersetujuan','status','konselor','review','hasilTerima','versi','hapus'],
+  bkProgram: ['id','tp','jenis','judul','tanggal','sasaran','rencana','hasil','status','konselor','versi','hapus'],
   rawatAset: ['id','unit','asetId','rencana','jenis','status','tanggalSelesai','hasil','hapus'],
   ruangAset: ['id','unit','kode','nama','gedung','lantai','kapasitas','pjId','ket','hapus'],
   aset:      ['id', 'unit', 'kode', 'nama', 'kategori', 'lokasi', 'jumlah', 'baik', 'rusakRingan', 'rusakBerat', 'tahun', 'sumber', 'ket', 'hapus'],
@@ -321,6 +326,36 @@ function handle_(p) {
       }
       case 'ksBinaSimpan': {
         const row=withLock_(()=>{const x=ksBinaValidasi_(p.row||{},siapa);upsert_('ksBina',[x],siapa.nama);return x;});catat_(siapa.nama,'tindak lanjut pembinaan',row.id);return out_({ok:true,row});
+      }
+      case 'bkBerkasData': {
+        if(!punya('BK'))throw Error('Hanya guru BK');
+        return out_(Object.assign({ok:true},bkBerkasData_(siapa)));
+      }
+      case 'bkKasusSimpan': {
+        const row=withLock_(()=>{const x=bkKasusValidasi_(p.row||{},siapa);upsert_('bkKasus',[x],siapa.nama);return x;});
+        catat_(siapa.nama,'berkas BK','perubahan berkas');return out_({ok:true,row});
+      }
+      case 'bkTahapSimpan': {
+        const row=withLock_(()=>{const x=bkTahapValidasi_(p.row||{},siapa);upsert_('bkTahap',[x],siapa.nama);return x;});return out_({ok:true,row});
+      }
+      case 'bkBuktiUnggah': {
+        const row=dokCoba_(()=>bkBuktiUnggah_(p,siapa));return out_({ok:true,row:bkBuktiAman_(row)});
+      }
+      case 'bkBuktiBuka': {
+        const x=baca_('bkBukti').find(r=>r.id===p.id&&r.hapus!=='1');if(!x)throw Error('Berkas tidak tersedia');
+        bkKasusMilik_(x.kasusId,siapa);
+        const blob=dokCoba_(()=>drive_().getFileById(x.fileId).getBlob());return out_({ok:true,nama:x.nama,mime:x.mime,data:Utilities.base64Encode(blob.getBytes())});
+      }
+      case 'bkTerusanData': {
+        if(!bkTerusanAkses_(siapa))throw Error('Akses laporan BK ditolak');
+        return out_({ok:true,rows:bkTerusanBaca_(siapa)});
+      }
+      case 'bkTerusanSimpan': {
+        const row=withLock_(()=>{const x=bkTerusanValidasi_(p.row||{},siapa);upsert_('bkTerusan',[x],siapa.nama);return x;});
+        catat_(siapa.nama,'disposisi BK','status administratif');return out_({ok:true,row:bkTerusanAman_(row,siapa)});
+      }
+      case 'bkProgramSimpan': {
+        const row=withLock_(()=>{const x=bkProgramValidasi_(p.row||{},siapa);upsert_('bkProgram',[x],siapa.nama);return x;});return out_({ok:true,row});
       }
       case 'ksBagiData': {
         if(!ksBagiAkses_(siapa))throw Error('Akses pembagian kelas ditolak');
@@ -702,7 +737,7 @@ function ambil_(siapa, pilih) {
     kas: function () { return punya('Humas') || punya('Petugas Kas') || punya('Pemeriksa Kas') || punya('Kepala Sekolah') ? baca_('kas') : []; },
     /* BK: konselor pemilik saja; pimpinan dan admin hanya agregat tanpa identitas. */
     bk: function () { return punya('BK') ? baca_('bk').filter(function(r){return milikBK_(r, siapa);}) : []; },
-    bkRingkas: function () { return punya('Admin Sistem') || punya('Kepala Sekolah') ? ringkasBK_(baca_('bk')) : []; },
+    bkRingkas: function () { if(!punya('Admin Sistem')&&!punya('Kepala Sekolah'))return [];const L=ringkasBK_(baca_('bk')),M=new Map(L.map(r=>[r.tp,r]));baca_('bkKasus').filter(r=>r.hapus!=='1').forEach(r=>{if(!M.has(r.tp))M.set(r.tp,{tp:r.tp,total:0,selesai:0});const a=M.get(r.tp);a.kasus=(a.kasus||0)+1;a.kasusSelesai=(a.kasusSelesai||0)+(r.status==='Selesai'?1:0);});return [...M.values()]; },
     rpel: function () { return baca_('rpel').filter(function(r){return aksesBiodata_(r.id,siapa,rombelNilai,anggotaPrivasi);}); },
     users: function () { return baca_('users').map(function (u) { return { id: u.id, nama: u.nama, nip: u.nip, jabatan: u.jabatan, jenis: u.jenis, peran: u.peran, aktif: u.aktif, adaPin: u.pinHash ? '1' : '', batch: u.batch, inputPada: u.inputPada }; }); },
     pengajuan: function () { return baca_('pengajuan').filter(function (q) { return punya('Admin Sistem') || punya('Kepala Sekolah') || q.userId === siapa.id; }); }
@@ -1083,6 +1118,89 @@ function ksBinaValidasi_(p,s){
  if(!KS_BINA_KAT_.includes(kategori)||!KS_BINA_ST_.includes(status)||!tanggalSah_(tanggal)||tanggal>waktu_().slice(0,10)||!tindakan||!pj||target&&(!tanggalSah_(target)||target<tanggal))throw Error('Isian pembinaan tidak lengkap atau tidak valid');
  if(!old&&status!=='Direncanakan')throw Error('Mulai dari rencana pembinaan');if(status==='Selesai'&&!hasil)throw Error('Isi hasil pembinaan');
  return {id,tp,siswaId:siswa.id,kelas,kategori,tanggal,tindakan,target,pj,status,hasil,oleh:old?.oleh||s.id,versi:String(old?Number(old.versi)+1:1),hapus:''};
+}
+
+
+/* BK: berkas privat tidak berada di getAll, tidak masuk cache klien umum.
+   Disposisi administratif dibuat manual; bukan salinan isi konseling. */
+const BKC_STATUS_=['Terbuka','Dalam penanganan','Pemantauan','Selesai'];
+const BKC_PERAN_=['Siswa terkait','Pelapor','Saksi','Siswa terdampak','Siswa diduga terlibat'];
+const BKC_TAHAP_=['Klarifikasi','Konseling','Mediasi','Pertemuan orang tua','Home visit','Konferensi kasus','Rujukan','Pemantauan','Penyelesaian'];
+const BKD_JENIS_=['Laporan tindak lanjut','Surat peringatan (SP)','Keputusan Kepala Sekolah','Pernyataan orang tua – permohonan mutasi','Pernyataan orang tua – pengunduran diri sukarela','Berita acara penyelesaian'];
+const BKD_TUJUAN_=['TU','Kesiswaan','Kurikulum','Kepala Sekolah'];
+function bkPemilik_(r,s){return !!r&&s.peran.includes('BK')&&r.konselor===s.id;}
+function bkKasusMilik_(id,s){const x=baca_('bkKasus').find(r=>r.id===id&&r.hapus!=='1');if(!bkPemilik_(x,s))throw Error('Berkas kasus tidak tersedia atau bukan milik konselor');return x;}
+function bkBuktiAman_(r){const o={...r};delete o.fileId;return o;}
+function bkBerkasData_(s){
+ const kasus=baca_('bkKasus').filter(r=>r.hapus!=='1'&&bkPemilik_(r,s)),ids=new Set(kasus.map(r=>r.id));
+ return {kasus,tahap:baca_('bkTahap').filter(r=>r.hapus!=='1'&&ids.has(r.kasusId)),bukti:baca_('bkBukti').filter(r=>r.hapus!=='1'&&ids.has(r.kasusId)).map(bkBuktiAman_),program:baca_('bkProgram').filter(r=>r.hapus!=='1'&&bkPemilik_(r,s))};
+}
+function bkTanggal_(v,future=false){const t=String(v||'');if(!tanggalSah_(t)||!future&&t>waktu_().slice(0,10))throw Error('Tanggal tidak valid');return t;}
+function bkId_(v,prefix){const id=teks_(v,80);if(!new RegExp('^'+prefix+'[a-z0-9]+$','i').test(id))throw Error('ID tidak valid');return id;}
+function bkVersi_(p,old){if(old&&String(old.versi)!==String(p.versi)||!old&&p.versi)throw Error('Data berubah. Muat ulang sebelum menyimpan.');return String(old?Number(old.versi)+1:1);}
+function bkKasusValidasi_(p,s){
+ if(!s.peran.includes('BK'))throw Error('Hanya guru BK');
+ const id=bkId_(p.id,'bkc'),old=baca_('bkKasus').find(r=>r.id===id),tp=old?old.tp:lwTindakPeriode_().tp,versi=bkVersi_(p,old);
+ if(old&&(!bkPemilik_(old,s)||old.hapus==='1'))throw Error('Berkas bukan milik konselor');
+ const judul=teks_(p.judul,200),kategori=teks_(p.kategori,80),kronologi=teks_(p.kronologi,10000),hasil=teks_(p.hasil,6000),status=String(p.status||''),tanggal=bkTanggal_(p.tanggal);
+ if(!tp||!judul||!kategori||!kronologi||!BKC_STATUS_.includes(status)||!Array.isArray(p.siswa)||!p.siswa.length||p.siswa.length>100)throw Error('Isi identitas, kronologi dan siswa terlibat');
+ const S=baca_('siswa'),seen=new Set(),previous=old?JSON.parse(old.siswa||'[]'):[];
+ const siswa=p.siswa.map(x=>{const a=S.find(y=>y.id===x.id&&y.hapus!=='1'),prior=previous.find(y=>y.id===x.id);if((!a&&!prior)||seen.has(x.id)||!BKC_PERAN_.includes(x.peran))throw Error('Siswa atau peran tidak sah/ganda');seen.add(x.id);return {id:x.id,nama:prior?.nama||a.nama,kelas:prior?.kelas||a.kelas,peran:x.peran};});
+ if(old&&baca_('bkTerusan').some(r=>r.kasusId===id&&r.hapus!=='1'&&!seen.has(r.siswaId)))throw Error('Siswa sudah memiliki dokumen administratif; identitas tidak boleh dihapus dari berkas');
+ if(!old&&status!=='Terbuka')throw Error('Kasus baru dimulai dari Terbuka');
+ if(status==='Selesai'&&(!hasil||!baca_('bkTahap').some(r=>r.kasusId===id&&r.jenis==='Penyelesaian'&&r.hapus!=='1')))throw Error('Catat tahapan penyelesaian dan hasil akhir sebelum menutup kasus');
+ return {id,tp,tanggal,kategori,judul,siswa:JSON.stringify(siswa),kronologi,status,hasil,konselor:s.id,versi,hapus:''};
+}
+function bkTahapValidasi_(p,s){
+ const c=bkKasusMilik_(p.kasusId,s),id=bkId_(p.id,'bkt'),tanggal=bkTanggal_(p.tanggal),jenis=String(p.jenis||''),uraian=teks_(p.uraian,6000),hasil=teks_(p.hasil,4000),target=String(p.target||'');
+ if(baca_('bkTahap').some(r=>r.id===id)||tanggal<c.tanggal||!BKC_TAHAP_.includes(jenis)||!uraian||!hasil||target&&(!tanggalSah_(target)||target<tanggal))throw Error('Tahapan tidak valid atau sudah tercatat');
+ return {id,kasusId:c.id,tanggal,jenis,uraian,hasil,target,konselor:s.id,hapus:''};
+}
+function bkBuktiUnggah_(p,s){
+ const c=bkKasusMilik_(p.kasusId,s),id=bkId_(p.id,'bkb'),judul=teks_(p.judul,180),mime=String(p.mime||''),nama=teks_(p.nama,150).replace(/[\/:*?"<>|]/g,'_'),data=String(p.data||'');
+ if(!judul||!nama||!MIME_DOK.includes(mime)||!data||data.length>5500000)throw Error('Bukti harus berupa PDF/gambar/dokumen maksimal 4 MB');
+ return withLock_(()=>{const old=baca_('bkBukti').find(r=>r.id===id);if(old){if(old.kasusId!==c.id||!bkPemilik_(old,s))throw Error('ID bukti sudah digunakan');return old;}
+ const bytes=Utilities.base64Decode(data);if(bytes.length>4*1024*1024)throw Error('Bukti melebihi 4 MB');
+ const folder=folderDok_('BK Rahasia'),file=folder.createFile(Utilities.newBlob(bytes,mime,id+'-'+nama));
+ const row={id,kasusId:c.id,tanggal:waktu_().slice(0,10),judul,nama,mime,fileId:file.getId(),konselor:s.id,hapus:''};upsert_('bkBukti',[row],s.nama);return row;});
+}
+function bkTerusanAkses_(s){return s.peran.some(r=>['BK','Kesiswaan','Kurikulum','Kepala Sekolah'].includes(r))||s.peran.includes('TU')&&subTU_(s).includes('kesiswaan');}
+function bkTerusanTujuan_(r,s){return r.tujuan==='TU'?s.peran.includes('TU')&&subTU_(s).includes('kesiswaan'):s.peran.includes(r.tujuan);}
+function bkTerusanAman_(r,s){const o={...r};if(!bkPemilik_(r,s)){delete o.kasusId;delete o.konselor;delete o.buktiPersetujuan;delete o.inputOleh;delete o.ubahOleh;}return o;}
+function bkTerusanBaca_(s){
+ return baca_('bkTerusan').filter(r=>r.hapus!=='1'&&(bkPemilik_(r,s)||(s.peran.includes('Kepala Sekolah')&&r.status!=='Draf')||(['Diteruskan','Diterima','Ditindaklanjuti'].includes(r.status)&&bkTerusanTujuan_(r,s)))).map(r=>bkTerusanAman_(r,s));
+}
+function bkTerusanValidasi_(p,s){
+ const id=bkId_(p.id,'bkd'),old=baca_('bkTerusan').find(r=>r.id===id),versi=bkVersi_(p,old),status=String(p.status||'');
+ if(old&&old.hapus==='1')throw Error('Dokumen tidak aktif');
+ if(old&&!bkPemilik_(old,s)){
+   if(s.peran.includes('Kepala Sekolah')&&old.status==='Diajukan'&&['Disetujui','Revisi','Ditolak'].includes(status)){
+     const catatan=teks_(p.review,2000);if(!catatan)throw Error('Catatan keputusan wajib diisi');
+     if(status==='Disetujui'&&['Surat peringatan (SP)','Keputusan Kepala Sekolah'].includes(old.jenis)&&!old.nomor)throw Error('Nomor dokumen wajib sebelum persetujuan');
+     return {...old,status,review:JSON.stringify({oleh:s.nama,tanggal:waktu_(),keputusan:status,catatan}),versi};
+   }
+   if(bkTerusanTujuan_(old,s)&&((old.status==='Diteruskan'&&status==='Diterima')||(old.status==='Diterima'&&status==='Ditindaklanjuti'))){
+     const hasilTerima=teks_(p.hasilTerima,2000);if(!hasilTerima)throw Error('Isi konfirmasi atau hasil tindak lanjut');
+     return {...old,status,hasilTerima,versi};
+   }
+   throw Error('Tidak berwenang memproses dokumen');
+ }
+ if(old&&old.status==='Disetujui'&&status==='Diteruskan')return {...old,status,versi};
+ if(old&&!['Draf','Revisi'].includes(old.status))throw Error('Dokumen sudah diproses; tidak boleh ditimpa');
+ if(!['Draf','Diajukan'].includes(status))throw Error('Status awal tidak sah');
+ const c=bkKasusMilik_(old?old.kasusId:p.kasusId,s),sid=old?old.siswaId:p.siswaId,anak=JSON.parse(c.siswa||'[]').find(x=>x.id===sid);
+ const jenis=String(p.jenis||''),tujuan=String(p.tujuan||''),tanggal=bkTanggal_(p.tanggal),nomor=teks_(p.nomor,120),ringkasan=teks_(p.ringkasan,3000),tindakan=teks_(p.tindakan,3000),buktiPersetujuan=teks_(p.buktiPersetujuan,500);
+ if(!anak||!BKD_JENIS_.includes(jenis)||!BKD_TUJUAN_.includes(tujuan)||!ringkasan||!tindakan||tanggal<c.tanggal)throw Error('Isian dokumen administratif belum lengkap');
+ if(status==='Diajukan'&&jenis.startsWith('Pernyataan orang tua')&&!buktiPersetujuan)throw Error('Pernyataan hanya diproses atas permohonan sukarela; isi referensi pernyataan orang tua yang telah ditandatangani');
+ if(status==='Diajukan'&&['Surat peringatan (SP)','Keputusan Kepala Sekolah'].includes(jenis)&&!nomor)throw Error('Isi nomor dokumen resmi yang sudah dialokasikan TU');
+ return {id,kasusId:c.id,tp:c.tp,siswaId:sid,nama:anak.nama,kelas:anak.kelas,jenis,tujuan,tanggal,nomor,ringkasan,tindakan,buktiPersetujuan,status,konselor:s.id,review:old?.review||'',hasilTerima:'',versi,hapus:''};
+}
+function bkProgramValidasi_(p,s){
+ if(!s.peran.includes('BK'))throw Error('Hanya guru BK');const id=bkId_(p.id,'bkp'),old=baca_('bkProgram').find(r=>r.id===id),versi=bkVersi_(p,old),tp=lwTindakPeriode_().tp;
+ if(old&&(!bkPemilik_(old,s)||old.tp!==tp))throw Error('Program bukan milik Anda atau periode berbeda');
+ const jenis=String(p.jenis||''),judul=teks_(p.judul,180),tanggal=bkTanggal_(p.tanggal,true),sasaran=teks_(p.sasaran,200),rencana=teks_(p.rencana,3000),hasil=teks_(p.hasil,3000),status=String(p.status||'');
+ if(!tp||!['Program tahunan','Program semester','Jadwal layanan','Home visit','Pertemuan orang tua'].includes(jenis)||!judul||!sasaran||!rencana||!['Direncanakan','Berjalan','Selesai'].includes(status)||status==='Selesai'&&!hasil)throw Error('Program belum lengkap');
+ return {id,tp,jenis,judul,tanggal,sasaran,rencana,hasil,status,konselor:s.id,versi,hapus:''};
 }
 
 function validasiLapWali_(rows, siapa) {
