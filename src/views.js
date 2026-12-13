@@ -84,12 +84,52 @@ const judulMenu = m => (menuAtur().label || {})[m.k] || m.t;
 function menuTampil() { const U = menuAtur().urut || {}, out = []; let blok = []; const flush = () => { blok.map((m, i) => [m, U[m.k] ?? i]).sort((a, b) => a[1] - b[1]).forEach(x => out.push(x[0])); blok = []; };
   MENU.forEach(m => { if (m.sep) { flush(); out.push(m); } else blok.push(m); }); flush(); return out; }
 const boleh = k => k === 'beranda' || MENU.some(m => m.k === k && lihatMenu(m));
+
+/* Admin: navigasi ringkas per bidang. Hak akses tetap memakai lihatMenu(). */
+const ADMIN_NAV_GROUPS = ['Data induk', 'Kurikulum', 'Kesiswaan & BK', 'Sarana & layanan', 'Humas', 'Tata Usaha', 'BOS & BOP', 'Pimpinan & sistem'];
+const ADMIN_NAV_MOVE = { 'surat-tu': 'Tata Usaha', 'b-tu': 'Tata Usaha', 'b-kurikulum': 'Kurikulum', 'b-kesiswaan': 'Kesiswaan & BK', 'b-sarpras': 'Sarana & layanan', 'b-humas': 'Humas', 'b-bos': 'BOS & BOP' };
+function adminMenuGroups() {
+  const groups = new Map(ADMIN_NAV_GROUPS.map(g => [g, []])); const direct = []; let sep = '';
+  menuTampil().forEach(m => {
+    if (m.sep) { sep = m.sep; return; }
+    if (!lihatMenu(m)) return;
+    if (m.k === 'kepsek' || m.k === 'akun') { direct.push(m); return; }
+    const g = ADMIN_NAV_MOVE[m.k] || (sep === 'Bidang' ? 'Tata Usaha' : sep) || 'Pimpinan & sistem';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(m);
+  });
+  return { groups, direct };
+}
+function adminNavHtml(mobile = false) {
+  const { groups, direct } = adminMenuGroups();
+  const link = (m) => `<a href="#${m.k}" data-k="${m.k}"${mobile ? ' data-mh="1"' : ''}>${esc(judulMenu(m))}</a>`;
+  const current = location.hash.slice(1) || 'beranda';
+  return `<a href="#beranda" data-k="beranda"${mobile ? ' data-mh="1"' : ''}>Beranda</a>`
+    + direct.filter(m => m.k !== 'akun').map(link).join('')
+    + [...groups].filter(([, list]) => list.length).map(([label, list]) =>
+      `<details class="admin-nav-group" name="${mobile ? 'admin-menu-hp' : 'admin-menu-side'}"${list.some(m => m.k === current) ? ' open' : ''}><summary>${esc(label)}</summary><div class="admin-nav-children">${list.map(link).join('')}</div></details>`).join('')
+    + direct.filter(m => m.k === 'akun').map(link).join('');
+}
+let navActiveRoute = null;
+function syncAdminNav(route) {
+  const nav = $('#nav');
+  if (!nav.classList.contains('admin-nav')) return;
+  const active = [...nav.querySelectorAll('a[data-k]')].find(a => a.dataset.k === route);
+  const group = active && active.closest('.admin-nav-group');
+  nav.querySelectorAll('.admin-nav-group').forEach(d => d.classList.toggle('active-group', d === group));
+  if (route !== navActiveRoute) {
+    nav.querySelectorAll('.admin-nav-group').forEach(d => { d.open = d === group; });
+    navActiveRoute = route;
+  }
+}
+
 function startApp() {
   $('#login').hidden = true; $('#app').hidden = false;
+  $('#nav').classList.toggle('admin-nav', isAdmin() && !pengurusOsis()); navActiveRoute = null;
   if (pengurusOsis()) { $('#nav').innerHTML = '<a href="#osis-catat" data-k="osis-catat" class="on">Catatan OSIS</a>'; $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">Pengurus OSIS</span>`; location.hash = 'osis-catat'; setSync(); updUndo(); render(); if (pending()) scheduleFlush(500); return; }
   let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
   menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${esc(judulMenu(m))}</a>`; });
-  $('#nav').innerHTML = html;
+  $('#nav').innerHTML = isAdmin() ? adminNavHtml() : html;
   pasangCari(); pasangLonceng();
   $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Lihat sebagai<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
   $('#asSel') && ($('#asSel').onchange = e => { S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });
@@ -104,7 +144,8 @@ function render() {
   try {
     const fa = document.activeElement; if (fa && fa !== document.body && $('#view').contains(fa)) fa.blur();
     cur = location.hash.slice(1) || 'beranda'; if (!VIEWS[cur] || !boleh(cur)) cur = 'beranda'; if (pengurusOsis()) cur = 'osis-catat';
-    $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === cur));
+    $$('#nav a').forEach(a => { const on = a.dataset.k === cur; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    syncAdminNav(cur);
     const h = new Date().getHours(), salam = h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam';
     $('#hello').innerHTML = `Selamat ${salam}, <span class="name">${esc(S.nama)}</span>`;
     $('#sub').textContent = `Tahun pelajaran ${tpAktif()} · ${cfg('sem') ? 'Semester ' + cfg('sem') + ' · ' : ''}${tglID(todayISO())}`;
