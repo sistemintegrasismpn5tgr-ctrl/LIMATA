@@ -33,6 +33,7 @@ const TABLES = {
   spRealisasi: ['id','kebutuhanId','tp','sem','kelas','barang','jumlah','satuan','estimasi','biaya','tanggal','bukti','hasil','hapus'],
   spDistribusi: ['id','asetId','mode','lokasi','tanggal','penerima','catatan','status','sebelum','sesudah','hapus'],
   spKib: ['id','kelompok','register','tglPerolehan','nilai','dokumen','ket','hapus'],
+  spLabel: ['id','asetId','label','serial','ket','hapus'],
   spOpname: ['id','asetId','tp','sem','tanggal','lokasi','nama','kode','sistem','baik','ringan','berat','catatan','status','review','hapus'],
   akunOsis: ['id','siswaId','jabatan','pinHash','aktif','hapus'],
   alur: ['id','jenis','judul','isi','pengaju','pengajuNama','tahap','status','langkah','catatan','riwayat','refDok','tanggal','hapus'],
@@ -319,6 +320,11 @@ function handle_(p) {
       case 'spDistribusiSimpan': {
         if(!spKebutuhanTulis_(siapa))throw Error('Hanya Sarpras atau Admin');
         const row=withLock_(()=>spDistribusiSimpan_(p,siapa));catat_(siapa.nama,'distribusi sarpras',row.id);return out_({ok:true,row});
+      }
+      case 'spLabelSimpan': {
+        if(!spKebutuhanTulis_(siapa))throw Error('Hanya Sarpras atau Admin');
+        const row=withLock_(()=>{const x=spLabelValidasi_(p);upsert_('spLabel',[x],siapa.nama);return x;});
+        catat_(siapa.nama,'identitas aset',row.id);return out_({ok:true,row});
       }
       case 'spKibSimpan': {
         if(!spKebutuhanTulis_(siapa))throw Error('Hanya Sarpras atau Admin');
@@ -617,6 +623,7 @@ function ambil_(siapa, pilih) {
     spRealisasi: function () { return (spKebutuhanAkses_(siapa)||punya('Bendahara'))?baca_('spRealisasi').filter(r=>r.hapus!=='1'):[]; },
     spDistribusi: function () { return spKebutuhanAkses_(siapa)?baca_('spDistribusi').filter(r=>r.hapus!=='1'):[]; },
     spKib: function () { return spKebutuhanAkses_(siapa)?baca_('spKib').filter(r=>r.hapus!=='1'):[]; },
+    spLabel: function () { return spKebutuhanAkses_(siapa)?baca_('spLabel').filter(r=>r.hapus!=='1'):[]; },
     spOpname: function () { return spKebutuhanAkses_(siapa)?baca_('spOpname').filter(r=>r.hapus!=='1'):[]; },
     lapWali: function () { const semua = ['Kurikulum', 'Kepala Sekolah', 'Kesiswaan', 'BK', 'TU', 'Admin Sistem'].some(punya); return baca_('lapWali').filter(function (x) { return semua || rombelNilai.some(function (r) { return r.nama === x.kelas && r.waliId === siapa.id; }); }); },
     alur: function () { return baca_('alur').filter(function (x) { return x.pengaju === siapa.id || punya('Kepala Sekolah') || punya('Admin Sistem') || langkahAlur_(x).some(function (l) { return punya(l.peran); }); }); },
@@ -895,7 +902,7 @@ function spfAngka_(v){const x=String(v??'');if(!/^\d{1,7}$/.test(x))throw Error(
 function spfTanggal_(v){const s=String(v||'');if(!tanggalSah_(s)||s>waktu_().slice(0,10))throw Error('Tanggal tidak valid atau di masa depan');return s;}
 function spFinalData_(){
  const p=lwTindakPeriode_(),A=spfAset_(),R=baca_('spRealisasi').filter(r=>r.hapus!=='1'),D=baca_('spDistribusi').filter(r=>r.hapus!=='1'),K=baca_('spKib').filter(r=>r.hapus!=='1'),O=baca_('spOpname').filter(r=>r.hapus!=='1'),V=spKebutuhanData_();
- return {...p,aset:A,ruang:baca_('ruangAset').filter(r=>r.unit==='Sarpras'&&r.hapus!=='1'),realisasi:R,distribusi:D,kib:K,opname:O,kebutuhan:V.rows};
+ return {...p,aset:A,label:baca_('spLabel').filter(r=>r.hapus!=='1'),ruang:baca_('ruangAset').filter(r=>r.unit==='Sarpras'&&r.hapus!=='1'),realisasi:R,distribusi:D,kib:K,opname:O,kebutuhan:V.rows};
 }
 function spDistribusiSimpan_(p,s){
  const r=baca_('spRealisasi').find(x=>x.id===p.id&&x.hapus!=='1');if(!r)throw Error('Realisasi tidak ditemukan');
@@ -930,6 +937,7 @@ function spDistribusiSimpan_(p,s){
      }else throw Error('Mode distribusi tidak valid');
    }
    if(baca_('spDistribusi').some(x=>x.asetId===after.id&&x.status==='Menunggu sinkronisasi'&&x.id!==r.id))throw Error('Aset memiliki sinkronisasi tertunda');
+   if(!before&&baca_('aset').some(a=>a.id===after.id))throw Error('ID aset hasil realisasi sudah ada; periksa inventaris dahulu');
    if(mode!=='Sudah tercatat')validasiSarpras_('aset',[after],s);
    row={id:r.id,asetId:after.id,mode,lokasi,tanggal,penerima,catatan,status:'Menunggu sinkronisasi',sebelum:JSON.stringify(before),sesudah:JSON.stringify(after),hapus:''};
    upsert_('spDistribusi',[row],s.nama);
@@ -940,6 +948,15 @@ function spDistribusiSimpan_(p,s){
    if(row.mode!=='Sudah tercatat'){validasiSarpras_('aset',[after],s);upsert_('aset',[after],s.nama);}
  }
  row={...row,status:'Tercatat'};upsert_('spDistribusi',[row],s.nama);return row;
+}
+function spLabelValidasi_(p){
+ const a=spfAset_().find(x=>x.id===p.asetId),id=teks_(p.id,80),label=teks_(p.label,100),serial=teks_(p.serial,150),ket=teks_(p.ket,1000);
+ const L=baca_('spLabel'),old=L.find(x=>x.id===id),hapus=p.hapus==='1'?'1':'';
+ if(!a||!/^spl[a-z0-9]+$/i.test(id)||!label||old&&(old.asetId!==a.id||old.hapus==='1'))throw Error('Identitas aset tidak valid');
+ if(L.some(x=>x.id!==id&&String(x.label||'').toLowerCase()===label.toLowerCase()))throw Error('Kode label pernah digunakan; pilih kode unik');
+ if(hapus&&(!old||!ket))throw Error('Penonaktifan label memerlukan alasan');
+ if(!hapus&&L.filter(x=>x.id!==id&&x.asetId===a.id&&x.hapus!=='1').length>=Number(a.jumlah))throw Error('Jumlah label melebihi jumlah inventaris');
+ return {id,asetId:a.id,label,serial,ket,hapus};
 }
 function spKibValidasi_(p){
  const a=spfAset_().find(x=>x.id===p.id);if(!a)throw Error('Aset tidak ditemukan');
@@ -959,13 +976,13 @@ function spOpnameValidasi_(p){
  return {id,asetId:a.id,tp:periode.tp,sem:periode.sem,tanggal,lokasi:a.lokasi,nama:a.nama,kode:a.kode,sistem:JSON.stringify(sistem),baik:String(baik),ringan:String(ringan),berat:String(berat),catatan,status:cocok?'Sesuai':'Perlu rekonsiliasi',review:'',hapus:''};
 }
 function spOpnameReview_(p,s){
- const x=baca_('spOpname').find(r=>r.id===p.id&&r.hapus!=='1');if(!x||x.review)throw Error('Pemeriksaan tidak ditemukan atau sudah direview');
+ const x=baca_('spOpname').find(r=>r.id===p.id&&r.hapus!=='1');if(!x||x.status==='Direkonsiliasi'||(x.review&&x.status!=='Ditinjau – selisih terbuka'))throw Error('Pemeriksaan tidak ditemukan atau sudah final');
  const catatan=teks_(p.catatan,2000);if(!catatan)throw Error('Isi catatan keputusan');
  if(p.status==='Direkonsiliasi'){
    const a=spfAset_().find(r=>r.id===x.asetId);
    if(!a||a.lokasi!==x.lokasi||Number(a.jumlah)!==Number(x.baik)+Number(x.ringan)+Number(x.berat)||Number(a.baik||0)!==Number(x.baik)||Number(a.rusakRingan||0)!==Number(x.ringan)||Number(a.rusakBerat||0)!==Number(x.berat))throw Error('Inventaris belum sesuai hasil pemeriksaan; koreksi melalui inventaris setelah otorisasi sekolah');
  }else if(p.status!=='Ditinjau – selisih terbuka')throw Error('Status review tidak valid');
- return {...x,status:p.status,review:JSON.stringify({oleh:s.nama,waktu:waktu_(),catatan})};
+ let riw=[];try{const v=JSON.parse(x.review||'[]');riw=Array.isArray(v)?v:[v];}catch(e){}riw.push({oleh:s.nama,waktu:waktu_(),catatan,status:p.status});return {...x,status:p.status,review:JSON.stringify(riw)};
 }
 
 function validasiLapWali_(rows, siapa) {
@@ -1405,6 +1422,7 @@ function validasiSarpras_(t,rows,siapa){
   if(t==='aset'){
    const tertunda=baca_('spDistribusi').find(x=>x.asetId===o.id&&x.status==='Menunggu sinkronisasi'&&x.hapus!=='1');
    if(tertunda&&!spfSama_(o,JSON.parse(tertunda.sesudah||'null')))throw Error('Aset sedang menunggu sinkronisasi distribusi');
+   if(o.unit==='Sarpras'){const label=baca_('spLabel').filter(x=>x.asetId===o.id&&x.hapus!=='1').length;if(label&&(o.hapus==='1'||Number(o.jumlah)<label))throw Error('Masih ada label fisik aktif; rekonsiliasi label dahulu');}
    if(o.hapus==='1'){if(beban(o.id)>0)throw Error('Barang masih dipinjam');if(baca_('rawatAset').some(x=>x.asetId===o.id&&x.hapus!=='1'&&x.status!=='Selesai'))throw Error('Masih ada jadwal pemeliharaan terbuka');return o;}
    if(!String(o.nama||'').trim()||!integer(o.jumlah)||!['baik','rusakRingan','rusakBerat'].every(k=>integer(o[k]||'0')))throw Error('Nama atau jumlah barang tidak valid');
    if(Number(o.baik||0)+Number(o.rusakRingan||0)+Number(o.rusakBerat||0)>Number(o.jumlah))throw Error('Kondisi melebihi jumlah barang');
