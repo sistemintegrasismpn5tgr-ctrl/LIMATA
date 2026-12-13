@@ -20,7 +20,7 @@ const PER_OPS = [['7', '7 hari terakhir'], ['bln', 'Bulan ini'], ['all', 'Tahun 
 
 VIEWS.kesiswaan = el => {
   if (perluGS(el, 'tatib')) return;
-  const TAB = [['catat', 'Catat pelanggaran'], ['riwayat', 'Riwayat & verifikasi'], ['siswa', 'Rekap per siswa'], ['kelas', 'Rekap per kelas'], ['prestasi', 'Prestasi'], ['atur', 'Jenis & poin']].concat(isAdmin() || has('OSIS', 'Kesiswaan') ? [['akunosis', 'Akun pengurus OSIS']] : []);
+  const TAB = [['catat', 'Catat pelanggaran'], ['riwayat', 'Riwayat & verifikasi'], ['siswa', 'Rekap per siswa'], ['kelas', 'Rekap per kelas'], ['prestasi', 'Prestasi'], ['atur', 'Jenis & poin']].concat(has('Admin Sistem','Kesiswaan','Kurikulum','Kepala Sekolah')?[['monitor','Monitoring & laporan']]:[]).concat(isAdmin() || has('OSIS', 'Kesiswaan') ? [['akunosis', 'Akun pengurus OSIS']] : []);
   let tab = LS.get('ksTab', 'catat'); if (!TAB.some(t => t[0] === tab)) tab = 'catat';
   const L = tbTP().filter(tbLihat).filter(tbOk), hari = L.filter(x => x.tanggal === todayISO()), draft = tbTP().filter(x => (x.status || 'Draft') === 'Draft').length;
   el.innerHTML = `<div class="sheet"><span class="pill">Kesiswaan · TP ${esc(tpAktif())}${tbSemua() ? '' : kelasWali().length ? ' · kelas ' + esc(kelasWali().join(', ')) : ' · catatan saya'}</span>
@@ -30,8 +30,21 @@ VIEWS.kesiswaan = el => {
     <div class="stat"><b>${psTP().filter(tbLihat).filter(x => x.status === 'Terverifikasi').length}</b><span>prestasi terverifikasi</span></div></div>
    <div class="chips" id="ksT2" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="ksB"></div></div>`;
   $('#ksT2').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('ksTab', b.dataset.k); render(); } };
-  ({ catat: ksCatat, riwayat: ksRiwayat, siswa: ksSiswa, kelas: ksKelas, prestasi: ksPrestasi, atur: ksAtur, akunosis: ksAkunOsis })[tab]($('#ksB'));
+  ({ catat: ksCatat, riwayat: ksRiwayat, siswa: ksSiswa, kelas: ksKelas, prestasi: ksPrestasi, atur: ksAtur, akunosis: ksAkunOsis, monitor: ksMonitor })[tab]($('#ksB'));
 };
+
+/* Rekap gabungan; catatan ketidakhadiran bukan persentase hadir jika daftar hadir lengkap tidak tersedia. */
+function ksMonitor(el){
+ const today=todayISO(),awal=today.slice(0,7)+'-01';
+ el.innerHTML='<p class="small mut">Rekap berdasarkan catatan piket, tata tertib terverifikasi, prestasi dan mutasi. Tidak adanya catatan tidak membuktikan kehadiran.</p><div class="btns"><label class="f">Mulai<input type="date" id="ksmA" value="'+awal+'"></label><label class="f">Sampai<input type="date" id="ksmB" value="'+today+'"></label><button class="btn" id="ksmX">Unduh Excel</button><button class="btn" id="ksmP">Cetak F4</button></div><div id="ksmBody"></div>';
+ const H=['Kelas','Siswa aktif','Sakit','Izin','Alpa','Terlambat','Pelanggaran terverifikasi','Prestasi terverifikasi','Mutasi tercatat'];
+ const data=()=>{const a=$('#ksmA').value,b=$('#ksmB').value,ok=x=>x.tanggal>=a&&x.tanggal<=b, P=live('presensi').filter(ok),T=tbTP().filter(tbOk).filter(ok),E=psTP().filter(tbOk).filter(ok),M=live('mutasi').filter(ok),K=[...new Set([...kelasAll(),...P.map(x=>x.kelas),...T.map(x=>x.kelas),...E.map(x=>x.kelas),...M.map(x=>x.kelas)].filter(Boolean))].sort(sortKelas);
+ return K.map(k=>[k,siswaAktif().filter(s=>s.kelas===k).length,...['S','I','A','T'].map(st=>new Set(P.filter(x=>x.kelas===k&&x.status===st).map(x=>x.siswaId+'|'+x.tanggal)).size),T.filter(x=>x.kelas===k).length,E.filter(x=>x.kelas===k).length,M.filter(x=>x.kelas===k).length]);};
+ const draw=()=>{$('#ksmBody').innerHTML=lwSpTabel(H,data());};$('#ksmA').onchange=draw;$('#ksmB').onchange=draw;draw();
+ $('#ksmX').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([[ 'Periode '+$('#ksmA').value+' – '+$('#ksmB').value],H,...data()]),'Kesiswaan');saveFile('Rekap Kesiswaan.xlsx',xlsxBlob(wb));};
+ $('#ksmP').onclick=()=>{const R=data(),pages=[];for(let i=0;i<Math.max(1,R.length);i+=15)pages.push(halaman(kopImg()+'<p class="jd">REKAP MONITORING KESISWAAN</p><p class="jd">'+esc($('#ksmA').value+' – '+$('#ksmB').value)+'</p>'+lwSpTabel(H,R.slice(i,i+15))+'<p class="small">Jumlah catatan siswa-hari, bukan persentase kehadiran.</p>'+(i+15>=R.length?ttdDua('Mengetahui,<br>Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek'),esc(cfg('kota')||'Tangerang')+', '+tglHariIni()+'<br>Wakasek Kesiswaan,',(wakaKes()||{}).nama,(wakaKes()||{}).nip):''),true));pratinjau('Monitoring Kesiswaan',pages);};
+}
+
 function pilihKelasSiswa(id, kls) { return `<label class="f">Kelas<select id="${id}K">${optHtml(kls, LS.get(id + 'K', kls[0]))}</select></label>`; }
 function ksCatat(el) {
   if (!can('tatib')) { el.innerHTML = '<p class="mut">Akun ini hanya bisa melihat.</p>'; return; }
