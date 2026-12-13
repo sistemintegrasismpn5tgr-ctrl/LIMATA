@@ -100,14 +100,20 @@ function adminMenuGroups() {
   });
   return { groups, direct };
 }
+
+/* Aset ilustrasi raster yang dipilih pengguna: 12 tile pada sprite WebP. */
+const ADMIN_GROUP_ART = {'Data induk':1,'Kurikulum':2,'Kesiswaan & BK':3,'Sarana & layanan':4,'Humas':5,'Tata Usaha':6,'BOS & BOP':7,'Pimpinan & sistem':8};
+const ADMIN_LINK_ART = {beranda:0,kepsek:8,dokumen:9,alur:10,rapat:11};
+function adminArt(n) { return Number.isInteger(n) && n >= 0 && n < 12 ? `<span class="limata-nav-art art-${n}" aria-hidden="true"></span>` : ''; }
+
 function adminNavHtml(mobile = false) {
   const { groups, direct } = adminMenuGroups();
-  const link = (m) => `<a href="#${m.k}" data-k="${m.k}"${mobile ? ' data-mh="1"' : ''}>${esc(judulMenu(m))}</a>`;
+  const link = (m) => `<a href="#${m.k}" data-k="${m.k}"${mobile ? ' data-mh="1"' : ''}>${adminArt(ADMIN_LINK_ART[m.k])}<span class="admin-nav-label">${esc(judulMenu(m))}</span></a>`;
   const current = location.hash.slice(1) || 'beranda';
-  return `<a href="#beranda" data-k="beranda"${mobile ? ' data-mh="1"' : ''}>Beranda</a>`
+  return `<a href="#beranda" data-k="beranda"${mobile ? ' data-mh="1"' : ''}>${adminArt(0)}<span class="admin-nav-label">Beranda</span></a>`
     + direct.filter(m => m.k !== 'akun').map(link).join('')
     + [...groups].filter(([, list]) => list.length).map(([label, list]) =>
-      `<details class="admin-nav-group" name="${mobile ? 'admin-menu-hp' : 'admin-menu-side'}"${list.some(m => m.k === current) ? ' open' : ''}><summary>${esc(label)}</summary><div class="admin-nav-children">${list.map(link).join('')}</div></details>`).join('')
+      `<details class="admin-nav-group" name="${mobile ? 'admin-menu-hp' : 'admin-menu-side'}"${list.some(m => m.k === current) ? ' open' : ''}><summary>${adminArt(ADMIN_GROUP_ART[label])}<span class="admin-nav-label">${esc(label)}</span></summary><div class="admin-nav-children">${list.map(link).join('')}</div></details>`).join('')
     + direct.filter(m => m.k === 'akun').map(link).join('');
 }
 let navActiveRoute = null;
