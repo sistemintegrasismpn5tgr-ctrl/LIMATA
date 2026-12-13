@@ -26,7 +26,7 @@ const MENU = [
   { k: 'kalender', t: 'Kalender Akademik', r: SEMUA },
   { sep: 'Kesiswaan & BK' },
   { k: 'piket', t: 'Dasbor Guru Piket', r: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Admin Sistem', 'Wali Kelas', 'BK', 'TU'] },
-  { k: 'kesiswaan', t: 'Tata Tertib & Prestasi', r: ['Kesiswaan', 'OSIS', 'BK', 'Wali Kelas', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'kesiswaan', t: 'Tata Tertib & Prestasi', r: ['Kesiswaan', 'Kurikulum', 'OSIS', 'BK', 'Wali Kelas', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'ekskul', t: 'Ekstrakurikuler & OSIS', r: ['Kesiswaan', 'OSIS', 'Guru', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'bk', t: 'Layanan BK (rahasia)', r: ['BK', 'Kepala Sekolah', 'Admin Sistem'] },
   { sep: 'Sarana & layanan' },
