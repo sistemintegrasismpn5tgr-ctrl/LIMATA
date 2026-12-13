@@ -49,3 +49,50 @@ PERAN.forEach(r => {
 console.log(lap.join('\n'));
 if (gagal) { console.error(`${gagal} dari ${cek} pemeriksaan hak akses GAGAL`); process.exit(1); }
 console.log(`${cek} pemeriksaan hak akses ${PERAN.length} peran: lulus`);
+
+
+/* Sarpras end-to-end di emulator: peran, anggaran, distribusi, identitas, opname. */
+const sarCall=(role,action,p={})=>call({...akun(role),action,...p});
+const ok=r=>{assert.ok(r.ok,r.error);return r;};
+const no=r=>assert.equal(r.ok,false);
+ctx.upsert_('config',[{id:'tp',value:'2026/2027'},{id:'sem',value:'Ganjil'}],'uji');
+ctx.upsert_('rombel',[{id:'sar-7a',nama:'7A',tp:'2026/2027',hapus:''}],'uji');
+ctx.upsert_('ruangAset',[{id:'sar-ruang',unit:'Sarpras',kode:'R7A',nama:'7A',hapus:''}],'uji');
+ctx.upsert_('lapWali',[{id:'sar-lw',tp:'2026/2027',sem:'Ganjil',kelas:'7A',data:JSON.stringify({kondisiSarana:{'Kursi siswa':'Tidak ada'},kebutuhanSarpras:'Tidak ada',kasus:'RAHASIA UJI'}),catatan:'RAHASIA UJI',hapus:''}],'uji');
+const sumber=ok(sarCall('Sarpras','spKebutuhanList')).rows.find(x=>x.kelas==='7A'&&x.item==='Kursi siswa');
+assert.ok(sumber);
+assert.ok(!JSON.stringify(sumber).includes('RAHASIA UJI'));
+no(sarCall('Guru','spFinalData'));
+no(sarCall('Guru','spKebutuhanList'));
+const v=ok(sarCall('Sarpras','spKebutuhanSimpan',{row:{id:sumber.id,sumber:sumber.sumber,versi:'',barang:'Kursi siswa',jumlah:'2',satuan:'unit',prioritas:'Penting',penanganan:'Pengadaan',status:'Terverifikasi',catatan:'Uji fisik'}})).row;
+const a=ok(sarCall('Sarpras','spAjukanAnggaran',{id:v.id,versi:v.versi,estimasi:'200000',alasan:'Uji harga'})).row;
+no(sarCall('Sarpras','spAjukanAnggaran',{id:v.id,versi:v.versi,estimasi:'200000',alasan:'Ganda'}));
+no(sarCall('Sarpras','spCatatRealisasi',{alurId:a.id}));
+no(sarCall('Guru','upsert',{table:'alur',rows:[{...a,status:'Disetujui',tahap:'3'}]}));
+for(const [role,status,tahap] of [['Sarpras','Diajukan','1'],['Bendahara','Diajukan','2'],['Kepala Sekolah','Disetujui','3']])ok(sarCall(role,'upsert',{table:'alur',rows:[{...a,status,tahap,catatan:'Uji'}]}));
+const today=ctx.waktu_().slice(0,10);
+const real={alurId:a.id,biaya:'190000',jumlah:'2',tanggal:today,bukti:'BUKTI UJI',hasil:'Diterima'};
+no(sarCall('Sarpras','spCatatRealisasi',{...real,biaya:'200001'}));
+ok(sarCall('Sarpras','spCatatRealisasi',real));
+no(sarCall('Sarpras','spCatatRealisasi',real));
+const dist={id:a.id,mode:'Barang baru',lokasi:'7A',tanggal:today,penerima:'Wali kelas uji',catatan:'Serah terima uji',kode:'SAR-UJI-01',kategori:'Meja & kursi'};
+no(sarCall('Guru','spDistribusiSimpan',dist));
+const d=ok(sarCall('Sarpras','spDistribusiSimpan',dist)).row;
+assert.equal(d.status,'Tercatat');
+no(sarCall('Sarpras','spDistribusiSimpan',dist));
+const data=ok(sarCall('Sarpras','spFinalData')),aset=data.aset.find(x=>x.id===d.asetId);
+assert.equal(aset.jumlah,'2');
+assert.equal(aset.lokasi,'7A');
+assert.equal(data.aset.filter(x=>x.id===d.asetId).length,1);
+ok(sarCall('Sarpras','spKibSimpan',{id:aset.id,kelompok:'B – Peralatan dan mesin',register:'REG-UJI-01',nilai:'190000'}));
+ok(sarCall('Sarpras','spLabelSimpan',{id:'spluji1',asetId:aset.id,label:'UJI-1'}));
+ok(sarCall('Sarpras','spLabelSimpan',{id:'spluji2',asetId:aset.id,label:'UJI-2'}));
+no(sarCall('Sarpras','spLabelSimpan',{id:'spluji3',asetId:aset.id,label:'UJI-3'}));
+no(sarCall('Sarpras','upsert',{table:'aset',rows:[{...aset,jumlah:'1',baik:'1'}]}));
+const o=ok(sarCall('Sarpras','spOpnameSimpan',{id:'spouji1',asetId:aset.id,snapshot:JSON.stringify(ctx.spfSnapshot_(aset)),tanggal:today,baik:'1',ringan:'0',berat:'0',catatan:'Selisih satu'})).row;
+assert.equal(o.status,'Perlu rekonsiliasi');
+no(sarCall('Sarpras','spOpnameReview',{id:o.id,status:'Ditinjau – selisih terbuka',catatan:'Uji'}));
+no(sarCall('Kepala Sekolah','spOpnameReview',{id:o.id,status:'Direkonsiliasi',catatan:'Belum cocok'}));
+ok(sarCall('Kepala Sekolah','spOpnameReview',{id:o.id,status:'Ditinjau – selisih terbuka',catatan:'Periksa ulang'}));
+assert.equal(ok(sarCall('Sarpras','spFinalData')).aset.find(x=>x.id===aset.id).jumlah,'2');
+console.log('Sarpras: alur kebutuhan sampai distribusi, KIB, label, dan opname lulus di emulator');
