@@ -2897,7 +2897,7 @@ async function spFinalBuka(tab='dist'){
 function spfForm(title,body,action,payload,tab){
  dialog('<h2>'+esc(title)+'</h2>'+body+'<div class="btns" style="margin-top:12px"><button class="btn pri" id="spfSave">Simpan</button><button class="btn" id="spfBack">Kembali</button></div>',close=>{
  $('#spfBack').onclick=()=>{close();spFinalBuka(tab);};
- $('#spfSave').onclick=async()=>{const b=$('#spfSave');b.disabled=true;try{const p=payload(),r=await api(action,p);if(!r.ok)throw Error(r.error);close();toast('Tersimpan di server',true);await segarkanTabel('aset');spFinalBuka(tab);}catch(e){toast(e.message);b.disabled=false;}};
+ $('#spfSave').onclick=async()=>{const b=$('#spfSave');b.disabled=true;try{const p=payload();await flush();if(pending())throw Error('Masih ada perubahan inventaris belum tersimpan. Sinkronkan dahulu.');const r=await api(action,p);if(!r.ok)throw Error(r.error);close();toast('Tersimpan di server',true);await segarkanTabel('aset');spFinalBuka(tab);}catch(e){toast(e.message);b.disabled=false;}};
  });
 }
 function spfDistribusi(r,x,d){
@@ -2913,8 +2913,8 @@ function spfKib(a,k){
  spfForm('KIB · '+a.nama,spfSel('sfkK','Kelompok KIB',SPF_KIB,k.kelompok)+spfInput('sfkR','No register (sesuai dokumen)',k.register)+spfInput('sfkT','Tanggal perolehan',k.tglPerolehan,'date')+spfInput('sfkN','Nilai total baris (Rp)',k.nilai,'number')+spfInput('sfkD','Referensi dokumen',k.dokumen)+spfArea('sfkC','Keterangan',k.ket),'spKibSimpan',()=>({id:a.id,kelompok:spfVal('sfkK'),register:spfVal('sfkR'),tglPerolehan:spfVal('sfkT'),nilai:spfVal('sfkN'),dokumen:spfVal('sfkD'),ket:spfVal('sfkC')}),'kib');
 }
 function spfOpname(d){
- const A=d.aset||[];if(!A.length){toast('Inventaris belum tersedia');spFinalBuka('op');return;}
- spfForm('Pemeriksaan fisik aset',spfSel('sfoA','Aset yang diperiksa',A.map(a=>[a.id,a.nama+' · '+a.lokasi+' · jumlah sistem '+a.jumlah]))+spfInput('sfoT','Tanggal pemeriksaan',todayISO(),'date')+spfInput('sfoB','Jumlah fisik baik','','number')+spfInput('sfoR','Jumlah rusak ringan','','number')+spfInput('sfoX','Jumlah rusak berat','','number')+spfArea('sfoC','Catatan selisih / pemeriksaan'),'spOpnameSimpan',()=>{const a=A.find(x=>x.id===spfVal('sfoA'));if(!a)throw Error('Pilih aset');return {id:uid('spo'),asetId:a.id,snapshot:JSON.stringify(spfSnapshot(a)),tanggal:spfVal('sfoT'),baik:spfVal('sfoB'),ringan:spfVal('sfoR'),berat:spfVal('sfoX'),catatan:spfVal('sfoC')};},'op');
+ const A=d.aset||[],id=uid('spo');if(!A.length){toast('Inventaris belum tersedia');spFinalBuka('op');return;}
+ spfForm('Pemeriksaan fisik aset',spfSel('sfoA','Aset yang diperiksa',A.map(a=>[a.id,a.nama+' · '+a.lokasi+' · jumlah sistem '+a.jumlah]))+spfInput('sfoT','Tanggal pemeriksaan',todayISO(),'date')+spfInput('sfoB','Jumlah fisik baik','','number')+spfInput('sfoR','Jumlah rusak ringan','','number')+spfInput('sfoX','Jumlah rusak berat','','number')+spfArea('sfoC','Catatan selisih / pemeriksaan'),'spOpnameSimpan',()=>{const a=A.find(x=>x.id===spfVal('sfoA'));if(!a)throw Error('Pilih aset');return {id,asetId:a.id,snapshot:JSON.stringify(spfSnapshot(a)),tanggal:spfVal('sfoT'),baik:spfVal('sfoB'),ringan:spfVal('sfoR'),berat:spfVal('sfoX'),catatan:spfVal('sfoC')};},'op');
 }
 function spfReview(o){
  spfForm('Review opname · '+o.nama,'<p>'+esc(o.lokasi)+' · '+esc(o.status)+'</p>'+spfSel('sfrS','Keputusan',['Direkonsiliasi','Ditinjau – selisih terbuka'])+spfArea('sfrC','Catatan keputusan'),'spOpnameReview',()=>({id:o.id,status:spfVal('sfrS'),catatan:spfVal('sfrC')}),'op');
