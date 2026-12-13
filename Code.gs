@@ -1034,6 +1034,8 @@ function ksBagiValidasi_(p){
  const posisi=new Map(d.anggota.map(x=>[x.siswaId,x.rombelId]));A.forEach(x=>posisi.set(x.siswaId,x.rombelId));
  const pairs=p.pisah||[];if(!Array.isArray(pairs)||pairs.length>2000)throw Error('Daftar pemisahan tidak valid');
  for(const pair of pairs){if(!Array.isArray(pair)||pair.length!==2||pair[0]===pair[1]||!siswa.has(pair[0])||!siswa.has(pair[1]))throw Error('Pasangan pemisahan tidak valid');if(posisi.has(pair[0])&&posisi.get(pair[0])===posisi.get(pair[1]))throw Error('Kriteria pemisahan belum terpenuhi');}
+ const kunci=p.kunci||[];if(!Array.isArray(kunci)||kunci.length>2000)throw Error('Kunci penempatan tidak valid');
+ for(const x of kunci){if(!x||!seen.has(x.siswaId)||!tujuan.has(x.rombelId)||posisi.get(x.siswaId)!==x.rombelId)throw Error('Penempatan yang dikunci belum terpenuhi');}
  return {d,baru,kelas};
 }
 function ksBagiTerap_(p,s){
