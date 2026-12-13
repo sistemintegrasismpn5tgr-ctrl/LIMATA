@@ -46,6 +46,8 @@ const TABLES = {
   suratTU: ['id','arah','tanggal','nomor','pihak','perihal','status','hapus'],
   siswa:     ['id', 'nis', 'nisn', 'nama', 'jk', 'agama', 'tempatLahir', 'tglLahir', 'ortu', 'hpOrtu', 'alamat', 'kelas', 'status', 'batch', 'hapus'],
   rombel:    ['id', 'nama', 'tp', 'waliId', 'hapus'],
+  ksMpls: ['id','tp','jenis','judul','tanggal','jam','lokasi','pj','anggota','status','hasil','versi','hapus'],
+  ksBina: ['id','tp','siswaId','kelas','kategori','tanggal','tindakan','target','pj','status','hasil','oleh','versi','hapus'],
   anggota:   ['id', 'siswaId', 'rombelId', 'tp', 'hapus'],
   mapel:     ['id', 'kode', 'nama', 'kelompok', 'hapus', 'jp7', 'jp8', 'jp9'],
   tugas:     ['id', 'tp', 'sem', 'guruId', 'mapelId', 'rombelId', 'jp', 'hapus'],
@@ -312,6 +314,13 @@ function handle_(p) {
         const row=withLock_(function(){const o=lwTindakValidasi_(p.row||{},siapa);upsert_('lwTindak',[o],siapa.nama);return o;});
         catat_(siapa.nama,'tindak lanjut rapat',row.id+' · '+row.bidang+' · '+row.status);
         return out_({ok:true,row});
+      }
+      case 'ksMplsSimpan': {
+        if(!ksBagiTulis_(siapa))throw Error('Hanya pengelola Kesiswaan/Kurikulum');
+        const row=withLock_(()=>{const x=ksMplsValidasi_(p.row||{});upsert_('ksMpls',[x],siapa.nama);return x;});catat_(siapa.nama,'administrasi MPLS',row.id);return out_({ok:true,row});
+      }
+      case 'ksBinaSimpan': {
+        const row=withLock_(()=>{const x=ksBinaValidasi_(p.row||{},siapa);upsert_('ksBina',[x],siapa.nama);return x;});catat_(siapa.nama,'tindak lanjut pembinaan',row.id);return out_({ok:true,row});
       }
       case 'ksBagiData': {
         if(!ksBagiAkses_(siapa))throw Error('Akses pembagian kelas ditolak');
@@ -647,6 +656,8 @@ function ambil_(siapa, pilih) {
     config: function () { return baca_('config'); },
     siswa: function () { return baca_('siswa').map(function(r){return siswaAman_(r,siapa,rombelNilai,anggotaPrivasi);}); },
     rombel: function () { return baca_('rombel'); },
+    ksMpls: function () {return ksBagiAkses_(siapa)?baca_('ksMpls').filter(r=>r.hapus!=='1'):[];},
+    ksBina: function () {return baca_('ksBina').filter(r=>r.hapus!=='1'&&ksBinaAkses_(r,siapa,false));},
     anggota: function () { return baca_('anggota'); },
     mapel: function () { return baca_('mapel'); },
     tugas: function () { return baca_('tugas'); },
@@ -1030,6 +1041,46 @@ function ksBagiTerap_(p,s){
  if(v.baru.length)upsert_('anggota',v.baru,s.nama);
  if(v.d.tp===v.d.aktif){const M=new Map(v.kelas.map(x=>[x.siswaId,x.nama])),rows=baca_('siswa').filter(x=>M.has(x.id)&&x.kelas!==M.get(x.id)).map(x=>({...x,kelas:M.get(x.id)}));if(rows.length)upsert_('siswa',rows,s.nama);}
  return {jumlah:v.kelas.length,baru:v.baru.length,tp:v.d.tp};
+}
+
+
+/* Administrasi MPLS dan pembinaan non-rahasia. Tidak memuat isi konseling BK. */
+const KS_MPLS_ST_=['Direncanakan','Berjalan','Selesai'];
+function ksMplsValidasi_(p){
+ const tp=lwTindakPeriode_().tp,id=teks_(p.id,80),jenis=teks_(p.jenis,20),judul=teks_(p.judul,180),pj=teks_(p.pj,150),lokasi=teks_(p.lokasi,150),tanggal=String(p.tanggal||''),jam=teks_(p.jam,30),status=teks_(p.status,30),hasil=teks_(p.hasil,3000);
+ const L=baca_('ksMpls'),old=L.find(r=>r.id===id);if(!tp||!/^mpl[a-z0-9]+$/i.test(id)||!['Kelompok','Kegiatan'].includes(jenis)||!judul||!pj||!KS_MPLS_ST_.includes(status))throw Error('Isian MPLS belum lengkap');
+ if(old&&(old.tp!==tp||old.jenis!==jenis||old.hapus==='1'||String(old.versi)!==String(p.versi)))throw Error('Data MPLS berubah atau bukan periode aktif');
+ if(!old&&status!=='Direncanakan')throw Error('Mulai dari rencana');
+ if(status==='Selesai'&&!hasil)throw Error('Isi evaluasi / hasil');
+ if(jenis==='Kegiatan'&&(!tanggalSah_(tanggal)||!jam||!lokasi))throw Error('Tanggal, jam dan lokasi kegiatan wajib diisi');
+ const ids=jenis==='Kelompok'?p.anggota:[];if(!Array.isArray(ids)||ids.length>200||new Set(ids).size!==ids.length)throw Error('Anggota kelompok tidak valid');
+ if(jenis==='Kelompok'){
+  const S=baca_('siswa').filter(s=>s.hapus!=='1'&&(s.status||'Aktif')==='Aktif'&&/^7(?:\D|$)|^VII(?:\D|$)/i.test(String(s.kelas||'').trim()));
+  if(ids.some(id=>!S.some(s=>s.id===id)))throw Error('Kelompok MPLS hanya untuk siswa aktif kelas VII');
+  const occupied=new Set();L.filter(r=>r.id!==id&&r.tp===tp&&r.jenis==='Kelompok'&&r.hapus!=='1').forEach(r=>{try{JSON.parse(r.anggota||'[]').forEach(id=>occupied.add(id));}catch(e){}});
+  if(ids.some(id=>occupied.has(id)))throw Error('Siswa sudah masuk kelompok MPLS lain');
+ }
+ return {id,tp,jenis,judul,tanggal:jenis==='Kegiatan'?tanggal:'',jam:jenis==='Kegiatan'?jam:'',lokasi,pj,anggota:JSON.stringify(ids),status,hasil,versi:String(old?Number(old.versi)+1:1),hapus:''};
+}
+const KS_BINA_KAT_=['Kehadiran','Kedisiplinan','Belajar','Komunikasi orang tua','Pendampingan umum','Lainnya'];
+const KS_BINA_ST_=['Direncanakan','Dalam proses','Selesai'];
+function ksBinaAkses_(r,s,tulis){
+ const roles=s.peran||[];
+ if(roles.some(x=>['Admin Sistem','Kesiswaan','Kurikulum'].includes(x)))return true;
+ if(!tulis&&roles.includes('Kepala Sekolah'))return true;
+ if(!tulis&&roles.includes('BK'))return true;
+ if(!roles.includes('Wali Kelas'))return false;
+ return baca_('rombel').some(x=>x.tp===r.tp&&x.nama===r.kelas&&x.waliId===s.id&&x.hapus!=='1')&&(!tulis||!r.oleh||r.oleh===s.id);
+}
+function ksBinaValidasi_(p,s){
+ const tp=lwTindakPeriode_().tp,id=teks_(p.id,80),siswa=baca_('siswa').find(x=>x.id===p.siswaId&&x.hapus!=='1'&&(x.status||'Aktif')==='Aktif'),old=baca_('ksBina').find(x=>x.id===id);
+ if(!siswa||!tp||!/^kbn[a-z0-9]+$/i.test(id))throw Error('Siswa atau ID tidak valid');
+ const kelas=old?old.kelas:siswa.kelas;if(!kelas||!ksBinaAkses_({tp,kelas,oleh:old?.oleh},s,true))throw Error('Bukan lingkup pembinaan Anda');
+ if(old&&(old.tp!==tp||old.siswaId!==siswa.id||old.hapus==='1'||String(old.versi)!==String(p.versi)))throw Error('Data pembinaan berubah atau tidak aktif');
+ const kategori=teks_(p.kategori,40),tanggal=String(p.tanggal||''),target=String(p.target||''),tindakan=teks_(p.tindakan,1500),pj=teks_(p.pj,150),status=teks_(p.status,30),hasil=teks_(p.hasil,1500);
+ if(!KS_BINA_KAT_.includes(kategori)||!KS_BINA_ST_.includes(status)||!tanggalSah_(tanggal)||tanggal>waktu_().slice(0,10)||!tindakan||!pj||target&&(!tanggalSah_(target)||target<tanggal))throw Error('Isian pembinaan tidak lengkap atau tidak valid');
+ if(!old&&status!=='Direncanakan')throw Error('Mulai dari rencana pembinaan');if(status==='Selesai'&&!hasil)throw Error('Isi hasil pembinaan');
+ return {id,tp,siswaId:siswa.id,kelas,kategori,tanggal,tindakan,target,pj,status,hasil,oleh:old?.oleh||s.id,versi:String(old?Number(old.versi)+1:1),hapus:''};
 }
 
 function validasiLapWali_(rows, siapa) {
