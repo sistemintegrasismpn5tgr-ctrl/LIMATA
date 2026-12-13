@@ -28,6 +28,7 @@ const TABLES = {
   /* Smart Workflow: pengajuan → verifikasi → persetujuan → (koreksi) → arsip */
   /* Laporan wali kelas untuk rapat (impor Google Form / isi langsung) + catatan rapat per kelas */
   lapWali: ['id','tp','sem','kelas','data','catatan','hapus'],
+  lwTindak: ['id','tp','sem','kelas','bidang','keputusan','pj','target','status','hasil','versi','hapus'],
   akunOsis: ['id','siswaId','jabatan','pinHash','aktif','hapus'],
   alur: ['id','jenis','judul','isi','pengaju','pengajuNama','tahap','status','langkah','catatan','riwayat','refDok','tanggal','hapus'],
   dokumen: ['id','induk','versi','judul','kategori','klasifikasi','modul','refId','akses','pemilik','fileId','nama','mime','ukuran','tanggal','ket','hapus'],
@@ -295,6 +296,17 @@ function handle_(p) {
         catat_(siapa.nama, 'batalkan pengajuan peran', p.id);
         return out_({ ok: true });
       }
+      case 'lwTindakList': {
+        if (!lwTindakAkses_(siapa)) throw new Error('Akses tindak lanjut rapat ditolak');
+        const periode=lwTindakPeriode_();
+        return out_({ok:true,tp:periode.tp,sem:periode.sem,kelas:lwTindakKelas_(periode),rows:lwTindakBaca_(siapa).filter(r=>r.tp===periode.tp&&r.sem===periode.sem)});
+      }
+      case 'lwTindakSimpan': {
+        if (!lwTindakAkses_(siapa)) throw new Error('Akses tindak lanjut rapat ditolak');
+        const row=withLock_(function(){const o=lwTindakValidasi_(p.row||{},siapa);upsert_('lwTindak',[o],siapa.nama);return o;});
+        catat_(siapa.nama,'tindak lanjut rapat',row.id+' · '+row.bidang+' · '+row.status);
+        return out_({ok:true,row});
+      }
       case 'lapWaliSarpras': {
         if (!admin && !['Sarpras','Kurikulum','Kepala Sekolah'].some(punya)) throw new Error('Akses rekap sarpras tidak diizinkan');
         const conf=baca_('config'), val=k=>String((conf.find(c=>c.id===k)||{}).value||'');
@@ -555,6 +567,7 @@ function ambil_(siapa, pilih) {
     dapodikCek: function () { return sub.indexOf('dapodik') >= 0 || ks || punya('Admin Sistem') ? baca_('dapodikCek') : []; },
     template: function () { return baca_('template'); },
     akunOsis: function () { return ['OSIS', 'Kesiswaan', 'Admin Sistem'].some(punya) ? baca_('akunOsis').map(function (x) { const o = Object.assign({}, x); delete o.pinHash; return o; }) : []; },
+    lwTindak: function () { return lwTindakBaca_(siapa); },
     lapWali: function () { const semua = ['Kurikulum', 'Kepala Sekolah', 'Kesiswaan', 'BK', 'TU', 'Admin Sistem'].some(punya); return baca_('lapWali').filter(function (x) { return semua || rombelNilai.some(function (r) { return r.nama === x.kelas && r.waliId === siapa.id; }); }); },
     alur: function () { return baca_('alur').filter(function (x) { return x.pengaju === siapa.id || punya('Kepala Sekolah') || punya('Admin Sistem') || langkahAlur_(x).some(function (l) { return punya(l.peran); }); }); },
     dokumen: function () { return baca_('dokumen').filter(function (x) { return bolehDok_(x, siapa); }).map(function (x) { const o = Object.assign({}, x); delete o.fileId; return o; }); },
@@ -694,6 +707,37 @@ function validasiTU_(t, rows, siapa) {
   });
 }
 /* ===== Laporan wali kelas ===== */
+
+/* Tindak lanjut rapat: baris terpisah, hanya keputusan yang dipilih dan disetujui untuk diteruskan. */
+const LW_TINDAK_BIDANG_=['Kurikulum','Kesiswaan','BK','Sarpras','Humas','TU','Kepala Sekolah'];
+const LW_TINDAK_STATUS_=['Belum ditindaklanjuti','Dalam proses','Selesai'];
+function lwTindakKelola_(s){return ['Admin Sistem','Kurikulum','Kepala Sekolah'].some(r=>s.peran.includes(r));}
+function lwTindakAkses_(s){return lwTindakKelola_(s)||LW_TINDAK_BIDANG_.some(r=>s.peran.includes(r));}
+function lwTindakPeriode_(){const c=baca_('config'),v=k=>String((c.find(x=>x.id===k)||{}).value||'');return {tp:v('tp'),sem:v('sem')};}
+function lwTindakKelas_(p){return [...new Set(baca_('rombel').filter(r=>r.tp===p.tp&&r.hapus!=='1').map(r=>r.nama).concat(baca_('lapWali').filter(r=>r.tp===p.tp&&r.sem===p.sem&&r.hapus!=='1').map(r=>r.kelas)))].filter(Boolean);}
+function lwTindakBaca_(s){return lwTindakAkses_(s)?baca_('lwTindak').filter(r=>r.hapus!=='1'&&(lwTindakKelola_(s)||s.peran.includes(r.bidang))):[];}
+function lwTindakValidasi_(p,s){
+  const kelola=lwTindakKelola_(s), periode=lwTindakPeriode_(), id=teks_(p.id,80,'ID'), lama=baca_('lwTindak').find(r=>r.id===id);
+  if(!/^lwt[a-z0-9]+$/i.test(id)||!periode.tp||!periode.sem)throw new Error('ID atau periode tidak valid');
+  if(lama){
+    if(lama.hapus==='1'||lama.tp!==periode.tp||lama.sem!==periode.sem)throw new Error('Tindak lanjut tidak aktif pada periode ini');
+    if(String(p.versi)!==String(lama.versi))throw new Error('Data telah berubah. Muat ulang laporan sebelum menyimpan.');
+    if(!kelola&&!s.peran.includes(lama.bidang))throw new Error('Bukan bidang Anda');
+  }else if(!kelola)throw new Error('Hanya pengelola rapat yang dapat meneruskan keputusan');
+  const status=teks_(p.status,40,'Status'), hasil=teks_(p.hasil,5000,'Hasil tindak lanjut');
+  if(!LW_TINDAK_STATUS_.includes(status))throw new Error('Status tidak valid');
+  if(status==='Selesai'&&!hasil)throw new Error('Isi hasil tindak lanjut sebelum menandai selesai');
+  if(lama&&!kelola){return Object.assign({},lama,{status,hasil,versi:String(Number(lama.versi||0)+1)});}
+  if(!lama&&status!=='Belum ditindaklanjuti')throw new Error('Keputusan baru harus berstatus belum ditindaklanjuti');
+  const kelas=teks_(p.kelas,20,'Kelas'),bidang=teks_(p.bidang,30,'Bidang'),keputusan=teks_(p.keputusan,5000,'Keputusan'),pj=teks_(p.pj,150,'Penanggung jawab'),target=teks_(p.target,10,'Target');
+  if(!LW_TINDAK_BIDANG_.includes(bidang)||!lwTindakKelas_(periode).includes(kelas)||!keputusan||!pj)throw new Error('Kelas, bidang, keputusan dan penanggung jawab wajib valid');
+  if(target){const d=new Date(target+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(target)||isNaN(d.getTime())||d.toISOString().slice(0,10)!==target)throw new Error('Target tanggal tidak valid');}
+  if(lama&&(lama.bidang!==bidang||lama.kelas!==kelas))throw new Error('Kelas dan tujuan tidak dapat diubah setelah diteruskan');
+  const hapus=p.hapus==='1'?'1':'';
+  if(hapus&&(!lama||lama.status!=='Belum ditindaklanjuti'))throw new Error('Hanya keputusan belum ditindaklanjuti yang dapat dibatalkan');
+  return {id,tp:periode.tp,sem:periode.sem,kelas,bidang,keputusan,pj,target,status,hasil,versi:String(lama?Number(lama.versi||0)+1:1),hapus};
+}
+
 function validasiLapWali_(rows, siapa) {
   const punya = function (r) { return siapa.peran.indexOf(r) >= 0; }, penuh = punya('Kurikulum') || punya('Kepala Sekolah') || punya('Admin Sistem'), lamaMap = {};
   baca_('lapWali').forEach(function (r) { lamaMap[r.id] = r; });
