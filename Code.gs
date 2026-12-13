@@ -31,6 +31,9 @@ const TABLES = {
   lwTindak: ['id','tp','sem','kelas','bidang','keputusan','pj','target','status','hasil','versi','hapus'],
   spKebutuhan: ['id','tp','sem','kelas','item','sumber','barang','jumlah','satuan','prioritas','penanganan','status','catatan','versi','hapus'],
   spRealisasi: ['id','kebutuhanId','tp','sem','kelas','barang','jumlah','satuan','estimasi','biaya','tanggal','bukti','hasil','hapus'],
+  spDistribusi: ['id','asetId','mode','lokasi','tanggal','penerima','catatan','status','sebelum','sesudah','hapus'],
+  spKib: ['id','kelompok','register','tglPerolehan','nilai','dokumen','ket','hapus'],
+  spOpname: ['id','asetId','tp','sem','tanggal','lokasi','nama','kode','sistem','baik','ringan','berat','catatan','status','review','hapus'],
   akunOsis: ['id','siswaId','jabatan','pinHash','aktif','hapus'],
   alur: ['id','jenis','judul','isi','pengaju','pengajuNama','tahap','status','langkah','catatan','riwayat','refDok','tanggal','hapus'],
   dokumen: ['id','induk','versi','judul','kategori','klasifikasi','modul','refId','akses','pemilik','fileId','nama','mime','ukuran','tanggal','ket','hapus'],
@@ -308,6 +311,26 @@ function handle_(p) {
         const row=withLock_(function(){const o=lwTindakValidasi_(p.row||{},siapa);upsert_('lwTindak',[o],siapa.nama);return o;});
         catat_(siapa.nama,'tindak lanjut rapat',row.id+' · '+row.bidang+' · '+row.status);
         return out_({ok:true,row});
+      }
+      case 'spFinalData': {
+        if(!spKebutuhanAkses_(siapa))throw Error('Akses laporan sarpras ditolak');
+        return out_(Object.assign({ok:true},spFinalData_()));
+      }
+      case 'spDistribusiSimpan': {
+        if(!spKebutuhanTulis_(siapa))throw Error('Hanya Sarpras atau Admin');
+        const row=withLock_(()=>spDistribusiSimpan_(p,siapa));catat_(siapa.nama,'distribusi sarpras',row.id);return out_({ok:true,row});
+      }
+      case 'spKibSimpan': {
+        if(!spKebutuhanTulis_(siapa))throw Error('Hanya Sarpras atau Admin');
+        const row=withLock_(()=>{const x=spKibValidasi_(p);upsert_('spKib',[x],siapa.nama);return x;});return out_({ok:true,row});
+      }
+      case 'spOpnameSimpan': {
+        if(!spKebutuhanTulis_(siapa))throw Error('Hanya Sarpras atau Admin');
+        const row=withLock_(()=>{const x=spOpnameValidasi_(p);upsert_('spOpname',[x],siapa.nama);return x;});return out_({ok:true,row});
+      }
+      case 'spOpnameReview': {
+        if(!punya('Kepala Sekolah'))throw Error('Review stok opname hanya oleh Kepala Sekolah');
+        const row=withLock_(()=>{const x=spOpnameReview_(p,siapa);upsert_('spOpname',[x],siapa.nama);return x;});return out_({ok:true,row});
       }
       case 'spAjukanAnggaran': {
         if(!spKebutuhanTulis_(siapa))throw new Error('Hanya Sarpras atau Admin dapat mengajukan');
@@ -592,6 +615,9 @@ function ambil_(siapa, pilih) {
     lwTindak: function () { return lwTindakBaca_(siapa); },
     spKebutuhan: function () { return spKebutuhanAkses_(siapa)?baca_('spKebutuhan').filter(r=>r.hapus!=='1'):[]; },
     spRealisasi: function () { return (spKebutuhanAkses_(siapa)||punya('Bendahara'))?baca_('spRealisasi').filter(r=>r.hapus!=='1'):[]; },
+    spDistribusi: function () { return spKebutuhanAkses_(siapa)?baca_('spDistribusi').filter(r=>r.hapus!=='1'):[]; },
+    spKib: function () { return spKebutuhanAkses_(siapa)?baca_('spKib').filter(r=>r.hapus!=='1'):[]; },
+    spOpname: function () { return spKebutuhanAkses_(siapa)?baca_('spOpname').filter(r=>r.hapus!=='1'):[]; },
     lapWali: function () { const semua = ['Kurikulum', 'Kepala Sekolah', 'Kesiswaan', 'BK', 'TU', 'Admin Sistem'].some(punya); return baca_('lapWali').filter(function (x) { return semua || rombelNilai.some(function (r) { return r.nama === x.kelas && r.waliId === siapa.id; }); }); },
     alur: function () { return baca_('alur').filter(function (x) { return x.pengaju === siapa.id || punya('Kepala Sekolah') || punya('Admin Sistem') || langkahAlur_(x).some(function (l) { return punya(l.peran); }); }); },
     dokumen: function () { return baca_('dokumen').filter(function (x) { return bolehDok_(x, siapa); }).map(function (x) { const o = Object.assign({}, x); delete o.fileId; return o; }); },
@@ -856,6 +882,90 @@ function spCatatRealisasi_(p){
   if(Number(biaya)>0&&!bukti)throw Error('Isi referensi bukti transaksi / dokumen');
   if(String(p.jumlah)!==String(v.jumlah))throw Error('Realisasi akhir hanya untuk jumlah penuh sesuai persetujuan');
   return {id:a.id,kebutuhanId:v.id,tp:v.tp,sem:v.sem,kelas:v.kelas,barang:v.barang,jumlah:v.jumlah,satuan:v.satuan,estimasi:m.estimasi,biaya,tanggal,bukti,hasil,hapus:''};
+}
+
+
+/* Penutupan alur Sarpras: ledger distribusi, KIB internal dan audit fisik. */
+const SPF_KIB_=['A – Tanah','B – Peralatan dan mesin','C – Gedung dan bangunan','D – Jalan, irigasi dan jaringan','E – Aset tetap lainnya','F – Konstruksi dalam pengerjaan','Non-KIB / perlu klasifikasi'];
+const SPF_ASET_FIELDS_=['id','unit','kode','nama','kategori','lokasi','jumlah','baik','rusakRingan','rusakBerat','tahun','sumber','ket','hapus'];
+function spfSnapshot_(a){return a?Object.fromEntries(SPF_ASET_FIELDS_.map(k=>[k,String(a[k]??'')])):null;}
+function spfSama_(a,b){return JSON.stringify(spfSnapshot_(a))===JSON.stringify(spfSnapshot_(b));}
+function spfAset_(){return baca_('aset').filter(a=>a.unit==='Sarpras'&&a.hapus!=='1');}
+function spfAngka_(v){const x=String(v??'');if(!/^\d{1,7}$/.test(x))throw Error('Jumlah harus bilangan bulat 0–9999999');return Number(x);}
+function spfTanggal_(v){const s=String(v||'');if(!tanggalSah_(s)||s>waktu_().slice(0,10))throw Error('Tanggal tidak valid atau di masa depan');return s;}
+function spFinalData_(){
+ const p=lwTindakPeriode_(),A=spfAset_(),R=baca_('spRealisasi').filter(r=>r.hapus!=='1'),D=baca_('spDistribusi').filter(r=>r.hapus!=='1'),K=baca_('spKib').filter(r=>r.hapus!=='1'),O=baca_('spOpname').filter(r=>r.hapus!=='1'),V=spKebutuhanData_();
+ return {...p,aset:A,ruang:baca_('ruangAset').filter(r=>r.unit==='Sarpras'&&r.hapus!=='1'),realisasi:R,distribusi:D,kib:K,opname:O,kebutuhan:V.rows};
+}
+function spDistribusiSimpan_(p,s){
+ const r=baca_('spRealisasi').find(x=>x.id===p.id&&x.hapus!=='1');if(!r)throw Error('Realisasi tidak ditemukan');
+ const old=baca_('spDistribusi').find(x=>x.id===r.id);
+ if(old&&old.status==='Tercatat')throw Error('Distribusi telah tercatat');
+ let row=old,before,after;
+ if(old){if(old.status!=='Menunggu sinkronisasi')throw Error('Status distribusi tidak valid');before=JSON.parse(old.sebelum||'null');after=JSON.parse(old.sesudah||'null');}
+ else{
+   const mode=teks_(p.mode,30),lokasi=teks_(p.lokasi,160,'Lokasi'),tanggal=spfTanggal_(p.tanggal),penerima=teks_(p.penerima,150),catatan=teks_(p.catatan,2000);
+   const ruang=baca_('ruangAset').some(x=>x.unit==='Sarpras'&&x.hapus!=='1'&&x.nama===lokasi);
+   if(!lokasi||!ruang||!penerima||!catatan||tanggal<r.tanggal)throw Error('Pilih ruangan terdaftar, tanggal, penerima dan catatan');
+   const a=spfAset_().find(x=>x.id===p.asetId), n=spfAngka_(r.jumlah);if(n<1)throw Error('Jumlah realisasi tidak valid');
+   const req=baca_('spKebutuhan').find(x=>x.id===r.kebutuhanId);if(!req)throw Error('Referensi verifikasi tidak tersedia');
+   if(mode==='Barang baru'){
+     if(!['Pengadaan','Penggantian'].includes(req.penanganan))throw Error('Barang baru hanya untuk pengadaan/penggantian');
+     const kode=teks_(p.kode,80),kategori=teks_(p.kategori,80);if(!kode||!kategori)throw Error('Kode dan kategori wajib');
+     before=null;after=spfSnapshot_({id:'spa|'+r.id,unit:'Sarpras',kode,nama:r.barang,kategori,lokasi,jumlah:n,baik:n,rusakRingan:0,rusakBerat:0,tahun:tanggal.slice(0,4),sumber:teks_(p.sumberDana,100),ket:'Realisasi '+r.id,hapus:''});
+   }else{
+     if(!a)throw Error('Pilih aset yang sudah terdaftar');before=spfSnapshot_(a);after={...before};
+     if(mode==='Perbaikan'){
+       if(req.penanganan!=='Perbaikan'||a.lokasi!==lokasi)throw Error('Perbaikan harus pada aset di lokasi yang sama');
+       const ringan=spfAngka_(p.ringan),berat=spfAngka_(p.berat);
+       if(ringan+berat!==n||ringan>Number(a.rusakRingan||0)||berat>Number(a.rusakBerat||0))throw Error('Jumlah pulih tidak sesuai kondisi atau jumlah realisasi');
+       after.baik=String(Number(a.baik||0)+n);after.rusakRingan=String(Number(a.rusakRingan||0)-ringan);after.rusakBerat=String(Number(a.rusakBerat||0)-berat);
+     }else if(mode==='Pindah lokasi'){
+       if(req.penanganan!=='Penataan / redistribusi'||n!==Number(a.jumlah)||a.lokasi===lokasi)throw Error('Pindah lokasi hanya untuk seluruh baris aset; pecah baris secara terkontrol dahulu jika sebagian');
+       if(baca_('pinjam').some(x=>x.asetId===a.id&&x.hapus!=='1'&&x.status!=='Kembali'))throw Error('Aset masih dipinjam');
+       after.lokasi=lokasi;
+     }else if(mode==='Sudah tercatat'){
+       if(a.lokasi!==lokasi||Number(a.jumlah)<n)throw Error('Aset yang ditautkan harus di lokasi tujuan dan jumlah mencukupi');
+       if(baca_('spDistribusi').some(x=>x.asetId===a.id&&x.status==='Tercatat'&&x.mode==='Sudah tercatat'&&x.hapus!=='1'))throw Error('Aset telah ditautkan pada realisasi lain; periksa untuk menghindari hitung ganda');
+     }else throw Error('Mode distribusi tidak valid');
+   }
+   if(baca_('spDistribusi').some(x=>x.asetId===after.id&&x.status==='Menunggu sinkronisasi'&&x.id!==r.id))throw Error('Aset memiliki sinkronisasi tertunda');
+   if(mode!=='Sudah tercatat')validasiSarpras_('aset',[after],s);
+   row={id:r.id,asetId:after.id,mode,lokasi,tanggal,penerima,catatan,status:'Menunggu sinkronisasi',sebelum:JSON.stringify(before),sesudah:JSON.stringify(after),hapus:''};
+   upsert_('spDistribusi',[row],s.nama);
+ }
+ const now=baca_('aset').find(x=>x.id===row.asetId)||null;
+ if(!spfSama_(now,after)){
+   if(!spfSama_(now,before))throw Error('Aset berubah sejak distribusi dibuat. Perlu rekonsiliasi admin; tidak ditimpa.');
+   if(row.mode!=='Sudah tercatat'){validasiSarpras_('aset',[after],s);upsert_('aset',[after],s.nama);}
+ }
+ row={...row,status:'Tercatat'};upsert_('spDistribusi',[row],s.nama);return row;
+}
+function spKibValidasi_(p){
+ const a=spfAset_().find(x=>x.id===p.id);if(!a)throw Error('Aset tidak ditemukan');
+ const kelompok=teks_(p.kelompok,100),register=teks_(p.register,100),tglPerolehan=String(p.tglPerolehan||''),nilai=String(p.nilai??'').trim(),dokumen=teks_(p.dokumen,200),ket=teks_(p.ket,1500);
+ if(!SPF_KIB_.includes(kelompok))throw Error('Pilih kelompok KIB');if(tglPerolehan)spfTanggal_(tglPerolehan);
+ if(nilai)spRupiah_(nilai);
+ if(register&&baca_('spKib').some(x=>x.id!==a.id&&x.hapus!=='1'&&String(x.register||'').toLowerCase()===register.toLowerCase()))throw Error('Nomor register sudah digunakan');
+ return {id:a.id,kelompok,register,tglPerolehan,nilai,dokumen,ket,hapus:''};
+}
+function spOpnameValidasi_(p){
+ const a=spfAset_().find(x=>x.id===p.asetId),periode=lwTindakPeriode_();if(!a||!periode.tp||!periode.sem)throw Error('Aset atau periode tidak valid');
+ const id=teks_(p.id,80);if(!/^spo[a-z0-9]+$/i.test(id)||baca_('spOpname').some(x=>x.id===id))throw Error('ID pemeriksaan sudah ada');
+ const sistem=spfSnapshot_(a),tanggal=spfTanggal_(p.tanggal),baik=spfAngka_(p.baik),ringan=spfAngka_(p.ringan),berat=spfAngka_(p.berat),catatan=teks_(p.catatan,2000);
+ if(String(p.snapshot)!==JSON.stringify(sistem))throw Error('Inventaris berubah sejak dibuka. Muat ulang.');
+ const cocok=baik+ringan+berat===Number(a.jumlah)&&baik===Number(a.baik||0)&&ringan===Number(a.rusakRingan||0)&&berat===Number(a.rusakBerat||0);
+ if(!cocok&&!catatan)throw Error('Selisih memerlukan penjelasan');
+ return {id,asetId:a.id,tp:periode.tp,sem:periode.sem,tanggal,lokasi:a.lokasi,nama:a.nama,kode:a.kode,sistem:JSON.stringify(sistem),baik:String(baik),ringan:String(ringan),berat:String(berat),catatan,status:cocok?'Sesuai':'Perlu rekonsiliasi',review:'',hapus:''};
+}
+function spOpnameReview_(p,s){
+ const x=baca_('spOpname').find(r=>r.id===p.id&&r.hapus!=='1');if(!x||x.review)throw Error('Pemeriksaan tidak ditemukan atau sudah direview');
+ const catatan=teks_(p.catatan,2000);if(!catatan)throw Error('Isi catatan keputusan');
+ if(p.status==='Direkonsiliasi'){
+   const a=spfAset_().find(r=>r.id===x.asetId);
+   if(!a||a.lokasi!==x.lokasi||Number(a.jumlah)!==Number(x.baik)+Number(x.ringan)+Number(x.berat)||Number(a.baik||0)!==Number(x.baik)||Number(a.rusakRingan||0)!==Number(x.ringan)||Number(a.rusakBerat||0)!==Number(x.berat))throw Error('Inventaris belum sesuai hasil pemeriksaan; koreksi melalui inventaris setelah otorisasi sekolah');
+ }else if(p.status!=='Ditinjau – selisih terbuka')throw Error('Status review tidak valid');
+ return {...x,status:p.status,review:JSON.stringify({oleh:s.nama,waktu:waktu_(),catatan})};
 }
 
 function validasiLapWali_(rows, siapa) {
@@ -1293,6 +1403,8 @@ function validasiSarpras_(t,rows,siapa){
   if(!units.includes(o.unit)||old&&old.unit!==o.unit)throw Error('Unit tidak valid atau tidak boleh dipindah');
   if(t!=='kerusakan'&&!kelola(o.unit))throw Error('Tidak berwenang pada unit ini');
   if(t==='aset'){
+   const tertunda=baca_('spDistribusi').find(x=>x.asetId===o.id&&x.status==='Menunggu sinkronisasi'&&x.hapus!=='1');
+   if(tertunda&&!spfSama_(o,JSON.parse(tertunda.sesudah||'null')))throw Error('Aset sedang menunggu sinkronisasi distribusi');
    if(o.hapus==='1'){if(beban(o.id)>0)throw Error('Barang masih dipinjam');if(baca_('rawatAset').some(x=>x.asetId===o.id&&x.hapus!=='1'&&x.status!=='Selesai'))throw Error('Masih ada jadwal pemeliharaan terbuka');return o;}
    if(!String(o.nama||'').trim()||!integer(o.jumlah)||!['baik','rusakRingan','rusakBerat'].every(k=>integer(o[k]||'0')))throw Error('Nama atau jumlah barang tidak valid');
    if(Number(o.baik||0)+Number(o.rusakRingan||0)+Number(o.rusakBerat||0)>Number(o.jumlah))throw Error('Kondisi melebihi jumlah barang');
