@@ -118,3 +118,36 @@ no(sarCall('Guru','ksBinaSimpan',{row:bp}));
 ok(sarCall('Kesiswaan','ksBinaSimpan',{row:bp}));
 assert.equal(ok(sarCall('Guru','getAll',{tabel:['ksBina']})).data.ksBina.length,0);
 console.log('Kesiswaan: penempatan, kunci, MPLS dan akses pembinaan lulus di emulator');
+
+
+/* BK: berkas kasus privat, persetujuan dan distribusi administratif terpisah. */
+const bkc={id:'bkcuji1',tanggal:today,kategori:'Uji',judul:'Kasus uji',kronologi:'KRONOLOGI RAHASIA UJI',siswa:[{id:'ks-uji1',peran:'Siswa terkait'},{id:'ks-uji2',peran:'Saksi'}],status:'Terbuka'};
+no(sarCall('Admin Sistem','bkKasusSimpan',{row:bkc}));
+ok(sarCall('BK','bkKasusSimpan',{row:bkc}));
+no(sarCall('Kepala Sekolah','bkBerkasData'));
+no(sarCall('Admin Sistem','bkBerkasData'));
+assert.equal(ok(sarCall('BK','bkBerkasData')).kasus.find(x=>x.id===bkc.id).id,bkc.id);
+const safe=ok(sarCall('Admin Sistem','getAll',{tabel:['bkKasus','bkTahap','bkBukti','bkTerusan','bkRingkas']})).data;
+assert.ok(!JSON.stringify(safe).includes('KRONOLOGI RAHASIA UJI'));
+assert.equal(safe.bkKasus,undefined);
+no(sarCall('BK','bkKasusSimpan',{row:{...bkc,versi:'1',status:'Selesai',hasil:'Selesai'}}));
+ok(sarCall('BK','bkTahapSimpan',{row:{id:'bktuji1',kasusId:bkc.id,tanggal:today,jenis:'Penyelesaian',uraian:'Uji',hasil:'Uji hasil'}}));
+ok(sarCall('BK','bkKasusSimpan',{row:{...bkc,versi:'1',status:'Selesai',hasil:'Selesai'}}));
+const bd={id:'bkduji1',kasusId:bkc.id,siswaId:'ks-uji1',tanggal:today,jenis:'Surat peringatan (SP)',tujuan:'TU',nomor:'UJI-SP-1',ringkasan:'Ringkasan administratif uji',tindakan:'Pantau',status:'Diajukan'};
+ok(sarCall('BK','bkTerusanSimpan',{row:bd}));
+assert.equal(ok(sarCall('TU','bkTerusanData')).rows.length,0);
+no(sarCall('Admin Sistem','bkTerusanData'));
+no(sarCall('BK','bkTerusanSimpan',{row:{id:bd.id,versi:'1',status:'Disetujui',review:'Uji'}}));
+ok(sarCall('Kepala Sekolah','bkTerusanSimpan',{row:{id:bd.id,versi:'1',status:'Disetujui',review:'Uji'}}));
+no(sarCall('BK','bkTerusanSimpan',{row:{id:bd.id,versi:'2',status:'Diteruskan'}}));
+ok(sarCall('BK','bkTerusanSimpan',{row:{id:bd.id,versi:'2',status:'Diteruskan',ttdRef:'VALIDASI UJI'}}));
+const delivered=ok(sarCall('TU','bkTerusanData')).rows.find(x=>x.id===bd.id);
+assert.ok(delivered);
+assert.equal(delivered.kasusId,undefined);
+assert.ok(!JSON.stringify(delivered).includes('KRONOLOGI RAHASIA UJI'));
+assert.ok(!ok(sarCall('Kurikulum','bkTerusanData')).rows.some(x=>x.id===bd.id));
+ok(sarCall('TU','bkTerusanSimpan',{row:{id:bd.id,versi:'3',status:'Diterima',hasilTerima:'Diterima'}}));
+ok(sarCall('TU','bkTerusanSimpan',{row:{id:bd.id,versi:'4',status:'Ditindaklanjuti',hasilTerima:'Uji selesai'}}));
+no(sarCall('BK','bkTerusanSimpan',{row:{...bd,id:'bkduji2',jenis:'Pernyataan orang tua – permohonan mutasi',nomor:'',status:'Diajukan'}}));
+assert.equal(ctx.baca_('siswa').find(x=>x.id==='ks-uji1').status,'Aktif');
+console.log('BK: kasus privat, penyelesaian, SP, persetujuan dan penerimaan bidang diuji di emulator');
