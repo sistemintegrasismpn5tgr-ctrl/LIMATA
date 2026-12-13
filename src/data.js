@@ -104,7 +104,8 @@ async function imporSiswa(files) {
 function expandKelas(v) { const out = []; String(v).toUpperCase().split(/[,;/&]|\s+DAN\s+/).map(x => x.trim()).filter(Boolean).forEach(p => { const m = p.match(/^(IX|VIII|VII|7|8|9)\s*[-. ]?\s*([A-Z])\s*[-–]\s*(?:(?:IX|VIII|VII|7|8|9)\s*[-. ]?\s*)?([A-Z])$/); if (m) { const j = normKelas(m[1]); for (let c = m[2].charCodeAt(0); c <= m[3].charCodeAt(0); c++) out.push(j + String.fromCharCode(c)); } else out.push(normKelas(p)); }); return uniq(out.filter(Boolean)); }
 VIEWS.rombel = el => {
   const w = can('rombel'), tp = LS.get('rTP', tpAktif());
-  const tps = uniq([tpAktif(), ...live('rombel').map(r => r.tp)]).sort().reverse();
+  const th=Number(String(tpAktif()).slice(0,4)),next=Number.isInteger(th)?(th+1)+'/'+(th+2):tpAktif();
+  const tps = uniq([tpAktif(), ...(w?[next]:[]), ...live('rombel').map(r => r.tp)]).sort().reverse();
   const rb = live('rombel').filter(r => r.tp === tp).sort((a, b) => sortKelas(a.nama, b.nama));
   let rid = LS.get('rSel', ''); if (!rb.some(r => r.id === rid)) rid = rb[0] ? rb[0].id : '';
   const room = rb.find(r => r.id === rid), ang = live('anggota').filter(a => a.tp === tp);
