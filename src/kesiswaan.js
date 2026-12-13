@@ -20,7 +20,7 @@ const PER_OPS = [['7', '7 hari terakhir'], ['bln', 'Bulan ini'], ['all', 'Tahun 
 
 VIEWS.kesiswaan = el => {
   if (perluGS(el, 'tatib')) return;
-  const TAB = [['catat', 'Catat pelanggaran'], ['riwayat', 'Riwayat & verifikasi'], ['siswa', 'Rekap per siswa'], ['kelas', 'Rekap per kelas'], ['prestasi', 'Prestasi'], ['atur', 'Jenis & poin']].concat(has('Admin Sistem','Kesiswaan','Kurikulum','Kepala Sekolah')?[['monitor','Monitoring & laporan']]:[]).concat(isAdmin() || has('OSIS', 'Kesiswaan') ? [['akunosis', 'Akun pengurus OSIS']] : []);
+  const TAB = [['catat', 'Catat pelanggaran'], ['riwayat', 'Riwayat & verifikasi'], ['siswa', 'Rekap per siswa'], ['kelas', 'Rekap per kelas'], ['prestasi', 'Prestasi'], ['atur', 'Jenis & poin']].concat(has('Admin Sistem','Kesiswaan','Kurikulum','Kepala Sekolah')?[['monitor','Monitoring & laporan'],['mpls','MPLS']]:[]).concat(has('Admin Sistem','Kesiswaan','Kurikulum','Kepala Sekolah','Wali Kelas','BK')?[['bina','Pembinaan siswa']]:[]).concat(isAdmin() || has('OSIS', 'Kesiswaan') ? [['akunosis', 'Akun pengurus OSIS']] : []);
   let tab = LS.get('ksTab', 'catat'); if (!TAB.some(t => t[0] === tab)) tab = 'catat';
   const L = tbTP().filter(tbLihat).filter(tbOk), hari = L.filter(x => x.tanggal === todayISO()), draft = tbTP().filter(x => (x.status || 'Draft') === 'Draft').length;
   el.innerHTML = `<div class="sheet"><span class="pill">Kesiswaan · TP ${esc(tpAktif())}${tbSemua() ? '' : kelasWali().length ? ' · kelas ' + esc(kelasWali().join(', ')) : ' · catatan saya'}</span>
@@ -30,7 +30,7 @@ VIEWS.kesiswaan = el => {
     <div class="stat"><b>${psTP().filter(tbLihat).filter(x => x.status === 'Terverifikasi').length}</b><span>prestasi terverifikasi</span></div></div>
    <div class="chips" id="ksT2" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="ksB"></div></div>`;
   $('#ksT2').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('ksTab', b.dataset.k); render(); } };
-  ({ catat: ksCatat, riwayat: ksRiwayat, siswa: ksSiswa, kelas: ksKelas, prestasi: ksPrestasi, atur: ksAtur, akunosis: ksAkunOsis, monitor: ksMonitor })[tab]($('#ksB'));
+  ({ catat: ksCatat, riwayat: ksRiwayat, siswa: ksSiswa, kelas: ksKelas, prestasi: ksPrestasi, atur: ksAtur, akunosis: ksAkunOsis, monitor: ksMonitor, mpls: ksMpls, bina: ksBina })[tab]($('#ksB'));
 };
 
 /* Rekap gabungan; catatan ketidakhadiran bukan persentase hadir jika daftar hadir lengkap tidak tersedia. */
@@ -43,6 +43,43 @@ function ksMonitor(el){
  const draw=()=>{$('#ksmBody').innerHTML=lwSpTabel(H,data());};$('#ksmA').onchange=draw;$('#ksmB').onchange=draw;draw();
  $('#ksmX').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([[ 'Periode '+$('#ksmA').value+' – '+$('#ksmB').value],H,...data()]),'Kesiswaan');saveFile('Rekap Kesiswaan.xlsx',xlsxBlob(wb));};
  $('#ksmP').onclick=()=>{const R=data(),pages=[];for(let i=0;i<Math.max(1,R.length);i+=15)pages.push(halaman(kopImg()+'<p class="jd">REKAP MONITORING KESISWAAN</p><p class="jd">'+esc($('#ksmA').value+' – '+$('#ksmB').value)+'</p>'+lwSpTabel(H,R.slice(i,i+15))+'<p class="small">Jumlah catatan siswa-hari, bukan persentase kehadiran.</p>'+(i+15>=R.length?ttdDua('Mengetahui,<br>Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek'),esc(cfg('kota')||'Tangerang')+', '+tglHariIni()+'<br>Wakasek Kesiswaan,',(wakaKes()||{}).nama,(wakaKes()||{}).nip):''),true));pratinjau('Monitoring Kesiswaan',pages);};
+}
+
+
+/* MPLS dan tindak lanjut pembinaan: satu panel tiap fungsi, bukan pencatatan rahasia BK. */
+const KSM_ST=['Direncanakan','Berjalan','Selesai'],KSB_ST=['Direncanakan','Dalam proses','Selesai'],KSB_KAT=['Kehadiran','Kedisiplinan','Belajar','Komunikasi orang tua','Pendampingan umum','Lainnya'];
+const ksfInput=(id,label,v='',type='text')=>'<label class="f">'+label+'<input id="'+id+'" type="'+type+'" value="'+esc(v??'')+'"></label>';
+const ksfSel=(id,label,opts,v='')=>'<label class="f">'+label+'<select id="'+id+'">'+optHtml(['',...opts],v)+'</select></label>';
+const ksfArea=(id,label,v='')=>'<label class="f">'+label+'<textarea id="'+id+'" rows="3">'+esc(v)+'</textarea></label>';
+const ksfVal=id=>$('#'+id).value.trim();
+function ksCetakRekap(title,H,R){const pages=[];for(let i=0;i<Math.max(1,R.length);i+=14)pages.push(halaman(kopImg()+'<p class="jd">'+esc(title.toUpperCase())+'</p><p class="jd">TAHUN PELAJARAN '+esc(tpAktif())+'</p>'+lwSpTabel(H,R.slice(i,i+14))+(i+14>=R.length?ttdDua('Mengetahui,<br>Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek'),esc(cfg('kota')||'Tangerang')+', '+tglHariIni()+'<br>Wakasek Kesiswaan,',(wakaKes()||{}).nama,(wakaKes()||{}).nip):''),true));pratinjau(title,pages);}
+function ksXlsRekap(title,H,R){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([H,...R]),'Rekap');saveFile(title+'.xlsx',xlsxBlob(wb));}
+function ksfForm(title,body,action,payload,t){
+ dialog('<h2 data-wide>'+esc(title)+'</h2>'+body+'<div class="btns" style="margin-top:10px"><button class="btn pri" id="ksfSave">Simpan</button><button class="btn" id="ksfClose">Batal</button></div>',close=>{
+ $('#ksfClose').onclick=close;$('#ksfSave').onclick=async()=>{const b=$('#ksfSave');b.disabled=true;try{const p=payload(),r=await api(action,{row:p});if(!r.ok)throw Error(r.error);close();toast('Tersimpan di server',true);await segarkanTabel(t);}catch(e){toast(e.message);b.disabled=false;}};
+ });
+}
+const ksmAng=x=>{try{return JSON.parse(x.anggota||'[]')}catch(e){return []}};
+function ksMpls(el){
+ if(!Array.isArray(S.d.ksMpls)){el.innerHTML='<p class="note">Backend MPLS belum tersedia. Terapkan Code.gs terbaru.</p>';return;}
+ const L=live('ksMpls').filter(x=>x.tp===tpAktif()),w=!S.as&&has('Admin Sistem','Kesiswaan','Kurikulum'),H=['Jenis','Nama kelompok / kegiatan','Tanggal','Jam','Lokasi','Penanggung jawab','Peserta','Status','Hasil evaluasi'],rows=L.map(x=>[x.jenis,x.judul,x.tanggal,x.jam,x.lokasi,x.pj,x.jenis==='Kelompok'?ksmAng(x).length:'—',x.status,x.hasil]);
+ el.innerHTML='<p class="small mut">Kelompok siswa kelas VII, jadwal kegiatan, penanggung jawab dan evaluasi. Siswa hanya dapat masuk satu kelompok.</p><div class="btns">'+(w?'<button class="btn pri" id="ksmG">+ Kelompok</button><button class="btn" id="ksmK">+ Kegiatan</button>':'')+'<button class="btn" id="ksmEx">Excel</button><button class="btn" id="ksmPr">Cetak F4</button><button class="btn" id="ksmAn">Daftar anggota</button></div><div class="scroll" style="margin-top:10px"><table><thead><tr>'+H.map(h=>'<th>'+esc(h)+'</th>').join('')+'<th>Aksi</th></tr></thead><tbody>'+(rows.map((r,i)=>'<tr>'+r.map(v=>'<td>'+esc(v??'')+'</td>').join('')+'<td>'+(w?'<button class="btn sm" data-ksmpl="'+i+'">Buka</button>':'')+'</td></tr>').join('')||'<tr><td colspan="10">Belum ada kegiatan atau kelompok.</td></tr>')+'</tbody></table></div>';
+ $('#ksmG')&&($('#ksmG').onclick=()=>ksMplsForm(null,'Kelompok'));$('#ksmK')&&($('#ksmK').onclick=()=>ksMplsForm(null,'Kegiatan'));$$('[data-ksmpl]').forEach(b=>b.onclick=()=>ksMplsForm(L[Number(b.dataset.ksmpl)]));
+ $('#ksmEx').onclick=()=>ksXlsRekap('Administrasi MPLS',H,rows);$('#ksmPr').onclick=()=>ksCetakRekap('Administrasi MPLS',H,rows);$('#ksmAn').onclick=()=>{const H2=['Kelompok','Nama siswa','Kelas','Pembimbing'],R=L.filter(x=>x.jenis==='Kelompok').flatMap(x=>ksmAng(x).map(id=>[x.judul,sNama(id),(live('siswa').find(s=>s.id===id)||{}).kelas,x.pj]));ksCetakRekap('Daftar peserta MPLS',H2,R);};
+}
+function ksMplsForm(x,jenis){
+ const o=x||{id:uid('mpl'),jenis,status:'Direncanakan',versi:''},L=live('ksMpls').filter(r=>r.tp===tpAktif()&&r.id!==o.id&&r.jenis==='Kelompok'),occ=new Set(L.flatMap(ksmAng)),sel=new Set(ksmAng(o)),SIS=siswaAktif().filter(s=>/^7(?:\D|$)|^VII(?:\D|$)/i.test(String(s.kelas||'').trim())&&!occ.has(s.id)).sort(urutNama);
+ ksfForm('MPLS · '+o.jenis,ksfInput('ksfJ','Nama '+o.jenis.toLowerCase(),o.judul)+ksfInput('ksfP','Penanggung jawab / pembimbing',o.pj)+ksfInput('ksfL','Lokasi',o.lokasi)+(o.jenis==='Kegiatan'?ksfInput('ksfD','Tanggal',o.tanggal||todayISO(),'date')+ksfInput('ksfJam','Jam',o.jam):'<label class="f">Peserta kelompok</label><div class="pick" id="ksmPick">'+SIS.map(s=>'<label><input type="checkbox" value="'+esc(s.id)+'" '+(sel.has(s.id)?'checked':'')+'><span>'+esc(s.nama+' · '+s.kelas)+'</span></label>').join('')+'</div>')+ksfSel('ksfSt','Status',x?KSM_ST:[KSM_ST[0]],o.status)+ksfArea('ksfH','Evaluasi / hasil kegiatan',o.hasil),'ksMplsSimpan',()=>({...o,judul:ksfVal('ksfJ'),pj:ksfVal('ksfP'),lokasi:ksfVal('ksfL'),tanggal:$('#ksfD')?.value||'',jam:$('#ksfJam')?.value||'',anggota:$$('#ksmPick input:checked').map(b=>b.value),status:ksfVal('ksfSt'),hasil:ksfVal('ksfH')}),'ksMpls');
+}
+function ksBina(el){
+ if(!Array.isArray(S.d.ksBina)){el.innerHTML='<p class="note">Backend pembinaan belum tersedia.</p>';return;}
+ const manage=has('Admin Sistem','Kesiswaan','Kurikulum'),w=!S.as&&(manage||has('Wali Kelas')),L=live('ksBina').filter(r=>r.tp===tpAktif()),H=['Kelas','Siswa','Kategori','Tanggal','Tindakan','Penanggung jawab','Target','Status','Hasil'],rows=L.map(x=>[x.kelas,sNama(x.siswaId),x.kategori,x.tanggal,x.tindakan,x.pj,x.target,x.status,x.hasil]);
+ el.innerHTML='<p class="note small">Catat tindak lanjut umum (misalnya pemantauan kehadiran). Jangan menulis diagnosis, masalah keluarga, atau isi konseling rahasia. Catatan BK tetap di modul BK.</p><div class="btns">'+(w?'<button class="btn pri" id="ksbNew">+ Rencana pembinaan</button>':'')+'<button class="btn" id="ksbX">Excel</button><button class="btn" id="ksbP">Cetak F4</button></div><div class="scroll" style="margin-top:10px"><table><thead><tr>'+H.map(h=>'<th>'+esc(h)+'</th>').join('')+'<th>Aksi</th></tr></thead><tbody>'+(rows.map((r,i)=>'<tr>'+r.map(v=>'<td>'+esc(v??'')+'</td>').join('')+'<td>'+(w&&(manage||L[i].oleh===S.id)?'<button class="btn sm" data-ksb="'+i+'">Tindak</button>':'')+'</td></tr>').join('')||'<tr><td colspan="10">Belum ada catatan pembinaan.</td></tr>')+'</tbody></table></div>';
+ $('#ksbNew')&&($('#ksbNew').onclick=()=>ksBinaForm(null));$$('[data-ksb]').forEach(b=>b.onclick=()=>ksBinaForm(L[Number(b.dataset.ksb)]));$('#ksbX').onclick=()=>ksXlsRekap('Pembinaan siswa - internal',H,rows);$('#ksbP').onclick=()=>ksCetakRekap('Pembinaan siswa - internal',H,rows);
+}
+function ksBinaForm(x,sid=''){
+ const o=x||{id:uid('kbn'),siswaId:sid,tanggal:todayISO(),status:KSB_ST[0],versi:''},manage=has('Admin Sistem','Kesiswaan','Kurikulum'),SIS=siswaAktif().filter(s=>manage||kelasWali().includes(s.kelas)).sort((a,b)=>sortKelas(a.kelas,b.kelas)||urutNama(a,b));
+ ksfForm('Rencana / tindak lanjut pembinaan',(x?'<p><b>'+esc(sNama(x.siswaId)+' · '+x.kelas)+'</b></p>':ksfSel('ksbS','Siswa',SIS.map(s=>[s.id,s.kelas+' · '+s.nama]),o.siswaId))+ksfSel('ksbK','Kategori',KSB_KAT,o.kategori)+ksfInput('ksbD','Tanggal catatan',o.tanggal,'date')+ksfArea('ksbT','Tindakan umum (tanpa isi konseling)',o.tindakan)+ksfInput('ksbPJ','Penanggung jawab',o.pj)+ksfInput('ksbTar','Target (opsional)',o.target,'date')+ksfSel('ksbSt','Status',x?KSB_ST:[KSB_ST[0]],o.status)+ksfArea('ksbH','Hasil tindak lanjut umum',o.hasil),'ksBinaSimpan',()=>({...o,siswaId:x?x.siswaId:ksfVal('ksbS'),kategori:ksfVal('ksbK'),tanggal:ksfVal('ksbD'),tindakan:ksfVal('ksbT'),pj:ksfVal('ksbPJ'),target:ksfVal('ksbTar'),status:ksfVal('ksbSt'),hasil:ksfVal('ksbH')}),'ksBina');
 }
 
 function pilihKelasSiswa(id, kls) { return `<label class="f">Kelas<select id="${id}K">${optHtml(kls, LS.get(id + 'K', kls[0]))}</select></label>`; }
