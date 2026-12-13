@@ -295,6 +295,18 @@ function handle_(p) {
         catat_(siapa.nama, 'batalkan pengajuan peran', p.id);
         return out_({ ok: true });
       }
+      case 'lapWaliSarpras': {
+        if (!admin && !['Sarpras','Kurikulum','Kepala Sekolah'].some(punya)) throw new Error('Akses rekap sarpras tidak diizinkan');
+        const conf=baca_('config'), val=k=>String((conf.find(c=>c.id===k)||{}).value||'');
+        const tp=val('tp'),sem=val('sem');
+        const kelas=baca_('rombel').filter(r=>r.tp===tp&&String(r.hapus)!=='1').map(r=>r.nama).filter(Boolean);
+        const laporan=baca_('lapWali').filter(r=>r.tp===tp&&r.sem===sem&&String(r.hapus)!=='1').map(r=>{
+          let d={};try{d=JSON.parse(r.data||'{}')||{};}catch(e){}
+          const kondisi={};['Meja siswa','Kursi siswa','Meja kursi guru','Papan tulis','Lampu','Kipas angin','Pintu jendela','Alat kebersihan'].forEach(k=>{const x=(d.kondisiSarana||{})[k];if(x!=null)kondisi[k]=String(x);});
+          return {kelas:r.kelas,kondisiSarana:kondisi,kebutuhanSarpras:String(d.kebutuhanSarpras||'')};
+        });
+        return out_({ok:true,tp,sem,kelas,laporan});
+      }
       case 'lapWaliTarik': {
         if (!admin && !['Kurikulum', 'Kepala Sekolah'].some(punya)) throw new Error('Hanya Kurikulum, Kepala Sekolah atau Admin Sistem');
         const url = String((baca_('config').filter(function (c) { return c.id === 'lwFormSheet'; })[0] || {}).value || ''), m = url.match(/[-\w]{25,}/);
