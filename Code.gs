@@ -29,6 +29,7 @@ const TABLES = {
   /* Laporan wali kelas untuk rapat (impor Google Form / isi langsung) + catatan rapat per kelas */
   lapWali: ['id','tp','sem','kelas','data','catatan','hapus'],
   lwTindak: ['id','tp','sem','kelas','bidang','keputusan','pj','target','status','hasil','versi','hapus'],
+  spKebutuhan: ['id','tp','sem','kelas','item','sumber','barang','jumlah','satuan','prioritas','penanganan','status','catatan','versi','hapus'],
   akunOsis: ['id','siswaId','jabatan','pinHash','aktif','hapus'],
   alur: ['id','jenis','judul','isi','pengaju','pengajuNama','tahap','status','langkah','catatan','riwayat','refDok','tanggal','hapus'],
   dokumen: ['id','induk','versi','judul','kategori','klasifikasi','modul','refId','akses','pemilik','fileId','nama','mime','ukuran','tanggal','ket','hapus'],
@@ -307,6 +308,16 @@ function handle_(p) {
         catat_(siapa.nama,'tindak lanjut rapat',row.id+' · '+row.bidang+' · '+row.status);
         return out_({ok:true,row});
       }
+      case 'spKebutuhanList': {
+        if(!spKebutuhanAkses_(siapa))throw new Error('Akses verifikasi sarpras ditolak');
+        return out_(Object.assign({ok:true},spKebutuhanData_()));
+      }
+      case 'spKebutuhanSimpan': {
+        if(!spKebutuhanTulis_(siapa))throw new Error('Hanya Sarpras atau Admin yang dapat memverifikasi');
+        const row=withLock_(function(){const o=spKebutuhanValidasi_(p.row||{});upsert_('spKebutuhan',[o],siapa.nama);return o;});
+        catat_(siapa.nama,'verifikasi kebutuhan kelas',row.kelas+' · '+row.item+' · '+row.status);
+        return out_({ok:true,row});
+      }
       case 'lapWaliSarpras': {
         if (!admin && !['Sarpras','Kurikulum','Kepala Sekolah'].some(punya)) throw new Error('Akses rekap sarpras tidak diizinkan');
         const conf=baca_('config'), val=k=>String((conf.find(c=>c.id===k)||{}).value||'');
@@ -568,6 +579,7 @@ function ambil_(siapa, pilih) {
     template: function () { return baca_('template'); },
     akunOsis: function () { return ['OSIS', 'Kesiswaan', 'Admin Sistem'].some(punya) ? baca_('akunOsis').map(function (x) { const o = Object.assign({}, x); delete o.pinHash; return o; }) : []; },
     lwTindak: function () { return lwTindakBaca_(siapa); },
+    spKebutuhan: function () { return spKebutuhanAkses_(siapa)?baca_('spKebutuhan').filter(r=>r.hapus!=='1'):[]; },
     lapWali: function () { const semua = ['Kurikulum', 'Kepala Sekolah', 'Kesiswaan', 'BK', 'TU', 'Admin Sistem'].some(punya); return baca_('lapWali').filter(function (x) { return semua || rombelNilai.some(function (r) { return r.nama === x.kelas && r.waliId === siapa.id; }); }); },
     alur: function () { return baca_('alur').filter(function (x) { return x.pengaju === siapa.id || punya('Kepala Sekolah') || punya('Admin Sistem') || langkahAlur_(x).some(function (l) { return punya(l.peran); }); }); },
     dokumen: function () { return baca_('dokumen').filter(function (x) { return bolehDok_(x, siapa); }).map(function (x) { const o = Object.assign({}, x); delete o.fileId; return o; }); },
@@ -736,6 +748,45 @@ function lwTindakValidasi_(p,s){
   const hapus=p.hapus==='1'?'1':'';
   if(hapus&&(!lama||lama.status!=='Belum ditindaklanjuti'))throw new Error('Hanya keputusan belum ditindaklanjuti yang dapat dibatalkan');
   return {id,tp:periode.tp,sem:periode.sem,kelas,bidang,keputusan,pj,target,status,hasil,versi:String(lama?Number(lama.versi||0)+1:1),hapus};
+}
+
+
+/* Verifikasi kebutuhan kelas: catatan terpisah dari jawaban wali kelas. Tidak mengubah inventaris atau menyetujui anggaran. */
+const SP_K_ITEM_=['Meja siswa','Kursi siswa','Meja kursi guru','Papan tulis','Lampu','Kipas angin','Pintu jendela','Alat kebersihan'];
+const SP_K_STATUS_=['Terverifikasi','Tidak diperlukan','Dalam penanganan','Selesai'];
+const SP_K_PRI_=['Mendesak','Penting','Rutin'];
+const SP_K_TANGAN_=['Perbaikan','Penggantian','Pengadaan','Penataan / redistribusi','Tidak diperlukan'];
+function spKebutuhanTulis_(s){return ['Admin Sistem','Sarpras'].some(r=>s.peran.includes(r));}
+function spKebutuhanAkses_(s){return spKebutuhanTulis_(s)||['Kepala Sekolah','Kurikulum'].some(r=>s.peran.includes(r));}
+function spKebutuhanSumber_(p,rows){
+  const out=new Map();
+  rows.filter(r=>r.tp===p.tp&&r.sem===p.sem&&r.hapus!=='1').forEach(r=>{
+    let d={};try{d=JSON.parse(r.data||'{}')||{};}catch(e){}
+    const add=(kode,item,sumber)=>{const id=[p.tp,p.sem,r.kelas,kode].join('|');out.set(id,{id,tp:p.tp,sem:p.sem,kelas:r.kelas,item,sumber});};
+    SP_K_ITEM_.forEach((item,i)=>{const s=String((d.kondisiSarana||{})[item]||'').trim();if(/^(perlu perbaikan|tidak ada)$/i.test(s))add('s'+i,item,s);});
+    const extra=String(d.kebutuhanSarpras||'').trim();if(extra&&!/^(tidak ada|nihil|tidak|tdk ada|tidak perlu|tidak ada kebutuhan|[-–—]+)\.?$/i.test(extra))add('tambahan','Kebutuhan tambahan',extra);
+  });return [...out.values()];
+}
+function spKebutuhanData_(){
+  const p=lwTindakPeriode_(), sumber=spKebutuhanSumber_(p,baca_('lapWali')), lama=baca_('spKebutuhan').filter(r=>r.tp===p.tp&&r.sem===p.sem&&r.hapus!=='1');
+  const map=new Map(lama.map(r=>[r.id,r])), aktif=sumber.map(s=>{const l=map.get(s.id);return {...s,verifikasi:l||null,berubah:!!l&&l.sumber!==s.sumber};});
+  const ids=new Set(sumber.map(r=>r.id));return {tp:p.tp,sem:p.sem,rows:aktif,riwayat:lama.filter(r=>!ids.has(r.id))};
+}
+function spKebutuhanValidasi_(p){
+  const data=spKebutuhanData_(), s=data.rows.find(r=>r.id===p.id);
+  if(!s)throw new Error('Kebutuhan tidak lagi tercantum pada laporan aktif. Muat ulang.');
+  const lama=s.verifikasi;
+  if(String(p.versi||'')!==String(lama?lama.versi:''))throw new Error('Data berubah. Muat ulang sebelum menyimpan.');
+  if(String(p.sumber||'')!==s.sumber)throw new Error('Jawaban wali kelas berubah. Periksa kembali.');
+  const status=teks_(p.status,40,'Status'),prioritas=teks_(p.prioritas,20,'Prioritas'),penanganan=teks_(p.penanganan,40,'Penanganan'),barang=teks_(p.barang,500,'Barang'),jumlah=teks_(p.jumlah,10,'Jumlah'),satuan=teks_(p.satuan,30,'Satuan'),catatan=teks_(p.catatan,3000,'Catatan');
+  if(!SP_K_STATUS_.includes(status)||!SP_K_TANGAN_.includes(penanganan)||!barang)throw new Error('Isi barang, status dan penanganan yang valid');
+  if(status==='Tidak diperlukan'){if(penanganan!=='Tidak diperlukan'||!catatan)throw new Error('Isi alasan kebutuhan tidak diperlukan');}
+  else if(penanganan==='Tidak diperlukan'||!SP_K_PRI_.includes(prioritas))throw new Error('Isi prioritas dan penanganan');
+  if(jumlah&&(!/^[1-9]\d{0,6}$/.test(jumlah)||!satuan))throw new Error('Jumlah harus bilangan bulat positif dengan satuan');
+  if(status==='Selesai'&&!catatan)throw new Error('Isi hasil pelaksanaan sebelum menandai selesai');
+  if(!lama&&['Dalam penanganan','Selesai'].includes(status))throw new Error('Verifikasi dahulu sebelum penanganan');
+  if(s.berubah&&['Dalam penanganan','Selesai'].includes(status))throw new Error('Sumber berubah. Verifikasi kembali dahulu');
+  return {id:s.id,tp:s.tp,sem:s.sem,kelas:s.kelas,item:s.item,sumber:s.sumber,barang,jumlah,satuan:jumlah?satuan:'',prioritas:status==='Tidak diperlukan'?'':prioritas,penanganan,status,catatan,versi:String(lama?Number(lama.versi||0)+1:1),hapus:''};
 }
 
 function validasiLapWali_(rows, siapa) {
