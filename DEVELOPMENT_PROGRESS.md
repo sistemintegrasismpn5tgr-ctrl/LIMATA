@@ -107,3 +107,15 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Pembina OSIS kini melihat semua catatan tata tertib (baca), tab baru "Akun pengurus OSIS" di menu Tata Tertib & Prestasi.
 - Menu & Hak Akses: **Mode uji coba bertahap** — saat aktif, peran selain Admin/KS/Kurikulum hanya melihat menu terpilih (bawaan: Dasbor Guru Piket, Tata Tertib & Prestasi, Laporan Wali Kelas).
 - Uji: regresi (tambahan pemeriksaan pengurus OSIS) & 17 peran lulus; E2E emulator: buat akun → login NIS salah/benar → catat 3 (HP 390px) → hapus → Kesiswaan verifikasi → mode uji coba (guru hanya melihat menu terpilih), tanpa galat JS.
+
+
+## Finalisasi alur Sarpras (14 Des 2026)
+
+- Laporan wali kelas: rekap kebutuhan sarana, cetak validasi, tindak lanjut per bidang; data asli tidak diubah.
+- Sarpras → Kebutuhan kelas (rapat) → Verifikasi & prioritas: periksa jumlah, satuan, prioritas dan penanganan. Pengajuan dari hasil verifikasi menggunakan alur tetap Sarpras → Bendahara → Kepala Sekolah. Realisasi akhir setelah persetujuan, jumlah penuh, biaya tidak melebihi estimasi; referensi bukti wajib untuk biaya positif.
+- Sarpras → Distribusi, KIB & opname: pilih ruangan terdaftar dan catat penerima. Distribusi dapat membuat baris inventaris baru, memulihkan kondisi rusak, memindahkan seluruh baris aset, atau menautkan aset yang sudah tercatat. KIR membaca inventaris yang sama. Ledger distribusi menyimpan snapshot sebelum/sesudah untuk melanjutkan sinkronisasi tanpa menggandakan stok. Penggantian tidak otomatis menghapus barang lama.
+- KIB A–F internal: metadata register, tanggal perolehan, nilai dan dokumen per baris inventaris; identitas fisik opsional dengan kode unik. Format BMD dan data aset resmi daerah masih harus divalidasi sekolah.
+- Stok opname: snapshot jumlah/kondisi sebelum pemeriksaan, hitungan fisik, selisih, catatan dan review Kepala Sekolah. Tidak mengurangi stok otomatis; koreksi resmi dilakukan pada inventaris, kemudian ditinjau ulang. Riwayat pemeliharaan dan distribusi tampil di profil aset.
+- Laporan akhir ringkas, cetak F4, dan Excel per tab. Bukan BKU/BOS/BOP atau laporan BMD resmi. Belum mendukung realisasi sebagian, pemindahan sebagian baris aset atau penghapusan barang otomatis.
+- Tabel baru dibuat tanpa mengubah urutan kolom tabel lama. Terapkan Code.gs versi baru pada deployment yang sama. Uji produksi dengan data fiktif sebelum memasukkan transaksi nyata; pastikan hak akses dan menu uji coba membuka Sarpras serta Pengajuan & Persetujuan untuk peran terkait.
+- Uji lokal dalam memori: skenario distribusi barang baru, pemulihan kondisi rusak, retry tanpa stok ganda, batas label dan penolakan rekonsiliasi saat stok belum cocok. Tambahan skenario ujung-ke-ujung pada tests/peran.cjs untuk CI; hasil CI/produksi perlu dikonfirmasi terpisah.
