@@ -8,7 +8,7 @@ const KOND = [['baik', 'Baik'], ['rusakRingan', 'Rusak ringan'], ['rusakBerat', 
 VIEWS.sarpras = el => {
   if (perluGS(el, 'aset')) return;
   const US = unitSaya(), semua = UNIT.map(u => u[0]); let u = LS.get('spU', US[0] || 'Sarpras'); if (!semua.includes(u)) u = semua[0];
-  const TAB = [['aset', u === 'Perpustakaan' ? 'Koleksi' : 'Inventaris'], ['ruang','Gedung & Ruangan'], ['kir','KIR'], ['profil','Profil Aset'], ['rawat','Pemeliharaan'], ['pinjam', 'Peminjaman'], ['rusak', 'Laporan kerusakan'], ...(u === 'Perpustakaan' ? [['kunjung', 'Kunjungan'], ['prekap', 'Rekap & laporan']] : /^Lab/.test(u) ? [['jurnal', 'Jurnal penggunaan lab']] : [])];
+  const TAB = [['aset', u === 'Perpustakaan' ? 'Koleksi' : 'Inventaris'], ['ruang','Gedung & Ruangan'], ['kir','KIR'], ['profil','Profil Aset'], ['rawat','Pemeliharaan'], ['pinjam', 'Peminjaman'], ['rusak', 'Laporan kerusakan'], ...(u==='Sarpras'&&lwSarprasBoleh()?[['lapwali-sp','Kebutuhan kelas (rapat)']]:[]), ...(u === 'Perpustakaan' ? [['kunjung', 'Kunjungan'], ['prekap', 'Rekap & laporan']] : /^Lab/.test(u) ? [['jurnal', 'Jurnal penggunaan lab']] : [])];
   let tab = LS.get('spT', 'aset'); if (!TAB.some(t => t[0] === tab)) tab = 'aset';
   const A = live('aset').filter(x => x.unit === u), P = live('pinjam').filter(x => x.unit === u && x.status !== 'Kembali'), R = live('kerusakan').filter(x => x.unit === u && x.status !== 'Selesai');
   const tot = k => A.reduce((s, x) => s + nNum(x[k]), 0), telat = P.filter(x => x.tglKembali && x.tglKembali < todayISO()).length;
@@ -18,8 +18,9 @@ VIEWS.sarpras = el => {
    <div class="chips" id="spT" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="spB"></div></div>`;
   $('#spU').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('spU', b.dataset.k); render(); } };
   $('#spT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('spT', b.dataset.k); render(); } };
-  ({ aset: spAset, ruang: spRuang, kir: spKIR, profil: spProfilAset, rawat: spRawatAset, pinjam: spPinjam, rusak: spRusak, kunjung: spKunjung, jurnal: spJurnal, prekap: spPRekap })[tab]($('#spB'), u, bisaUnit(u));
+  ({ aset: spAset, ruang: spRuang, kir: spKIR, profil: spProfilAset, rawat: spRawatAset, pinjam: spPinjam, rusak: spRusak, kunjung: spKunjung, jurnal: spJurnal, prekap: spPRekap, 'lapwali-sp': spLaporanWali })[tab]($('#spB'), u, bisaUnit(u));
 };
+function spLaporanWali(el){el.innerHTML='<p>Rekap kondisi dan kebutuhan sarpras seluruh kelas dari laporan wali kelas semester aktif.</p><button class="btn pri" id="spLwBuka">Buka rekap kebutuhan kelas</button>';$('#spLwBuka').onclick=lwBukaSarpras;}
 function spAset(el, u, w) {
   const q = LS.get('spQ', ''), A = live('aset').filter(x => x.unit === u && (!q || normH(x.nama + ' ' + x.kode + ' ' + x.lokasi + ' ' + x.kategori).includes(normH(q)))).sort((a, b) => String(a.kode || a.nama).localeCompare(b.kode || b.nama, 'id', { numeric: true }));
   const pus = u === 'Perpustakaan';
