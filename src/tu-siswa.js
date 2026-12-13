@@ -11,7 +11,7 @@ VIEWS['tu-siswa'] = el => {
   if (perluGS(el, 'siswaAdm')) return;
   if (!bisaSisTU()) { el.innerHTML = '<div class="sheet"><p class="mut">Menu ini untuk petugas Administrasi Kesiswaan TU (atur penugasan di Dasbor Koordinator TU).</p></div>'; return; }
   const tab = LS.get('tsTab', 'induk');
-  el.innerHTML = `<div class="sheet"><span class="pill">Administrasi kesiswaan TU</span><p class="small mut" style="margin:6px 0">Memakai database siswa, rombel, dan mutasi yang sama — tidak ada data ganda. Urusan tata tertib, prestasi, dan pembinaan tetap di bidang Wakasek Kesiswaan.</p>${tabsHTML('tsT', TS_TABS, tab)}<div id="tsB"></div></div>`;
+  el.innerHTML = `<div class="sheet"><span class="pill">Administrasi kesiswaan TU</span><p class="small mut" style="margin:6px 0">Memakai database siswa, rombel, dan mutasi yang sama — tidak ada data ganda. Urusan tata tertib, prestasi, dan pembinaan tetap di bidang Wakasek Kesiswaan.</p>${!S.as&&has('TU','Kepala Sekolah')?'<a class="btn" href="#bk-terusan">Laporan administratif BK</a>':''}${tabsHTML('tsT', TS_TABS, tab)}<div id="tsB"></div></div>`;
   pasangTabs(el, 'tsT', 'tsTab'); (TS_VIEW[tab] || TS_VIEW.induk)($('#tsB'));
 };
 const TS_VIEW = {};
