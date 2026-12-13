@@ -96,3 +96,25 @@ no(sarCall('Kepala Sekolah','spOpnameReview',{id:o.id,status:'Direkonsiliasi',ca
 ok(sarCall('Kepala Sekolah','spOpnameReview',{id:o.id,status:'Ditinjau – selisih terbuka',catatan:'Periksa ulang'}));
 assert.equal(ok(sarCall('Sarpras','spFinalData')).aset.find(x=>x.id===aset.id).jumlah,'2');
 console.log('Sarpras: alur kebutuhan sampai distribusi, KIB, label, dan opname lulus di emulator');
+
+
+/* Kesiswaan: penempatan rombel tidak menimpa anggota, MPLS dan pembinaan terotorisasi. */
+ctx.upsert_('siswa',[{id:'ks-uji1',nis:'KSU1',nama:'Uji Kelas 1',jk:'L',kelas:'7A',status:'Aktif'},{id:'ks-uji2',nis:'KSU2',nama:'Uji Kelas 2',jk:'P',kelas:'7A',status:'Aktif'}],'uji');
+ctx.upsert_('rombel',[{id:'ks-r1',tp:'2027/2028',nama:'8A'},{id:'ks-r2',tp:'2027/2028',nama:'8B'}],'uji');
+no(sarCall('Guru','ksBagiData',{tp:'2027/2028'}));
+const kp={tp:'2027/2028',tujuan:['ks-r1','ks-r2'],kapasitas:1,pisah:[['ks-uji1','ks-uji2']],kunci:[{siswaId:'ks-uji1',rombelId:'ks-r1'}],rows:[{siswaId:'ks-uji1',rombelId:'ks-r1'},{siswaId:'ks-uji2',rombelId:'ks-r2'}]};
+no(sarCall('Guru','ksBagiTerap',kp));
+no(sarCall('Kesiswaan','ksBagiTerap',{...kp,rows:[{siswaId:'ks-uji1',rombelId:'ks-r2'},{siswaId:'ks-uji2',rombelId:'ks-r1'}]}));
+assert.equal(ok(sarCall('Kesiswaan','ksBagiTerap',kp)).baru,2);
+assert.equal(ok(sarCall('Kesiswaan','ksBagiTerap',kp)).baru,0);
+assert.equal(ctx.baca_('siswa').find(s=>s.id==='ks-uji1').kelas,'7A');
+no(sarCall('Kesiswaan','ksBagiTerap',{...kp,kunci:[],rows:[{siswaId:'ks-uji1',rombelId:'ks-r2'},{siswaId:'ks-uji2',rombelId:'ks-r1'}]}));
+const mg={id:'mpluji1',jenis:'Kelompok',judul:'Kelompok uji',pj:'Pembimbing',anggota:['ks-uji1'],status:'Direncanakan'};
+no(sarCall('Guru','ksMplsSimpan',{row:mg}));
+ok(sarCall('Kesiswaan','ksMplsSimpan',{row:mg}));
+no(sarCall('Kesiswaan','ksMplsSimpan',{row:{...mg,id:'mpluji2'}}));
+const bp={id:'kbnuji1',siswaId:'ks-uji1',kategori:'Kehadiran',tanggal:today,tindakan:'Pemantauan kehadiran',pj:'Wali',status:'Direncanakan'};
+no(sarCall('Guru','ksBinaSimpan',{row:bp}));
+ok(sarCall('Kesiswaan','ksBinaSimpan',{row:bp}));
+assert.equal(ok(sarCall('Guru','getAll',{tabel:['ksBina']})).data.ksBina.length,0);
+console.log('Kesiswaan: penempatan, kunci, MPLS dan akses pembinaan lulus di emulator');
