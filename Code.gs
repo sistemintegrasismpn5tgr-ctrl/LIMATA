@@ -313,6 +313,14 @@ function handle_(p) {
         catat_(siapa.nama,'tindak lanjut rapat',row.id+' · '+row.bidang+' · '+row.status);
         return out_({ok:true,row});
       }
+      case 'ksBagiData': {
+        if(!ksBagiAkses_(siapa))throw Error('Akses pembagian kelas ditolak');
+        return out_(Object.assign({ok:true},ksBagiData_(String(p.tp||''))));
+      }
+      case 'ksBagiTerap': {
+        if(!ksBagiTulis_(siapa))throw Error('Hanya Kesiswaan, Kurikulum atau Admin');
+        const r=withLock_(()=>ksBagiTerap_(p,siapa));catat_(siapa.nama,'penempatan rombel otomatis',r.tp+' · '+r.jumlah+' siswa');return out_(Object.assign({ok:true},r));
+      }
       case 'spFinalData': {
         if(!spKebutuhanAkses_(siapa))throw Error('Akses laporan sarpras ditolak');
         return out_(Object.assign({ok:true},spFinalData_()));
@@ -983,6 +991,45 @@ function spOpnameReview_(p,s){
    if(!a||a.lokasi!==x.lokasi||Number(a.jumlah)!==Number(x.baik)+Number(x.ringan)+Number(x.berat)||Number(a.baik||0)!==Number(x.baik)||Number(a.rusakRingan||0)!==Number(x.ringan)||Number(a.rusakBerat||0)!==Number(x.berat))throw Error('Inventaris belum sesuai hasil pemeriksaan; koreksi melalui inventaris setelah otorisasi sekolah');
  }else if(p.status!=='Ditinjau – selisih terbuka')throw Error('Status review tidak valid');
  let riw=[];try{const v=JSON.parse(x.review||'[]');riw=Array.isArray(v)?v:[v];}catch(e){}riw.push({oleh:s.nama,waktu:waktu_(),catatan,status:p.status});return {...x,status:p.status,review:JSON.stringify(riw)};
+}
+
+
+/* Penempatan rombel: hanya siswa aktif yang belum ditempatkan. Tidak mengacak rombel yang sudah ditetapkan. */
+function ksBagiAkses_(s){return ['Admin Sistem','Kurikulum','Kesiswaan','Kepala Sekolah'].some(r=>s.peran.includes(r));}
+function ksBagiTulis_(s){return ['Admin Sistem','Kurikulum','Kesiswaan'].some(r=>s.peran.includes(r));}
+function ksBagiData_(tp){
+ const aktif=lwTindakPeriode_().tp;
+ if(!/^\d{4}\/\d{4}$/.test(tp)||Number(tp.slice(5))!==Number(tp.slice(0,4))+1||tp<aktif)throw Error('Pilih tahun pelajaran aktif atau mendatang');
+ const rombel=baca_('rombel').filter(r=>r.tp===tp&&r.hapus!=='1').map(r=>({id:r.id,nama:r.nama}));
+ const siswa=baca_('siswa').filter(s=>s.hapus!=='1'&&(s.status||'Aktif')==='Aktif').map(s=>({id:s.id,nis:s.nis,nama:s.nama,jk:s.jk,kelas:s.kelas}));
+ const anggota=baca_('anggota').filter(r=>r.tp===tp&&r.hapus!=='1').map(r=>({id:r.id,siswaId:r.siswaId,rombelId:r.rombelId}));
+ return {tp,aktif,rombel,siswa,anggota};
+}
+function ksBagiValidasi_(p){
+ const d=ksBagiData_(String(p.tp||'')),A=p.rows,T=p.tujuan,kap=Number(p.kapasitas);
+ if(!Array.isArray(A)||!A.length||A.length>2000||!Array.isArray(T)||!T.length||T.length>60||!Number.isInteger(kap)||kap<1||kap>100)throw Error('Data penempatan atau kapasitas tidak valid');
+ const tujuan=new Set(T);if(tujuan.size!==T.length||T.some(id=>!d.rombel.some(r=>r.id===id)))throw Error('Rombel tujuan tidak sah');
+ const siswa=new Map(d.siswa.map(s=>[s.id,s])),rombel=new Map(d.rombel.map(r=>[r.id,r])),assigned=new Map(),counts=new Map(T.map(id=>[id,0]));
+ d.anggota.forEach(r=>{if(!assigned.has(r.siswaId))assigned.set(r.siswaId,[]);assigned.get(r.siswaId).push(r);if(tujuan.has(r.rombelId))counts.set(r.rombelId,counts.get(r.rombelId)+1);});
+ const seen=new Set(),baru=[],kelas=[];
+ for(const x of A){
+   if(!x||!siswa.has(x.siswaId)||!tujuan.has(x.rombelId)||seen.has(x.siswaId))throw Error('Siswa/rombel tidak sah atau ganda');seen.add(x.siswaId);
+   const existing=assigned.get(x.siswaId)||[];
+   if(existing.length>1||existing.some(r=>r.rombelId!==x.rombelId))throw Error('Siswa sudah punya rombel berbeda; tidak ditimpa');
+   if(!existing.length){counts.set(x.rombelId,counts.get(x.rombelId)+1);baru.push({id:x.siswaId+'|'+d.tp,siswaId:x.siswaId,rombelId:x.rombelId,tp:d.tp,hapus:''});}
+   kelas.push({siswaId:x.siswaId,nama:rombel.get(x.rombelId).nama});
+ }
+ if([...counts.values()].some(n=>n>kap))throw Error('Kapasitas salah satu rombel terlampaui');
+ const posisi=new Map(d.anggota.map(x=>[x.siswaId,x.rombelId]));A.forEach(x=>posisi.set(x.siswaId,x.rombelId));
+ const pairs=p.pisah||[];if(!Array.isArray(pairs)||pairs.length>2000)throw Error('Daftar pemisahan tidak valid');
+ for(const pair of pairs){if(!Array.isArray(pair)||pair.length!==2||pair[0]===pair[1]||!siswa.has(pair[0])||!siswa.has(pair[1]))throw Error('Pasangan pemisahan tidak valid');if(posisi.has(pair[0])&&posisi.get(pair[0])===posisi.get(pair[1]))throw Error('Kriteria pemisahan belum terpenuhi');}
+ return {d,baru,kelas};
+}
+function ksBagiTerap_(p,s){
+ const v=ksBagiValidasi_(p);
+ if(v.baru.length)upsert_('anggota',v.baru,s.nama);
+ if(v.d.tp===v.d.aktif){const M=new Map(v.kelas.map(x=>[x.siswaId,x.nama])),rows=baca_('siswa').filter(x=>M.has(x.id)&&x.kelas!==M.get(x.id)).map(x=>({...x,kelas:M.get(x.id)}));if(rows.length)upsert_('siswa',rows,s.nama);}
+ return {jumlah:v.kelas.length,baru:v.baru.length,tp:v.d.tp};
 }
 
 function validasiLapWali_(rows, siapa) {
