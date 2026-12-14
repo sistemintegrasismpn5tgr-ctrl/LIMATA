@@ -1126,7 +1126,8 @@ function ksBinaValidasi_(p,s){
 const BKC_STATUS_=['Terbuka','Dalam penanganan','Pemantauan','Selesai'];
 const BKC_PERAN_=['Siswa terkait','Pelapor','Saksi','Siswa terdampak','Siswa diduga terlibat'];
 const BKC_TAHAP_=['Klarifikasi','Konseling','Mediasi','Pertemuan orang tua','Home visit','Konferensi kasus','Rujukan','Pemantauan','Penyelesaian'];
-const BKD_JENIS_=['Laporan tindak lanjut','Surat peringatan (SP)','Keputusan Kepala Sekolah','Pernyataan orang tua – permohonan mutasi','Pernyataan orang tua – pengunduran diri sukarela','Berita acara penyelesaian'];
+const BKD_JENIS_=['Laporan tindak lanjut','Surat peringatan (SP)','SP 1','SP 2','SP 3','Keputusan Kepala Sekolah','Pernyataan orang tua – permohonan mutasi','Pernyataan orang tua – pengunduran diri sukarela','Berita acara penyelesaian'];
+function bkNomorWajib_(jenis){return ['Surat peringatan (SP)','SP 1','SP 2','SP 3','Keputusan Kepala Sekolah'].includes(jenis);}
 const BKD_TUJUAN_=['TU','Kesiswaan','Kurikulum','Kepala Sekolah'];
 function bkPemilik_(r,s){return !!r&&s.peran.includes('BK')&&r.konselor===s.id;}
 function bkKasusMilik_(id,s){const x=baca_('bkKasus').find(r=>r.id===id&&r.hapus!=='1');if(!bkPemilik_(x,s))throw Error('Berkas kasus tidak tersedia atau bukan milik konselor');return x;}
@@ -1187,7 +1188,7 @@ function bkTerusanValidasi_(p,s){
  if(old&&!bkPemilik_(old,s)){
    if(s.peran.includes('Kepala Sekolah')&&old.status==='Diajukan'&&['Disetujui','Revisi','Ditolak'].includes(status)){
      const catatan=teks_(p.review,2000);if(!catatan)throw Error('Catatan keputusan wajib diisi');
-     if(status==='Disetujui'&&['Surat peringatan (SP)','Keputusan Kepala Sekolah'].includes(old.jenis)&&!old.nomor)throw Error('Nomor dokumen wajib sebelum persetujuan');
+     if(status==='Disetujui'&&bkNomorWajib_(old.jenis)&&!old.nomor)throw Error('Nomor dokumen wajib sebelum persetujuan');
      return {...old,status,review:JSON.stringify({oleh:s.nama,tanggal:waktu_(),keputusan:status,catatan}),versi};
    }
    if(bkTerusanTujuan_(old,s)&&((old.status==='Diteruskan'&&status==='Diterima')||(old.status==='Diterima'&&status==='Ditindaklanjuti'))){
@@ -1196,14 +1197,16 @@ function bkTerusanValidasi_(p,s){
    }
    throw Error('Tidak berwenang memproses dokumen');
  }
- if(old&&old.status==='Disetujui'&&status==='Diteruskan'){const ttdRef=teks_(p.ttdRef,300,'Referensi validasi');if((old.jenis==='Surat peringatan (SP)'||old.jenis==='Keputusan Kepala Sekolah'||old.jenis.startsWith('Pernyataan orang tua'))&&!ttdRef)throw Error('Catat referensi dokumen bertanda tangan sebelum meneruskan');return {...old,status,ttdRef,versi};}
+ if(old&&old.status==='Disetujui'&&status==='Diteruskan'){const ttdRef=teks_(p.ttdRef,300,'Referensi validasi');if((bkNomorWajib_(old.jenis)||old.jenis.startsWith('Pernyataan orang tua'))&&!ttdRef)throw Error('Catat referensi dokumen bertanda tangan sebelum meneruskan');return {...old,status,ttdRef,versi};}
  if(old&&!['Draf','Revisi'].includes(old.status))throw Error('Dokumen sudah diproses; tidak boleh ditimpa');
  if(!['Draf','Diajukan'].includes(status))throw Error('Status awal tidak sah');
  const c=bkKasusMilik_(old?old.kasusId:p.kasusId,s),sid=old?old.siswaId:p.siswaId,anak=JSON.parse(c.siswa||'[]').find(x=>x.id===sid);
  const jenis=String(p.jenis||''),tujuan=String(p.tujuan||''),tanggal=bkTanggal_(p.tanggal),nomor=teks_(p.nomor,120),ringkasan=teks_(p.ringkasan,3000),tindakan=teks_(p.tindakan,3000),buktiPersetujuan=teks_(p.buktiPersetujuan,500);
  if(!anak||!BKD_JENIS_.includes(jenis)||!BKD_TUJUAN_.includes(tujuan)||!ringkasan||!tindakan||tanggal<c.tanggal)throw Error('Isian dokumen administratif belum lengkap');
  if(status==='Diajukan'&&jenis.startsWith('Pernyataan orang tua')&&!buktiPersetujuan)throw Error('Pernyataan hanya diproses atas permohonan sukarela; isi referensi pernyataan orang tua yang telah ditandatangani');
- if(status==='Diajukan'&&['Surat peringatan (SP)','Keputusan Kepala Sekolah'].includes(jenis)&&!nomor)throw Error('Isi nomor dokumen resmi yang sudah dialokasikan TU');
+ if(status==='Diajukan'&&bkNomorWajib_(jenis)&&!nomor)throw Error('Isi nomor dokumen resmi yang sudah dialokasikan TU');
+ if(status==='Diajukan'&&/^SP [123]$/.test(jenis)&&p.klarifikasiSah!==true)throw Error('Konfirmasi bahwa klarifikasi dan dasar tata tertib telah diperiksa');
+ if(status==='Diajukan'&&/^SP [123]$/.test(jenis)&&['Saksi','Pelapor','Siswa terdampak','Siswa diduga terlibat'].includes(anak.peran))throw Error('SP tidak dapat diajukan atas dasar peran saksi, pelapor, siswa terdampak atau dugaan. Periksa fakta terlebih dahulu.');
  return {id,kasusId:c.id,tp:c.tp,siswaId:sid,nama:anak.nama,kelas:anak.kelas,jenis,tujuan,tanggal,nomor,ringkasan,tindakan,buktiPersetujuan,status,konselor:s.id,review:old?.review||'',hasilTerima:'',ttdRef:'',versi,hapus:''};
 }
 function bkProgramValidasi_(p,s){
