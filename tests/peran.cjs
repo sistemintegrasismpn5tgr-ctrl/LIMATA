@@ -151,3 +151,16 @@ ok(sarCall('TU','bkTerusanSimpan',{row:{id:bd.id,versi:'4',status:'Ditindaklanju
 no(sarCall('BK','bkTerusanSimpan',{row:{...bd,id:'bkduji2',jenis:'Pernyataan orang tua – permohonan mutasi',nomor:'',status:'Diajukan'}}));
 assert.equal(ctx.baca_('siswa').find(x=>x.id==='ks-uji1').status,'Aktif');
 console.log('BK: kasus privat, penyelesaian, SP, persetujuan dan penerimaan bidang diuji di emulator');
+
+
+/* Format surat BK: SP 1–3, verifikasi fakta, nomor, tanda tangan dan kompatibilitas dokumen lama. */
+for(const j of ['SP 1','SP 2','SP 3']){
+ const p={...bd,id:'bkdfmt'+j.slice(-1),jenis:j,nomor:'UJI-FMT-'+j.slice(-1)};
+ no(sarCall('BK','bkTerusanSimpan',{row:p}));
+ no(sarCall('BK','bkTerusanSimpan',{row:{...p,klarifikasiSah:true,nomor:''}}));
+ ok(sarCall('BK','bkTerusanSimpan',{row:{...p,klarifikasiSah:true}}));
+ ok(sarCall('Kepala Sekolah','bkTerusanSimpan',{row:{id:p.id,versi:'1',status:'Disetujui',review:'Uji'}}));
+ no(sarCall('BK','bkTerusanSimpan',{row:{id:p.id,versi:'2',status:'Diteruskan'}}));
+}
+no(sarCall('BK','bkTerusanSimpan',{row:{...bd,id:'bkdfmtsaksi',jenis:'SP 1',siswaId:'ks-uji2',klarifikasiSah:true}}));
+console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa');
