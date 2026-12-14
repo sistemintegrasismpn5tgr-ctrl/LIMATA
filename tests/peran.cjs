@@ -318,3 +318,24 @@ console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa'
  assert.equal(requests[0].status,'Diajukan');
  console.log('Izin agenda tertaut sekali');
 }
+
+{
+ const period={rid:'uji-wali',tp:'2026/2027',sem:'Ganjil'};
+ const read=(role,p=period)=>sarCall(role,'raporBaca',p);
+ const save=(role,p)=>sarCall(role,'raporSimpan',p);
+ const data={mapel:[{nama:'IPA',nilai:'0',capaian:'Sampel'}],eks:[],sakit:'0'};
+ const payload={...period,version:'',meta:{fase:'D'},rows:[{sid:'ks-uji1',data}]};
+ no(read('Guru'));no(read('BK'));no(read('Wali Kelas',{...period,rid:'ks-r1'}));
+ no(save('Kepala Sekolah',payload));
+ no(save('Wali Kelas',{...payload,rows:[{sid:'luar',data}]}));
+ no(save('Wali Kelas',{...payload,rows:[...payload.rows,...payload.rows]}));
+ no(save('Wali Kelas',{...payload,rows:[{sid:'ks-uji1',data:{...data,mapel:[{nama:'IPA',nilai:101}]}}]}));
+ const v=ok(save('Wali Kelas',payload)).version;
+ no(save('Kurikulum',payload));
+ assert.equal(ok(read('Kepala Sekolah')).rows.find(x=>x.sid).data.mapel[0].nilai,'0');
+ data.mapel[0].nilai='92';
+ ok(save('Kurikulum',{...payload,version:v}));
+ assert.equal(ok(read('Wali Kelas')).rows.find(x=>x.sid).data.mapel[0].nilai,'92');
+ assert.equal(ok(sarCall('Guru','getAll',{tabel:['raporSemester']})).data.raporSemester,undefined);
+ console.log('Rapor semester: akses, versi, validasi dan penyimpanan lulus');
+}

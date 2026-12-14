@@ -11,10 +11,10 @@ function nlDesk(d, sid, mapel) { if (d.desk[sid]) return d.desk[sid]; const v = 
   return `Menunjukkan penguasaan yang baik dalam ${hi.n}.` + (lo !== hi && lo.x < kk ? ` Perlu bantuan dalam ${lo.n}.` : ''); }
 VIEWS.nilai = el => {
   if (perluGS(el, 'nilai')) return;
-  const TAB = [['buku', 'Buku nilai'], ['leger', 'Leger kelas'], ...(isAdmin() || has('Kurikulum') ? [['atur', 'Bobot & KKTP']] : [])]; let tab = LS.get('nlTab', 'buku'); if (!TAB.some(t => t[0] === tab)) tab = 'buku';
+  const TAB = [['buku', 'Buku nilai'], ['leger', 'Leger kelas'], ...(!S.as&&has('Kurikulum','Admin Sistem','Kepala Sekolah','Wali Kelas')?[['rapor','Rapor semester']]:[]), ...(isAdmin() || has('Kurikulum') ? [['atur', 'Bobot & KKTP']] : [])]; let tab = LS.get('nlTab', 'buku'); if (!TAB.some(t => t[0] === tab)) tab = 'buku';
   el.innerHTML = `<div class="sheet"><span class="pill">Nilai · TP ${esc(tpAktif())} · ${esc(semAktif())}</span><div class="chips" id="nlT" style="margin:10px 0 12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="nlB"></div></div>`;
   $('#nlT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('nlTab', b.dataset.k); render(); } };
-  ({ buku: nlBuku, leger: nlLeger, atur: nlAtur })[tab]($('#nlB'));
+  ({ buku: nlBuku, leger: nlLeger, rapor: rsView, atur: nlAtur })[tab]($('#nlB'));
 };
 function nlBuku(el) {
   const adm = isAdmin() || has('Kurikulum'), T = tugasAktif().filter(t => adm || t.guruId === S.id), rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama]));

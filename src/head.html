@@ -197,6 +197,20 @@ table.jdg td{min-width:120px;vertical-align:top;font-size:.82rem}
 table.dhp{width:100%;border-collapse:collapse;table-layout:fixed;font-family:'Times New Roman',serif}table.dhp th,table.dhp td{border:1px solid #000;padding:0 1px;font-size:8pt;text-align:center;vertical-align:middle}
 table.dhp thead th{font-weight:700;height:6mm}table.dhp tbody tr{height:9.5mm;break-inside:avoid;page-break-inside:avoid}table.dhp td.nm{text-align:left;padding:0 3px;overflow:hidden}table.dhp .nm1{font-size:9pt;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}table.dhp .nip{font-size:7.5pt}
 table.dhp .lb{background:#cfcfcf;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* Rapor 215 × 330 mm */
+.rp-page.rsPaper{height:329.6mm;padding:10mm 10mm 3mm;font:10pt/1.18 "DejaVu Sans Condensed","Arial Narrow",sans-serif;overflow-wrap:anywhere;font-stretch:condensed;color:black;print-color-adjust:exact}
+.rsHead{display:grid;grid-template-columns:36mm 1fr 30mm 22mm;line-height:4.7mm;padding-bottom:3mm;border-bottom:1pt solid;margin-bottom:4mm}
+.rsTitle{text-align:center;font-weight:700;font-size:12pt;margin-bottom:4mm}
+.rp-page.rsPaper table{table-layout:fixed;font:inherit;margin:0}
+.rp-page.rsPaper td,.rp-page.rsPaper th{font:9pt/1.17 "DejaVu Sans Condensed","Arial Narrow",sans-serif;color:black;background:white;border:.65pt solid black;padding:.8mm;position:static;white-space:pre-wrap;vertical-align:middle}
+.rp-page.rsPaper th{text-align:center;font-weight:bold;background:#f7f8ff;height:8mm}
+.rp-page.rsPaper .rsGrades td{height:13mm}
+.rsGrades td:first-child,.rsGrades td:nth-child(3){text-align:center}
+.rsGrades td:last-child{text-align:justify}
+.rsBlock{padding-top:4mm}
+.rsSign{display:grid;grid-template-columns:1fr 1fr;font-size:9pt;line-height:4mm;padding:4mm 1mm 0}
+.rsSign u{font-weight:bold}
+.rsFoot{display:flex;justify-content:space-between;font:italic bold 7.5pt monospace;border-top:1pt solid;padding-top:2.5mm}
 @media print{@page{size:215mm 330mm;margin:0}body.pr .rp-page:last-child{page-break-after:auto;break-after:auto}body.pr #pv{display:none!important}aside,.top .btns,.noprint{display:none!important}.app{display:block}body{background:#fff}.sheet{box-shadow:none}.sheet::before{display:none}
  body.pr #app,body.pr #login,body.pr .toast,body.pr .dlg{display:none!important}body.pr #printArea{display:block}body.pr .rp-page{min-height:0!important;box-shadow:none;margin:0;page-break-after:always;break-after:page}
  body.pr .rp-page thead{display:table-header-group}body.pr .rp-page tfoot{display:table-footer-group}body.pr .rp-page tr,body.pr .rp-page img{break-inside:avoid;page-break-inside:avoid}body.pr .rp-page .ttd,body.pr .rp-page .ttd1{break-inside:avoid;page-break-inside:avoid}}

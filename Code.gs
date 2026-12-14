@@ -96,6 +96,7 @@ const TABLES = {
   nilai:     ['id', 'tp', 'sem', 'rombelId', 'mapelId', 'guruId', 'data', 'hapus'],
   rapat:     ['id', 'tanggal', 'mulai', 'selesai', 'tempat', 'acara', 'pimpinan', 'peserta', 'notulen', 'hapus'],
   hadirRapat: ['id', 'rapatId', 'userId', 'status', 'waktu', 'oleh', 'hapus'],
+  raporSemester: ['id','tp','sem','rombelId','siswaId','data','versi','hapus'],
   rpel:      ['id', 'status', 'anakKe', 'alamatSiswa', 'telp', 'asal', 'ayah', 'ibu', 'alamatOrtu', 'telpOrtu', 'kerjaAyah', 'kerjaIbu', 'wali', 'alamatWali', 'telpWali', 'kerjaWali', 'hapus'],
   pengajuan: ['id', 'userId', 'peran', 'alasan', 'status', 'pengaju', 'pemutus', 'hapus'],
   config:    ['id', 'value'],
@@ -324,6 +325,12 @@ function handle_(p) {
       case 'ksMplsSimpan': {
         if(!ksBagiTulis_(siapa))throw Error('Hanya pengelola Kesiswaan/Kurikulum');
         const row=withLock_(()=>{const x=ksMplsValidasi_(p.row||{});upsert_('ksMpls',[x],siapa.nama);return x;});catat_(siapa.nama,'administrasi MPLS',row.id);return out_({ok:true,row});
+      }
+      case 'raporBaca': return out_(raporSemester_(p,siapa,false));
+      case 'raporSimpan': {
+        const result=withLock_(()=>raporSemester_(p,siapa,true));
+        catat_(siapa.nama,'simpan rapor semester',result.count+' siswa');
+        return out_(result);
       }
       case 'waliKendali': return out_({ok:true,data:waliKendali_(siapa)});
       case 'ksAgendaIzin': {
@@ -1916,4 +1923,56 @@ function ksAgendaIzin_(p,s){
  }
  const row={...x,izin:id,versi:String(Number(x.versi)+1)};
  upsert_('ksAgenda',[row],s.nama);return row;
+}
+
+// Rapor cetak disimpan terpisah dari buku nilai dan biodata.
+function raporSemester_(p,s,save){
+ const {tp,sem}=lwTindakPeriode_(),rid=String(p.rid||'');
+ if(!tp||!sem||p.tp!==tp||p.sem!==sem)throw Error('Periode berubah. Muat ulang data.');
+ const r=baca_('rombel').find(x=>x.id===rid&&x.tp===tp&&x.hapus!=='1');
+ const has=k=>s.peran.includes(k);
+ if(!r||!(has('Kurikulum')||has('Admin Sistem')||has('Wali Kelas')&&r.waliId===s.id||!save&&has('Kepala Sekolah')))throw Error('Rapor di luar kewenangan Anda.');
+ const students=baca_('siswa').filter(x=>x.hapus!=='1'&&(x.status||'Aktif')==='Aktif'&&x.kelas===r.nama)
+   .map(({id,nama,nis,nisn})=>({id,nama,nis,nisn}));
+ const ids=new Set(students.map(x=>x.id));
+ const prior=baca_('raporSemester').filter(x=>x.tp===tp&&x.sem===sem&&x.rombelId===rid&&x.hapus!=='1');
+ const version=String(prior.find(x=>!x.siswaId)?.versi||'');
+ if(!save)return {ok:true,students,version,rows:prior.filter(x=>!x.siswaId||ids.has(x.siswaId)).map(x=>({sid:x.siswaId,data:JSON.parse(x.data)}))};
+ if(version!==p.version)throw Error('Rapor kelas telah diubah pengguna lain. Unduh salinan sebelum memuat ulang.');
+ if(!Array.isArray(p.rows)||p.rows.length>students.length)throw Error('Jumlah rapor tidak valid.');
+ const next=String(Number(version)+1),seen=new Set();
+ function record(sid,fields){
+   const data=JSON.stringify(fields);
+   if(data.length>45000)throw Error('Isi rapor terlalu panjang.');
+   return {id:'rs|'+[tp,sem,rid,sid].map(encodeURIComponent).join('|'),tp,sem,rombelId:rid,siswaId:sid,data,versi:next,hapus:''};
+ }
+ function pick(obj,keys,n){
+   const out={};for(const k of keys)out[k]=teks_(obj[k],n,k);
+   return out;
+ }
+ const meta=pick(p.meta,['sekolah','alamat','fase','kota','tanggal','wali','nip','kepsek','nipKS'],240);
+ if(meta.tanggal&&!tanggalSah_(meta.tanggal))throw Error('Tanggal rapor tidak valid.');
+ const rows=p.rows.map(({sid,data})=>{
+   if(!ids.has(sid)||seen.has(sid))throw Error('Siswa ganda atau di luar kelas.');
+   seen.add(sid);
+   const o=pick(data,['koku','catatan','tanggapan'],2400);
+   for(const k of ['sakit','izin','alpa']){
+     o[k]=teks_(data[k],3);
+     if(o[k]&&!/^\d+$/.test(o[k]))throw Error('Jumlah hari tidak valid.');
+   }
+   if(!Array.isArray(data.mapel)||!data.mapel.length||data.mapel.length>40||!Array.isArray(data.eks)||data.eks.length>15)throw Error('Periksa daftar mapel atau ekskul.');
+   const names=new Set();
+   o.mapel=data.mapel.map(m=>{
+     const nama=teks_(m.nama,160),nilai=teks_(m.nilai,6);
+     if(!nama||names.has(nama.toLowerCase()))throw Error('Nama mapel kosong atau ganda.');
+     names.add(nama.toLowerCase());
+     if(nilai&&(!/^\d{1,3}(\.\d{1,2})?$/.test(nilai)||Number(nilai)>100))throw Error('Nilai harus 0–100.');
+     return {nama,nilai,capaian:teks_(m.capaian,3000)};
+   });
+   o.eks=data.eks.map(x=>pick(x,['nama','ket'],800));
+   return record(sid,o);
+ });
+ rows.push(record('',meta));
+ upsert_('raporSemester',rows,s.nama);
+ return {ok:true,version:next,count:seen.size};
 }

@@ -180,3 +180,8 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Lanjutan d11d5c2 di cabang kesiswaan. Panduan dan daftar pemeriksaan di docs/kesiswaan.md. Tabel baru ksAgenda, pengajuan izin otomatis melalui alur lama, validasi status dan versi, evaluasi biaya, peserta, LPJ, laporan Excel dan F4.
 - Evaluasi kegiatan di Ekstrakurikuler & OSIS. Presensi ekskul dibatasi Juli–Juni, ekspor nilai mengikuti pilihan ekskul yang boleh dilihat. Rekap sekbid OSIS dan prestasi terverifikasi per tingkat.
 - Lulus sh build.sh, node tests/regression.cjs, node tests/peran.cjs dan seluruh tests/*.py termasuk kegiatan.py dengan emulator dan Chromium lokal. Belum dirilis. Uji deployment Apps Script dan berkas hasil cetak/Excel di sekolah masih diperlukan.
+
+## Rapor semester — cabang rapor dari kesiswaan 96be7d2
+- Nilai & Leger → Rapor semester. Modul src/rapor.js, panduan docs/rapor.md. Tabel baru raporSemester dengan akses per rombel dan pemeriksaan versi. Identitas dan nilai asli siswa tidak disertakan dalam repositori.
+- Impor Excel dengan lembar dan kolom yang dapat dipetakan, pratinjau sel, edit per murid, unduh leger, cetak F4 satu siswa atau satu kelas. Pengujian memakai data fiktif.
+- Verifikasi tersisa sebelum rilis adalah deployment uji Apps Script, format Excel asli sekolah dan hasil printer fisik.
