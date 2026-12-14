@@ -368,7 +368,16 @@ console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa'
  assert.equal(cek.konfirmasiJP.find(x=>x.id===t+'|jp-r|3').absen,ok.rows[0].absen);
  seed('absenGuru',[{id:t+'|'+gid,tanggal:t,guruId:gid,status:'Izin'}]);
  const g={jam:[3],versi:['1']};assert(!send(g).ok);
- seed('pengganti',[{...jadwal[0],id:t+'|jp-r|3',tanggal:t,penggantiId:wid}]);
+ const pengganti={...jadwal[0],id:t+'|jp-r|3',tanggal:t,penggantiId:wid};
+ const assign=rows=>call({...akun('Kurikulum'),action:'upsert',table:'pengganti',rows});
+ assert(!assign([{...pengganti,penggantiId:gid}]).ok);
+ const kedua={...pengganti,id:t+'|jp-lain|3',rombelId:'jp-lain'};
+ seed('jadwal',[{...jadwal[0],id:'jp-2',rombelId:'jp-lain'}]);
+ assert(!assign([pengganti,kedua]).ok);
+ const assigned=assign([pengganti]);assert(assigned.ok,assigned.error);
+ assert(!assign([kedua]).ok);
+ seed('perangkat',[{id:'privat',tp,sem,guruId:gid,items:'{}'}]);
+ assert(!call({...akun('Wali Kelas'),action:'getAll',tabel:['perangkat']}).data.perangkat.some(x=>x.id==='privat'));
  assert(send(g,'Wali Kelas').ok);
  const monitor=(role,o={})=>call({...akun(role),action:'pantauJP',tanggal:t,tp,sem,...o});
  assert(!monitor('Guru').ok);

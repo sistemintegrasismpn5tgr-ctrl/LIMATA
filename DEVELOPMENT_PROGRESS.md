@@ -206,3 +206,9 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Aksi pantauJP hanya untuk Kurikulum, Kepala Sekolah dan Admin Sistem, dengan pemeriksaan tanggal dan periode di server. Hanya absenGuru, pengganti dan konfirmasiJP hari ini yang diperbarui. Jadwal, kalender, presensi harian siswa, nilai dan perangkat ajar tetap mengikuti Muat ulang data.
 - Pemeriksaan ditunda selama koreksi presensi atau antrean simpan aktif. Data lama tetap tampil saat luring. Respons terlambat diabaikan setelah navigasi atau pergantian sesi. Jika server menolak autentikasi, hentikan percobaan otomatis pada panel itu.
 - Pengujian lokal menggunakan node tests/regression.cjs, node tests/peran.cjs dan python tests/presensi.py. Emulator Apps Script dan dua sesi Chromium diuji terpisah dengan data fiktif. Pengujian pada deployment uji dengan dua perangkat fisik masih perlu persetujuan. Periksa juga beban kuota Apps Script sebelum rilis.
+
+## Kurikulum tahap 4–8 setelah 24a40c7
+
+- Perubahan lokal pada cabang rapor. Tidak ada unggahan, penerapan atau akses data sekolah. Lihat docs/kurikulum.md, src/kurikulum-lanjut.js dan tests/kurikulum.py.
+- Tahap 4 mencakup urutan kandidat pengganti, pemeriksaan bentrok di server untuk penugasan, detail pemberitahuan dan batas peringatan JP. Tahap 5 mengisi draf rapor dari buku nilai dan presensi harian tanpa menimpa isian. Tahap 6 menambah filter dokumen dan pembatasan data perangkat per guru. Tahap 7 meliputi jadwal terlewat, validasi skor serta perbaikan penyimpanan catatan dan tindak lanjut. Tahap 8 menambah rekap rentang tanggal, Excel tiga lembar, dan F4.
+- Lulus build, regresi, emulator hak akses dan rangkaian Chromium lokal dengan data fiktif. Berikutnya tahap 9 untuk lingkungan uji Apps Script, dua perangkat dan kuota. Tahap 10 penerapan sekolah menunggu persetujuan. Jangan mengunggah perubahan tanpa persetujuan.

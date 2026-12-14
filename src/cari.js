@@ -22,6 +22,7 @@ const CARI_BAGIAN = [
   ['jadwal', 'jdTab', 'kelas', 'Jadwal per kelas', 'jadwal pelajaran roster'],
   ['jadwal', 'jdTab', 'guru', 'Jadwal per guru', 'jadwal mengajar saya'],
   ['jadwal', 'jdTab', 'susun', 'Susun jadwal otomatis', 'buat jadwal otomatis generate'],
+  ['jadwal', 'jdTab', 'laporan', 'Laporan Kurikulum', 'beban aktual pengganti konfirmasi JP perangkat supervisi'],
   ['jadwal', 'jdTab', 'cek', 'Bentrok & kekurangan', 'jadwal bentrok tabrakan'],
   ['jadwal', 'jdTab', 'waktu', 'Waktu pelajaran', 'jam pelajaran istirahat bel'],
   ['jadwal', 'jdTab', 'cetak', 'Cetak jadwal & Excel', 'print jadwal'],
@@ -113,7 +114,7 @@ function hasilCari(q) {
   const w = normCari(q).split(/\s+/).filter(Boolean); if (!w.length) return [];
   const kel = {}; let sep = ''; MENU.forEach(m => { if (m.sep) sep = m.sep; else kel[m.k] = sep; });
   const L = MENU.filter(m => m.k && lihatMenu(m) && VIEWS[m.k]).map(m => ({ k: m.k, menu: m.t, kel: kel[m.k], bagian: '', teks: m.t }));
-  CARI_BAGIAN.forEach(([k, key, val, bag, kata]) => { const m = MENU.find(x => x.k === k); if (!m || !lihatMenu(m) || !VIEWS[k]) return; L.push({ k, key, val, menu: m.t, kel: kel[k], bagian: bag === m.t ? '' : bag, teks: bag + ' ' + kata }); });
+  CARI_BAGIAN.forEach(([k, key, val, bag, kata]) => { if(k==='jadwal'&&val==='laporan'&&!isAdmin()&&!has('Kurikulum','Kepala Sekolah'))return; const m = MENU.find(x => x.k === k); if (!m || !lihatMenu(m) || !VIEWS[k]) return; L.push({ k, key, val, menu: m.t, kel: kel[k], bagian: bag === m.t ? '' : bag, teks: bag + ' ' + kata }); });
   return L.map(x => { const t = normCari(x.teks + ' ' + x.menu), judul = normCari(x.bagian || x.menu);
     if (!cocokKata(t, w)) return null;
     return Object.assign(x, { skor: (judul.startsWith(w[0]) ? 3 : 0) + (judul.includes(w.join(' ')) ? 2 : 0) + (x.bagian ? 0 : 1) }); })

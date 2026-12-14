@@ -136,7 +136,7 @@ function rsView(el){
      const modified=new Set(),prefix='Rapor '+cls.nama+' · '+period.sem;
      panel.innerHTML=`<p class="note small">Rapor F4 · ${students.length} siswa. Perubahan hanya untuk rapor semester. Simpan sebelum berpindah menu. Sel kosong pada Excel tidak menimpa isian. ${subjects.length?'':'Daftar mapel awal mengikuti contoh 7E. Periksa dan sesuaikan.'}</p>
        <div class="btns"><button class="btn" id="rsExcel">Unduh leger kelas (.xlsx)</button>
-       ${write?'<label class="f">Impor leger Excel<input id="rsFile" type="file" accept=".xls,.xlsx"></label><button class="btn pri" id="rsSave" disabled>Simpan perubahan</button><button class="btn" id="rsUndo" disabled>Urungkan impor</button>':''}</div>
+       ${write?'<label class="f">Impor leger Excel<input id="rsFile" type="file" accept=".xls,.xlsx"></label><button class="btn" id="rsIsi">Isi dari LIMATA</button><button class="btn pri" id="rsSave" disabled>Simpan perubahan</button><button class="btn" id="rsUndo" disabled>Urungkan impor</button>':''}</div>
        <p id="rsStatus" role="status"></p>
        <details><summary>Identitas sekolah dan tanda tangan</summary><fieldset id="rsMeta" class="grid2" style="min-width:0;border:0" ${write?'':'disabled'}>${Object.entries(rsMeta).map(([k,l])=>ksfInput('rsm'+k,l,meta[k],k==='tanggal'?'date':'text')).join('')}</fieldset></details>
        <div class="btns">${ksfSel('rsStudent','Murid',students.map(s=>[s.id,s.nama+' · '+(s.nis||s.nisn||'')]),students[0].id)}
@@ -223,6 +223,39 @@ function rsView(el){
      $('#rsAll').onclick=()=>print(students);
      if(!write)return;
      for(const k of Object.keys(rsMeta))$('#rsm'+k).oninput=e=>{meta[k]=e.target.value;mark();};
+     $('#rsIsi').onclick=async()=>{
+       if(busy||!valid())return;
+       const button=$('#rsIsi');
+       button.disabled=true;
+       try{
+         await pastikanTabel(['nilai','presensi']);
+         if(!valid()||seq!==generation||busy)return;
+         if(['nilai','presensi'].some(k=>!Array.isArray(S.d[k])||BELUM.has(S.d[k])))throw Error('Nilai atau presensi belum termuat.');
+         dialog(`<h2>Isi bagian kosong · ${esc(cls.nama)}</h2>
+           <p>Nilai dihitung dari komponen buku nilai yang tersedia sesuai bobot aktif. Mapel dicocokkan berdasarkan nama. Periksa kembali nilai dan deskripsi sebelum menyimpan.</p>
+           <label><input type="checkbox" id="kuNilai" checked> Nilai dan capaian</label>
+           <label><input type="checkbox" id="kuPres" checked> Sakit, izin dan alpa harian · ${kurRentang().join(' – ')}</label>
+           <p class="small">Presensi per jam, terlambat, dispensasi dan hari tanpa catatan tidak ditambahkan. Isian lama tetap dipertahankan.</p>
+           <div id="kuPreview"></div><div class="btns"><button class="btn" id="kuBatal">Batal</button><button class="btn pri" id="kuIsi">Terapkan ke draf</button></div>`,close=>{
+           let changes=[];
+           function preview(){
+             changes=kurIsian(students,records,rid,subjects,$('#kuNilai').checked,$('#kuPres').checked);
+             $('#kuIsi').disabled=!changes.length;
+             $('#kuPreview').innerHTML='<p>'+changes.length+' siswa akan diperbarui.</p><div class="scroll" style="max-height:35vh">'+changes.map(x=>'<p><b>'+esc(x.s.nama)+'</b> · '+esc(x.detail.join(', '))+'</p>').join('')+'</div>';
+           }
+           $('#kuBatal').onclick=close;
+           $('#kuNilai').onchange=$('#kuPres').onchange=preview;
+           $('#kuIsi').onclick=()=>{
+             if(busy||!valid()||seq!==generation)return;
+             undo={rows:changes.map(x=>[x.s.id,records.get(x.s.id)]),changed:new Set(modified)};
+             for(const x of changes){records.set(x.s.id,x.data);modified.add(x.s.id)}
+             $('#rsUndo').disabled=false;close();mark();edit();
+           };
+           preview();
+         });
+       }catch(e){status.textContent=e.message}
+       finally{button.disabled=false}
+     };
      $('#rsUndo').onclick=()=>{
        if(!undo||busy||!confirm('Kembalikan isian siswa yang terkena impor terakhir? Edit setelah impor untuk siswa tersebut juga akan dibatalkan.'))return;
        for(const [sid,old] of undo.rows){
@@ -239,7 +272,7 @@ function rsView(el){
      $('#rsSave').onclick=async()=>{
        if(busy||!valid())return;
        busy=true;
-       const controls=el.querySelectorAll('#rsClass,#rsLoad,#rsFile,#rsStudent,#rsEdit,#rsMeta,#rsSave');
+       const controls=el.querySelectorAll('#rsClass,#rsLoad,#rsFile,#rsStudent,#rsEdit,#rsMeta,#rsSave,#rsIsi');
        controls.forEach(n=>n.disabled=true);
        try{
          students.filter(s=>modified.has(s.id)).forEach(check);

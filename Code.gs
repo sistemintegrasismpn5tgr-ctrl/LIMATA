@@ -748,7 +748,7 @@ function ambil_(siapa, pilih) {
     pk: function () { return baca_('pk'); },
     jadwal: function () { return baca_('jadwal'); },
     skenario: function () { return punya('Admin Sistem') || punya('Kurikulum') || punya('Kepala Sekolah') ? baca_('skenario') : []; },
-    perangkat: function () { return baca_('perangkat'); },
+    perangkat: function () { return baca_('perangkat').filter(x=>punya('Admin Sistem')||punya('Kurikulum')||punya('Kepala Sekolah')||x.guruId===siapa.id); },
     tatib: function () { return baca_('tatib'); },
     prestasi: function () { return baca_('prestasi'); },
     rawatAset: function () { return baca_('rawatAset'); },
@@ -2045,6 +2045,7 @@ function simpanJP_(p,s) {
 }
 
 function cekPiketJP_(t,rows,s){
+  if(t==='pengganti')validasiPenggantiKur_(rows);
   if(s.peran.some(k=>['Admin Sistem','Kurikulum','Kesiswaan','Kepala Sekolah'].includes(k)))return;
   const {tp,sem}=lwTindakPeriode_();
   const tugas=baca_('tt').filter(a=>a.hapus!=='1'&&a.tp===tp&&a.sem===sem&&a.guruId===s.id&&a.kategori==='Piket Harian');
@@ -2057,5 +2058,29 @@ function cekPiketJP_(t,rows,s){
     const id=t==='presensi'?a.siswaId:t==='pengganti'?a.rombelId+'|'+a.jam:a.guruId;
     if(!/^\d{4}-\d\d-\d\d$/.test(a.tanggal)||a.id!==a.tanggal+'|'+id||(!wali&&!piket))throw Error('Di luar tugas piket atau kelas binaan.');
     if(t==='presensi'&&a.hapus!=='1'&&!['A','S','I','D','T'].includes(a.status))throw Error('Status harian tidak valid.');
+  }
+}
+
+// Dipanggil dalam kunci penulisan piket, termasuk saat dua petugas bekerja bersamaan.
+function validasiPenggantiKur_(rows){
+  const baru=rows.filter(r=>r.hapus!=='1'&&r.penggantiId);
+  if(!baru.length)return;
+  const {tp,sem}=lwTindakPeriode_();
+  const aktif=t=>baca_(t).filter(r=>r.hapus!=='1');
+  const guru=new Set(aktif('users').filter(g=>g.aktif!=='0'&&(g.jenis||'Guru')==='Guru').map(g=>g.id));
+  const absen=new Set(aktif('absenGuru').map(a=>a.tanggal+'|'+a.guruId));
+  const jadwal=aktif('jadwal').filter(x=>x.tp===tp&&x.sem===sem&&x.mapelId);
+  const ids=new Set(rows.map(x=>x.id));
+  if(ids.size!==rows.length)throw Error('Penugasan ganda dalam satu permintaan.');
+  const kunci=x=>[x.tanggal,+x.jam,x.penggantiId].join('|');
+  const tugas=new Set(aktif('pengganti').filter(x=>x.penggantiId&&!ids.has(x.id)).map(kunci));
+  for(const x of baru){
+    const hari=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(x.tanggal+'T00:00:00Z').getUTCDay()];
+    const slot=jadwal.filter(a=>a.hari===hari&&+a.jam===+x.jam);
+    if(x.id!==[x.tanggal,x.rombelId,+x.jam].join('|')||!slot.some(a=>a.rombelId===x.rombelId&&a.guruId===x.guruId&&a.mapelId===x.mapelId))
+      throw Error('Jadwal kelas berubah. Periksa kembali penugasan.');
+    if(!guru.has(x.penggantiId)||absen.has(x.tanggal+'|'+x.penggantiId)||slot.some(a=>a.guruId===x.penggantiId)||tugas.has(kunci(x)))
+      throw Error('Guru pengganti berhalangan atau sudah bertugas. Pilih guru lain atau batalkan penugasan.');
+    tugas.add(kunci(x));
   }
 }
