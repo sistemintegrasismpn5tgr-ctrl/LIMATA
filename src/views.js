@@ -79,7 +79,7 @@ let cur = 'beranda';
    Hanya mengatur tampilan menu; hak baca/tulis data tetap diperiksa server. Menu terkunci (kunci) tidak bisa dibuka untuk peran lain. */
 const menuAtur = () => { try { return JSON.parse(cfg('menuAtur') || '{}') || {}; } catch (e) { return {}; } };
 const rMenu = m => { const o = (menuAtur().peran || {})[m.k]; return Array.isArray(o) && o.length && !m.kunci ? o : m.r; };
-const UJI_MENU = ['piket', 'kesiswaan', 'lapwali', 'lw-tindak'];
+const UJI_MENU = ['piket', 'kesiswaan', 'lapwali', 'lw-tindak', 'bk', 'bk-terusan'];
 const ujiCoba = () => !!(menuAtur().uji || {}).aktif;
 const lihatMenu = m => { const A = menuAtur(); if ((A.sembunyi || []).includes(m.k) && !isAdmin()) return false; if (ujiCoba() && !isAdmin() && !has('Kepala Sekolah', 'Kurikulum') && !((A.uji || {}).menu || UJI_MENU).includes(m.k)) return false; const r = rMenu(m); return m.kunci ? has(...r) : isAdmin() || has(...r); };
 const judulMenu = m => (menuAtur().label || {})[m.k] || m.t;
