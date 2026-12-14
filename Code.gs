@@ -324,6 +324,7 @@ function handle_(p) {
         if(!ksBagiTulis_(siapa))throw Error('Hanya pengelola Kesiswaan/Kurikulum');
         const row=withLock_(()=>{const x=ksMplsValidasi_(p.row||{});upsert_('ksMpls',[x],siapa.nama);return x;});catat_(siapa.nama,'administrasi MPLS',row.id);return out_({ok:true,row});
       }
+      case 'waliKendali': return out_({ok:true,data:waliKendali_(siapa)});
       case 'ksBinaSimpan': {
         const row=withLock_(()=>{const x=ksBinaValidasi_(p.row||{},siapa);upsert_('ksBina',[x],siapa.nama);return x;});catat_(siapa.nama,'tindak lanjut pembinaan',row.id);return out_({ok:true,row});
       }
@@ -1820,4 +1821,33 @@ function validasiSopHumas_(r,siapa){
  if(!review)o.catatan=old.catatan||'';
  }
  o.hapus='';return o;
+}
+// Proyeksi khusus wali kelas. Jangan sertakan isi atau status berkas konseling.
+function waliKendali_(s){
+ if(!s.peran.includes('Wali Kelas'))throw Error('Hanya untuk wali kelas.');
+ const {tp,sem}=lwTindakPeriode_(),today=waktu_().slice(0,10);
+ if(!tp||!sem)throw Error('Lengkapi tahun pelajaran dan semester aktif.');
+ const rows=t=>baca_(t).filter(x=>x.hapus!=='1');
+ const kelas=rows('rombel').filter(r=>r.tp===tp&&r.waliId===s.id&&r.nama).map(r=>({id:r.id,nama:r.nama}));
+ if(!kelas.length)return {kelas,tp,sem,today};
+ const names=new Set(kelas.map(r=>r.nama)),ids=new Set(kelas.map(r=>r.id));
+ const siswa=rows('siswa').filter(x=>names.has(x.kelas)&&(x.status||'Aktif')==='Aktif')
+    .map(({id,nama,kelas,nis})=>({id,nama,kelas,nis}));
+ const group=new Map(siswa.map(x=>[x.id,x.kelas]));
+ const own=x=>group.has(x.siswaId)&&group.get(x.siswaId)===x.kelas;
+ const events=t=>rows(t).filter(x=>own(x)&&x.tp===tp&&x.status==='Terverifikasi');
+ const tatib=events('tatib').map(({siswaId,tanggal,jenis})=>({siswaId,tanggal,jenis}));
+ const prestasi=events('prestasi').map(({siswaId,tanggal,lomba,juara})=>({siswaId,tanggal,lomba,juara}));
+ const bina=rows('ksBina').filter(x=>own(x)&&x.tp===tp).map(({id,siswaId,tanggal,kategori,tindakan,status,target,hasil,pj,oleh,versi})=>
+   ({id,siswaId,tanggal,kategori,tindakan,status,target,hasil,pj,oleh,versi}));
+ const presensi=rows('presensi').filter(x=>own(x)&&x.tanggal===today).map(({siswaId,status})=>({siswaId,status}));
+ const subjects=new Map(rows('mapel').map(m=>[m.id,m.nama]));
+ const nilai=[];
+ for(const x of rows('nilai')){
+   if(!ids.has(x.rombelId)||x.tp!==tp||x.sem!==sem)continue;
+   const d=JSON.parse(x.data||'{}'),v={},k=kelas.find(r=>r.id===x.rombelId);
+   for(const a of siswa)if(a.kelas===k.nama&&Array.isArray(d.v?.[a.id]))v[a.id]=d.v[a.id];
+   nilai.push({rid:k.id,nama:subjects.get(x.mapelId)||x.mapelId,v,kol:(d.kol?.length?d.kol.map(c=>c.j):['SLM','SLM','STS','SAS']).map(j=>({j}))});
+ }
+ return {kelas,tp,sem,today,siswa,presensi,tatib,prestasi,bina,nilai};
 }

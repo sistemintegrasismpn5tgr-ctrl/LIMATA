@@ -54,11 +54,12 @@ VIEWS.lapwali = el => {
   const D = lwData(), w = can('lapWali'), penuh = can('lapWali') && has('Kurikulum', 'Kepala Sekolah', 'Admin Sistem');
   el.innerHTML = `<div class="sheet"><span class="pill">Laporan wali kelas · rapat ${esc(cfg('sem') || '')} ${esc(cfg('tp') || '')}</span>
    <p class="small mut" style="margin:6px 0">Hasil laporan wali kelas langsung jadi bahan presentasi rapat dinas: <b>kondisi sekolah → per angkatan → per kelas</b>, lengkap dengan kolom catatan rapat untuk setiap kelas (tersimpan otomatis). Tidak perlu membuat PPT.</p>
-   <div class="btns" style="margin:8px 0"><button class="btn pri" id="lwPres" ${D.length ? '' : 'disabled'}>▶ Mulai presentasi rapat</button>${penuh ? '<button class="btn" id="lwTarik">🔄 Ambil dari Google Form</button><button class="btn" id="lwImp">Impor dari Google Form (Excel/CSV)</button><button class="btn" id="lwTempel">Tempel dari Google Sheet</button>' : ''}${w ? '<button class="btn" id="lwIsi">Isi / ubah laporan satu kelas</button>' : ''}${D.length ? '<button class="btn" id="lwCetak">Cetak bahan rapat</button><button class="btn" id="lwNotul">Cetak catatan rapat</button>' : ''}${lwSarprasBoleh()?'<button class="btn" id="lwSp">Rekap kebutuhan Sarpras</button>':''}${lwTlBoleh()?'<a class="btn" href="#lw-tindak">Laporan & tindak lanjut per bidang</a>':''}</div>
+   <div class="btns" style="margin:8px 0">${!S.as&&has('Wali Kelas')?'<button class="btn pri" id="waliOpen">Kendali kelas</button>':''}<button class="btn pri" id="lwPres" ${D.length ? '' : 'disabled'}>▶ Mulai presentasi rapat</button>${penuh ? '<button class="btn" id="lwTarik">🔄 Ambil dari Google Form</button><button class="btn" id="lwImp">Impor dari Google Form (Excel/CSV)</button><button class="btn" id="lwTempel">Tempel dari Google Sheet</button>' : ''}${w ? '<button class="btn" id="lwIsi">Isi / ubah laporan satu kelas</button>' : ''}${D.length ? '<button class="btn" id="lwCetak">Cetak bahan rapat</button><button class="btn" id="lwNotul">Cetak catatan rapat</button>' : ''}${lwSarprasBoleh()?'<button class="btn" id="lwSp">Rekap kebutuhan Sarpras</button>':''}${lwTlBoleh()?'<a class="btn" href="#lw-tindak">Laporan & tindak lanjut per bidang</a>':''}</div>
    ${penuh ? `<p class="small" style="margin:0 0 8px">${cfg('lwFormSheet') ? `Tersambung ke spreadsheet jawaban form <span class="mut" id="lwSt">${LW_ST}</span> · <a href="#" id="lwSam">ganti link</a>` : `<b>Belum tersambung ke Google Form.</b> <a href="#" id="lwSam">Sambungkan sekarang</a> supaya jawaban wali kelas masuk otomatis.`}</p>` : ''}
    <div class="scroll" style="max-height:58vh"><table><thead><tr><th>Kelas</th><th>Wali kelas</th><th>Siswa akhir</th><th>Absen tinggi</th><th>Belum KKTP</th><th>Perhatian</th><th>Kasus</th><th>Rapor siap</th><th>Catatan rapat</th>${w ? '<th>Aksi</th>' : ''}</tr></thead><tbody>
    ${D.map(d => { const siap = LW_RAPOR.filter(r => lwSiap(d.rapor && d.rapor[r[0]])).length; return `<tr><td><b>${esc(d.kelas)}</b></td><td class="small">${esc(lwNama(d.wali))}</td><td>${d.akhirL!==''&&d.akhirP!==''&&d.akhirL!=null&&d.akhirP!=null?+d.akhirL + +d.akhirP:'—'}</td><td>${lwBaris(d.absen).length}</td><td>${lwBaris(d.kktp).length}</td><td>${lwBaris(d.perhatian).length}</td><td>${lwBaris(d.kasus).length}</td><td><span class="tag ${siap === LW_RAPOR.length ? 'ok' : 'wait'}">${siap}/${LW_RAPOR.length}</span></td><td class="small">${esc((d.catatanRapat || '').slice(0, 60))}${(d.catatanRapat || '').length > 60 ? '…' : ''}</td>${w ? `<td><div class="btns" style="flex-wrap:nowrap"><button class="btn sm" data-lwprint="${esc(d.kelas)}">Cetak validasi</button><button class="btn sm" data-lwedit="${esc(d.kelas)}">Edit</button>${penuh ? `<button class="btn sm" data-lwdel="${esc(d.kelas)}">Hapus</button>` : ''}</div></td>` : ''}</tr>`; }).join('') || `<tr><td colspan="${w ? 10 : 9}" class="mut">Belum ada laporan yang aktif. Ambil jawaban Google Form atau isi laporan.</td></tr>`}</tbody></table></div>
    <p class="small mut">${D.length} kelas masuk.${D.length ? ' Kelas yang belum: ' + esc(lwKelas().filter(k => !D.some(d => d.kelas === k)).join(', ') || '–') : ''}</p></div>`;
+  if($('#waliOpen'))$('#waliOpen').onclick=waliOpen;
   $('#lwPres') && ($('#lwPres').onclick = () => lwPresentasi(0));
   $('#lwSp') && ($('#lwSp').onclick=lwBukaSarpras);
   el.querySelectorAll('[data-lwprint]').forEach(b=>b.onclick=()=>{const d=lwData().find(x=>x.kelas===b.dataset.lwprint);if(d)lwCetakValidasi(d);});
@@ -285,4 +286,89 @@ function lwPresentasi(mulai) {
     if (['ArrowRight', 'PageDown', ' '].includes(e.key) && i < S1.length - 1) { e.preventDefault(); i++; tampil(); } else if (['ArrowLeft', 'PageUp'].includes(e.key) && i > 0) { e.preventDefault(); i--; tampil(); } else if (e.key === 'Escape' && !document.fullscreenElement) tutup(); };
   const tutup = () => { const c = $('#lwC'); if (c) c.blur(); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); p.remove(); document.removeEventListener('keydown', kunci); render(); };
   document.addEventListener('keydown', kunci); tampil();
+}
+
+async function waliOpen(){
+  if(S.as||!has('Wali Kelas'))return;
+  const user=S.id,valid=()=>!S.as&&S.id===user&&has('Wali Kelas');
+  let d;
+  try{
+    const r=await api('waliKendali',{});
+    if(!valid()||!$('#waliOpen'))return;
+    if(!r.ok)throw Error(r.error||'Perbarui Code.gs untuk membuka kendali kelas.');
+    d=r.data;
+    if(!d.kelas.length)return toast('Belum ada kelas binaan pada tahun pelajaran aktif.');
+    if(d.tp!==tpAktif()||d.sem!==semAktif())return toast('Periode berubah. Segarkan data terlebih dahulu.');
+  }catch(e){toast(e.message);return;}
+  dialog(`<h2 data-wide>Kendali kelas</h2>
+    <p class="small mut">Semester ${esc(d.sem)} · ${esc(d.tp)} · Data tersimpan per ${esc(d.today)}</p>
+    <label class="f">Kelas binaan<select id="wkClass">${optHtml(d.kelas.map(k=>[k.id,k.nama]),d.kelas[0].id)}</select></label>
+    <div id="wkStats"></div>
+    <p class="note small">Piket mencatat pengecualian. Tanpa catatan belum memastikan kehadiran. Nilai sementara memakai komponen yang sudah diisi.</p>
+    <div class="btns"><label class="f">Cari nama atau NIS<input id="wkQ" autocomplete="off"></label>
+    <label class="chk"><input type="checkbox" id="wkOnly"> Perlu perhatian</label></div>
+    <div class="scroll" style="max-height:35vh" id="wkList"></div>
+    <div id="wkInfo"></div>
+    <div class="btns"><button class="btn" id="wkPrint">Cetak ringkasan kelas</button>
+    <button class="btn" id="wkReload">Muat ulang</button><button class="btn pri" id="wkClose">Tutup</button></div>`,close=>{
+    let kelas,rows,stats;
+    const kk=BOBOT().kktp;
+    function change(){
+      kelas=d.kelas.find(k=>k.id===$('#wkClass').value);
+      rows=d.siswa.filter(s=>s.kelas===kelas.nama).sort(urutNama).map(s=>{
+        const own=a=>a.filter(x=>x.siswaId===s.id);
+        const bina=own(d.bina).sort((a,b)=>b.tanggal.localeCompare(a.tanggal));
+        const open=bina.filter(x=>x.status!=='Selesai');
+        const marks=d.nilai.filter(m=>m.rid===kelas.id).map(m=>[m.nama,nlRapor(m,s.id)]).filter(m=>m[1]!=null);
+        const low=marks.filter(m=>m[1]<kk);
+        const code=own(d.presensi)[0]?.status;
+        const status=ST_SIS.find(x=>x[0]===code)?.[1]||code||'Tanpa catatan';
+        const advice=[];
+        if(code==='A')advice.push('Konfirmasi ketidakhadiran dengan orang tua.');
+        if(code==='T')advice.push('Tanyakan kendala datang tepat waktu.');
+        if(low.length)advice.push('Koordinasikan pendampingan dengan guru '+low.map(m=>m[0]).join(', ')+'.');
+        if(open.length)advice.push(open.some(x=>x.target&&x.target<d.today)?'Periksa target pembinaan yang terlewat.':'Pantau pembinaan bersama penanggung jawab.');
+        return {s,status,code,marks,low,bina,open,advice,tatib:own(d.tatib),prestasi:own(d.prestasi)};
+      });
+      const count=f=>rows.filter(f).length;
+      stats=[['Siswa aktif',rows.length],['Perlu perhatian',count(r=>r.advice.length)],
+        ['Di bawah KKTP '+kk,count(r=>r.low.length)],['Rujukan BK terbuka',count(r=>r.open.some(x=>x.kategori==='Rujukan BK'))],
+        ...ST_SIS.map(([c,label])=>[label+' hari ini',count(r=>r.code===c)]),['Tanpa catatan hari ini',count(r=>!r.code)],
+        ['Dengan pelanggaran terverifikasi',count(r=>r.tatib.length)],['Dengan prestasi terverifikasi',count(r=>r.prestasi.length)]];
+      $('#wkStats').innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px">'+stats.slice(0,4).map(([l,n])=>'<div class="stat"><b>'+n+'</b><span>'+esc(l)+'</span></div>').join('')+'</div><p class="small">'+stats.slice(4,10).map(([l,n])=>esc(l)+' '+n).join(' · ')+'</p>';
+      $('#wkQ').value='';$('#wkOnly').checked=false;draw();
+    }
+    function draw(){
+      const q=normH($('#wkQ').value);
+      const list=rows.filter(r=>(!$('#wkOnly').checked||r.advice.length)&&normH(r.s.nama+' '+r.s.nis).includes(q));
+      $('#wkInfo').innerHTML='';
+      $('#wkList').innerHTML='<table><thead><tr><th>Siswa</th><th>Piket hari ini</th><th>Mapel di bawah KKTP</th><th>Pembinaan terbuka</th></tr></thead><tbody>'+
+        list.map((r,i)=>`<tr><td><button class="btn sm" data-wk="${i}">${esc(r.s.nama)}</button><br>${esc(r.s.nis)}</td><td>${esc(r.status)}</td><td>${r.marks.length?r.low.length:'Belum ada nilai'}</td><td>${r.open.length}</td></tr>`).join('')+'</tbody></table>'+(list.length?'':'<p>Tidak ada siswa yang cocok.</p>');
+      $$('[data-wk]').forEach(b=>b.onclick=()=>detail(list[b.dataset.wk]));
+    }
+    function detail(r){
+      if(!valid())return close();
+      const info=$('#wkInfo');
+      const lines=(title,items)=>'<h4>'+title+'</h4><p>'+(items.map(esc).join('<br>')||'Belum ada catatan.')+'</p>';
+      info.innerHTML=`<h3>${esc(r.s.nama)} · ${esc(r.s.kelas)}</h3>
+        <p class="note">${esc(r.advice.join(' ')||'Belum ada saran dari data saat ini.')}</p>
+        ${lines('Nilai semester ini',r.marks.length?r.marks.map(m=>m.join(' · ')):['Belum ada nilai'])}
+        ${lines('Tata tertib dan prestasi terverifikasi · tahun ini',[...r.tatib,...r.prestasi].map(x=>[x.tanggal,x.jenis||x.lomba,x.juara].filter(Boolean).join(' · ')))}
+        <h4>Pembinaan, komunikasi orang tua dan rujukan</h4>
+        ${r.bina.map((x,i)=>'<p>'+esc([x.tanggal,x.kategori,x.status,x.tindakan,x.pj,x.target,x.hasil].filter(Boolean).join(' · '))+(x.oleh===user?' <button class="btn sm" data-update="'+i+'">Perbarui</button>':'')+'</p>').join('')||'<p>Belum ada catatan.</p>'}
+        <p class="small mut">Status rujukan mengikuti pembinaan umum. Jangan masukkan isi konseling atau informasi keluarga pribadi.</p>
+        <button class="btn" id="wkNew">Catat pembinaan atau rujukan</button>`;
+      const edit=x=>{close();if(valid())ksBinaForm(x,r.s.id,r.s);};
+      $('#wkNew').onclick=()=>edit(null);
+      $$('[data-update]').forEach(b=>b.onclick=()=>edit(r.bina[b.dataset.update]));
+      info.scrollIntoView({block:'nearest'});
+    }
+    $('#wkClass').onchange=change;$('#wkQ').oninput=draw;$('#wkOnly').onchange=draw;
+    $('#wkClose').onclick=close;$('#wkReload').onclick=()=>{close();waliOpen();};
+    $('#wkPrint').onclick=()=>{
+      close();if(!valid())return;
+      pratinjau('Kendali kelas',[halaman(kopImg()+'<p class="jd">PERKEMBANGAN KELAS '+esc(kelas.nama)+'</p><p>'+esc([d.tp,d.sem,d.today].join(' · '))+'</p>'+lwSpTabel(['Indikator','Jumlah siswa'],stats)+'<p>Presensi hari ini berdasarkan catatan piket. Nilai semester bersifat sementara. Prestasi, tata tertib dan pembinaan mengikuti tahun pelajaran aktif.</p>')]);
+    };
+    change();
+  });
 }

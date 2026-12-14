@@ -252,3 +252,24 @@ console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa'
  assert.ok(!JSON.stringify(data).includes('KRONOLOGI RAHASIA UJI'));
  console.log('Dashboard BK: rujukan umum dan akses data lulus');
 }
+
+{
+ const get=()=>ok(sarCall('Wali Kelas','waliKendali')).data;
+ no(sarCall('Guru','waliKendali'));
+ no(sarCall('BK','waliKendali'));
+ const waliId=ok(sarCall('Wali Kelas','getAll',{tabel:['rombel']})).id;
+ const tp='2026/2027';
+ ctx.upsert_('rombel',[{id:'uji-wali',tp,nama:'7A',waliId}],'uji');
+ ctx.upsert_('siswa',[{id:'luar',nama:'KELAS LAIN',kelas:'7Z',status:'Aktif'}],'uji');
+ ctx.upsert_('nilai',[{id:'uji-nilai',tp,sem:'Ganjil',rombelId:'uji-wali',mapelId:'ipa',data:JSON.stringify({v:{'ks-uji1':[67],luar:[99]}})}],'uji');
+ const d=get();
+ assert.ok(d.siswa.some(x=>x.id==='ks-uji1'));
+ assert.ok(!JSON.stringify(d).includes('KELAS LAIN'));
+ assert.ok(!JSON.stringify(d).includes('KRONOLOGI RAHASIA UJI'));
+ assert.equal(d.nilai.find(x=>x.rid==='uji-wali').v.luar,undefined);
+ const row={...bp,id:'kbnwaliuji',kategori:'Rujukan BK'};
+ ok(sarCall('Wali Kelas','ksBinaSimpan',{row}));
+ assert.ok(get().bina.some(x=>x.id===row.id));
+ no(sarCall('Wali Kelas','ksBinaSimpan',{row:{...row,id:'kbnluar',siswaId:'luar'}}));
+ console.log('Kendali kelas: batas rombel, nilai dan rujukan lulus');
+}
