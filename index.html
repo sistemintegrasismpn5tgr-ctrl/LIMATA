@@ -312,6 +312,9 @@ body.kurikulum-jp:has(#app:not([hidden])){--bg:#f7f7fe;--ink:#272449;--muted:#68
 .jp-dash progress::-webkit-progress-bar{background:#eeecfa}
 .jp-dash progress::-webkit-progress-value{background:#7863df}
 .jp-dash .tag.ok{color:#3d54b0;background:#e6efff}
+.jp-sync{display:flex;align-items:center;gap:12px;justify-content:space-between;font-size:13px;color:#625b87;margin-top:-10px}
+.jp-sync button{flex-shrink:0}
+.jp-sync [data-error]{color:#a3264b}
 .jp-dash{color:#2c2855;display:grid;gap:16px;grid-template-columns:minmax(0,1fr);margin-bottom:16px}
 .jp-dash h2,.jp-card h3{margin:0 0 8px;letter-spacing:-.025em}
 .jp-grid,.jp-stats{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:16px}
@@ -412,10 +415,10 @@ const peranOf = u => String(u.peran || '').split(',').map(x => x.trim()).filter(
 const userName = id => ((S.d.users || []).find(u => u.id === id) || {}).nama || '';
 
 /* ===== Server ===== */
-async function api(action, body = {}) {
+async function api(action, body = {}, signal) {
   if (S.as) return {ok:false,error:'Mode pratinjau: tindakan server diblokir.'};
   if (!S.url) throw new Error('Alamat server belum diisi');
-  const r = await fetch(S.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, user: S.user, pin: S.pin }, body)), redirect: 'follow' });
+  const r = await fetch(S.url, { signal, method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, user: S.user, pin: S.pin }, body)), redirect: 'follow' });
   if (!r.ok) throw new Error('Server menjawab ' + r.status);
   return r.json();
 }
@@ -4403,7 +4406,7 @@ function jpGuru(el){
     const lama=live('presMapel').filter(p=>blok.some(x=>x.id===p.jurnalId)&&p.status);
     const nilai=record?new Map(JSON.parse(record.absen)):new Map(awal);
     if(!record)lama.forEach(p=>nilai.set(p.siswaId,p.status));
-    const box=document.createElement('section'); box.className='jp-card'; el.append(box);
+    const box=document.createElement('section'); box.className='jp-card'; box.dataset.blok=JSON.stringify([rid,mid,asal,jam]); el.append(box);
     const w=jam.map(j=>waktu.find(a=>a.j===j)?.w).filter(Boolean);
     const rentang=w.length?w[0].split('–')[0]+'–'+w[w.length-1].split('–')[1]:'';
     box.innerHTML=`<h3>${esc(mapelOf(mid).nama||mid)} · ${esc(k)}</h3>
@@ -4459,10 +4462,10 @@ function jpGuru(el){
 function jpDashboard(el,t=todayISO(),jam=0,filter='Semua',tingkat=''){
   if(!jpSiap(el))return;
   if(['perangkat','supervisi','nilai'].map(k=>S.d[k]).some(a=>BELUM.has(a))){el.innerHTML='<p class="note">Memuat ringkasan kurikulum…</p>';return}
-  const slots=jpSlots(t), h=hariDari(t), W=h==='Minggu'?[]:baris_waktu(h);
-  const hariIni=t===todayISO(), now=new Date(), m=now.getHours()*60+now.getMinutes();
-  const pilihan=uniq(slots.map(x=>x.jam)), aktif=W.find(a=>a.j&&menit(a.w)<=m&&m<menit(a.w.split('–')[1]));
-  if(!pilihan.includes(jam))jam=hariIni&&pilihan.includes(aktif?.j)?aktif.j:pilihan[0];
+  const otomatis=!jam;
+  const slots=jpSlots(t), h=hariDari(t), W=baris_waktu(h), hariIni=t===todayISO();
+  const pilihan=uniq(slots.map(x=>x.jam));
+  if(!pilihan.includes(jam))jam=jpJamAktif(t,pilihan);
   const list=slots.filter(x=>x.jam===jam), ok=list.filter(x=>x.status==='Dikonfirmasi').length;
   const perlu=list.filter(x=>x.status==='Perlu pengganti'), label=['Perlu pengganti','Menunggu','Dikonfirmasi'];
   const matches=list.filter(x=>(filter==='Semua'||x.status===filter)&&(!tingkat||jenjangOf(x.kelas)===tingkat)).sort((a,b)=>label.indexOf(a.status)-label.indexOf(b.status));
@@ -4477,6 +4480,7 @@ function jpDashboard(el,t=todayISO(),jam=0,filter='Semua',tingkat=''){
     <div class="btns"><h2>Dashboard Kurikulum</h2><input type="date" aria-label="Tanggal pantauan" value="${esc(t)}">
     ${jam?`<select aria-label="Jam pelajaran">${optHtml(pilihan.map(j=>[String(j),'Jam '+j+' · '+(W.find(a=>a.j===j)?.w||'')]),String(jam))}</select>`:''}
     <button class="btn sm" data-today>Hari ini</button></div>
+    ${hariIni&&!S.as?`<div class="jp-sync"><span role="status" data-jp-info></span><button class="btn sm" data-jp-refresh>Perbarui</button></div>`:''}
     <div class="jp-grid"><section class="jp-banner"><b>${esc(h)} · ${jam?'Jam ke-'+jam:'Jadwal kelas'}</b>
       <h2>${title}</h2><p>${list.length?ok+' dari '+list.length+' kelas terjadwal sudah dikonfirmasi.':'Tidak ada konfirmasi yang diperlukan.'}</p>
       ${perlu.length&&boleh('piket')?'<a href="#piket" class="btn pri" data-piket>Atur pengganti →</a>':''}<img src="assets/sekolah.webp" alt=""></section>
@@ -4488,15 +4492,17 @@ function jpDashboard(el,t=todayISO(),jam=0,filter='Semua',tingkat=''){
     <div class="jp-stats">${info.map(([n,l,v,total,k])=>`<a class="jp-card" href="${k?'#'+k:'#jurnal'}" ${k?'':'data-monitor'}>${adminArt(n)}${l}<h2>${v} / ${total}</h2><progress max="${total||1}" value="${v}"></progress></a>`).join('')}</div>
     <div class="jp-grid"><section class="jp-card"><div class="btns"><h3>Pantauan kelas</h3><select aria-label="Tingkat" data-level>${optHtml([['','Semua tingkat'],...uniq(list.map(x=>jenjangOf(x.kelas))).filter(Boolean).map(v=>[v,'Kelas '+v])],tingkat)}</select></div>
     <div class="btns">${['Semua',...label].map(l=>`<button class="chip ${filter===l?'on':''}" data-status="${l}">${l}</button>`).join('')}</div>
-    <div class="jp-list">${matches.map(x=>`<details><summary><b>${esc(x.kelas)}</b> ${esc(mapelOf(x.mid).nama||x.mid)} <span class="tag ${x.status===label[0]?'no':x.record?'ok':'wait'}">${x.status}</span></summary>
+    <div class="jp-list">${matches.map(x=>`<details data-rid="${esc(x.rid)}"><summary><b>${esc(x.kelas)}</b> ${esc(mapelOf(x.mid).nama||x.mid)} <span class="tag ${x.status===label[0]?'no':x.record?'ok':'wait'}">${x.status}</span></summary>
     <p>Guru terjadwal · ${esc(userName(x.asal))}${x.guru!==x.asal?'<br>Pengganti · '+esc(userName(x.guru)):''}</p></details>`).join('')||'<p>Tidak ada kelas untuk pilihan ini.</p>'}</div></section>
     <section class="jp-card"><h3>Agenda ${hariIni?'hari ini':esc(tglID(t))}</h3>${agenda.map(a=>'<p>'+esc(a.nama)+'</p>').join('')||'<p>Belum ada agenda kalender.</p>'}<a href="#kalender">Kalender akademik →</a></section></div></div>`;
   const q=k=>el.querySelector(k);
+  const pilihanJam=otomatis?0:jam;
+  if(q('[data-jp-info]'))jpAwasi(el,t,pilihanJam,jam,filter,tingkat);
   q('input').onchange=e=>jpDashboard(el,e.target.value||todayISO());
   q('[data-today]').onclick=()=>jpDashboard(el);
   if(jam)q('select[aria-label="Jam pelajaran"]').onchange=e=>jpDashboard(el,t,+e.target.value);
-  q('[data-level]').onchange=e=>jpDashboard(el,t,jam,filter,e.target.value);
-  el.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>jpDashboard(el,t,jam,b.dataset.status,tingkat));
+  q('[data-level]').onchange=e=>jpDashboard(el,t,pilihanJam,filter,e.target.value);
+  el.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>jpDashboard(el,t,pilihanJam,b.dataset.status,tingkat));
   if(q('[data-piket]'))q('[data-piket]').onclick=()=>{LS.set('pkD',hariIni?'':t);LS.set('pkTab','guru')};
   q('[data-monitor]').onclick=e=>{e.preventDefault();q('.jp-list').scrollIntoView({block:'center'})};
 }
@@ -4514,6 +4520,95 @@ function jpMenu(root){
     });
   };
 }
+
+// Hanya dashboard yang terlihat. Formulir guru di luar panel tidak dirender ulang.
+function jpJamAktif(t,pilihan=uniq(jpSlots(t).map(x=>x.jam))){
+  if(t!==todayISO())return pilihan[0];
+  const now=new Date(), m=now.getHours()*60+now.getMinutes();
+  const waktu=baris_waktu(hariDari(t));
+  return pilihan.find(j=>waktu.some(w=>w.j===j&&menit(w.w.split('–')[1])>m))||pilihan[pilihan.length-1];
+}
+let jpTimer;
+function jpAwasi(el,t,pilihan,jam,filter,tingkat){
+  clearTimeout(jpTimer);
+  const info=el.querySelector('[data-jp-info]'), tombol=el.querySelector('[data-jp-refresh]');
+  const sesi=S.d, id=S.id, panel=el.querySelector('.jp-dash');
+  const masihAktif=()=>panel.isConnected&&sesi===S.d&&S.id===id&&!S.as;
+  let jeda=false;
+  const jadwalkan=()=>{
+    if(!jeda&&masihAktif())jpTimer=setTimeout(perbarui,60000);
+  };
+  function pesan(teks,gagal=false){
+    info.toggleAttribute('data-error',gagal);
+    info.textContent=teks;
+  }
+  function status(){
+    const jamCek=el.dataset.jpCek;
+    pesan((jamCek?'Dicek '+jamCek+' · ':'')+'Status kelas diperbarui tiap menit'+(pilihan?' · Jam dipilih manual':''));
+  }
+  function sibuk(){
+    return pending()||flushing||sedangMuat()||document.querySelector('.jp-card [data-ok]:disabled,.jp-card .jp-form:not([hidden])');
+  }
+  async function perbarui(manual=false){
+    if(!masihAktif()||tombol.disabled||(jeda&&!manual))return;
+    jeda=false;
+    clearTimeout(jpTimer);
+    if(document.hidden){jadwalkan();return}
+    if(t!==todayISO()){pesan('Hari sudah berganti. Pilih Hari ini.',true);return}
+    if(!navigator.onLine){pesan('Luring. Data terakhir tetap ditampilkan.',true);jadwalkan();return}
+    if(sibuk()){pesan('Pembaruan ditunda sampai pengeditan dan penyimpanan selesai.');jadwalkan();return}
+    tombol.disabled=true;
+    pesan('Memeriksa status kelas…');
+    const tabel=['absenGuru','pengganti','konfirmasiJP'];
+    const harian=k=>sesi[k].filter(x=>x.tanggal===t&&x.hapus!=='1');
+    const sebelum=JSON.stringify(tabel.map(harian));
+    try{
+      const r=await api('pantauJP',{tanggal:t,tp:tpAktif(),sem:semAktif()},AbortSignal.timeout(25000));
+      if(!masihAktif())return;
+      if(!r.ok||r.id!==id||r.tanggal!==t||!tabel.every(k=>Array.isArray(r.data?.[k])&&r.data[k].every(x=>x.tanggal===t))){
+        // Jangan mengulang otentikasi yang ditolak dengan PIN yang sama.
+        jeda=true;
+        pesan(r.error||'Pembaruan gagal. Periksa versi server.',true);return;
+      }
+      if(sibuk()||sebelum!==JSON.stringify(tabel.map(harian))||panel.querySelector('input:focus,select:focus')){
+        pesan('Pembaruan ditunda agar pilihan dan perubahan tetap tersimpan.');return;
+      }
+      const berubah=sebelum!==JSON.stringify(tabel.map(k=>r.data[k]));
+      if(berubah)for(const k of tabel)sesi[k]=sesi[k].filter(x=>x.tanggal!==t).concat(r.data[k]);
+      el.dataset.jpCek=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+      const baru=jpJamAktif(t);
+      if(!berubah&&(pilihan||baru===jam)){status();return}
+      const buka=new Set([...panel.querySelectorAll('details[open]')].map(d=>d.dataset.rid));
+      const scroll=panel.querySelector('.jp-list').scrollTop;
+      jpDashboard(el,t,pilihan,filter,tingkat);
+      el.querySelectorAll('details[data-rid]').forEach(d=>d.open=buka.has(d.dataset.rid));
+      el.querySelector('.jp-list').scrollTop=scroll;
+      if(berubah&&el.id==='jpDash'){
+        const mine=$('#jpMine');
+        if(mine){
+          const pilihanGuru=new Map([...mine.querySelectorAll('.jp-card > select')].map(a=>[a.parentElement.dataset.blok,a.value]));
+          if(jpSlots(t).some(x=>x.guru===id))jpGuru(mine);
+          else mine.replaceChildren();
+          mine.querySelectorAll('.jp-card > select').forEach(a=>{
+            const key=a.parentElement.dataset.blok;
+            if(pilihanGuru.has(key))a.value=pilihanGuru.get(key);
+          });
+        }
+        if($('#jpNotice'))$('#jpNotice').innerHTML=berandaHariIni();
+      }
+    }catch(e){
+      if(masihAktif())pesan('Belum bisa memperbarui. Data terakhir tetap ditampilkan. Akan dicoba lagi.',true);
+    }finally{
+      tombol.disabled=false;jadwalkan();
+    }
+  }
+  status();
+  tombol.onclick=()=>perbarui(true);
+  tombol.addEventListener('jp-resume',()=>perbarui());
+  jadwalkan();
+}
+window.addEventListener('online',()=>document.querySelector('[data-jp-refresh]')?.dispatchEvent(new Event('jp-resume')));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)document.querySelector('[data-jp-refresh]')?.dispatchEvent(new Event('jp-resume'))});
 /* ===== UJIAN: peserta, nomor, ruang, pengawas, kartu, daftar hadir ===== */
 function ujData(u) { let d = {}; try { d = JSON.parse(u.data || '{}'); } catch (e) { } return Object.assign({ kelas: [], kap: 20, ruang: [], prefix: '', jadwal: [], pengawas: {}, susun: {} }, d); }
 function ujSimpan(u, ubah, lbl) { const d = ujData(u); ubah(d); upsertLocal('ujian', [Object.assign({}, u, { data: JSON.stringify(d) })], { undoLabel: lbl || 'ubah ujian' }); }

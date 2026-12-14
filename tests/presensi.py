@@ -20,6 +20,8 @@ window.demo=()=>{
  };
  startApp();
 };
+window.rowsJP=()=>S.d.konfirmasiJP;
+window.spyJP=()=>{window.baseJP=api;window.currentJP=()=>S.id;window.dataJP=()=>S.d;window.setApi=f=>api=f};
 window.role=(r,id)=>{S.peran=[r];S.id=id;startApp()};
 """
 url='http://localhost/index.html'
@@ -75,3 +77,83 @@ with sync_playwright() as pw:
             expect(q('[data-ok]')).to_have_count(1)
         print('Lulus',w)
     b.close()
+
+# Dua sesi berbeda berbagi penyimpanan fiktif. Jam browser dimajukan tanpa menunggu satu menit.
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path=shutil.which('chromium'))
+    def client():
+        p=b.new_page(timezone_id='Asia/Jakarta')
+        p.clock.install(time='2026-12-14T02:10:00Z')
+        p.set_default_timeout(3000)
+        p.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.abort())
+        p.goto(url)
+        p.evaluate('demo()')
+        return p
+    guru=client()
+    wakil=client()
+    wakil.evaluate("role('Kurikulum','k')")
+    q=wakil.locator
+    expect(q('.jp-banner')).to_contain_text('0 dari 2')
+    wakil.evaluate("""()=>{
+      spyJP(); const base=baseJP;
+      window.server={absenGuru:dataJP().absenGuru,pengganti:[],konfirmasiJP:[]};
+      window.total=0;
+      setApi(async(a,p)=>{
+        if(a!=='pantauJP')return base(a,p);
+        total++;
+        if(window.gagal)throw Error('putus');
+        if(window.tunda)await new Promise(resolve=>window.lanjut=resolve);
+        return {ok:true,tanggal:p.tanggal,id:currentJP(),data:structuredClone(server)};
+      });
+    }""")
+    q('[data-level]').select_option('7')
+    q('.jp-list summary').click()
+    guru.locator('[data-ok]').click()
+    expect(guru.locator('.jp-summary')).to_have_count(2)
+    wakil.evaluate('rows=>server.konfirmasiJP=rows',guru.evaluate('window.rowsJP()'))
+    wakil.clock.fast_forward(61000)
+    expect(q('.jp-banner')).to_contain_text('1 dari 2')
+    expect(q('[data-level]')).to_have_value('7')
+    expect(q('.jp-list details[open]')).to_have_count(1)
+    expect(q('[data-jp-info]')).to_contain_text('Dicek')
+    q('select[aria-label="Jam pelajaran"]').select_option('4')
+    q('[data-level]').select_option('8')
+    wakil.evaluate("server.pengganti=[{tanggal:'2026-12-14',rombelId:'z',mapelId:'m',guruId:'h',penggantiId:'g',jam:'4'}]")
+    wakil.clock.fast_forward(61000)
+    expect(q('.jp-list')).to_contain_text('Menunggu')
+    expect(q('select[aria-label="Jam pelajaran"]')).to_have_value('4')
+    wakil.evaluate("window.gagal=true")
+    q('[data-jp-refresh]').click()
+    expect(q('[data-jp-info]')).to_contain_text('Belum bisa')
+    expect(q('.jp-banner')).to_contain_text('1 dari 2')
+    wakil.evaluate("window.gagal=false;window.tunda=true;server.pengganti=[]")
+    q('[data-jp-refresh]').click()
+    wakil.wait_for_function('!!window.lanjut')
+    q('[data-status="Menunggu"]').click()
+    wakil.evaluate('lanjut()')
+    expect(q('.jp-list')).to_contain_text('Menunggu')
+    wakil.evaluate('window.tunda=false')
+    q('[data-jp-refresh]').click()
+    expect(q('.jp-list details')).to_have_count(0)
+    # Kurikulum sekaligus guru. Jangan timpa perubahan yang belum disimpan.
+    wakil.evaluate("role('Kurikulum','g')")
+    q('#jpMine [data-edit]').first.click()
+    q('#jpMine .jp-form select').nth(1).select_option('X')
+    before=wakil.evaluate('total')
+    wakil.clock.fast_forward(61000)
+    assert wakil.evaluate('total')==before
+    expect(q('#jpMine .jp-form select').nth(1)).to_have_value('X')
+    expect(q('[data-jp-info]')).to_contain_text('ditunda')
+    q('#jpMine button').filter(has_text='Batal').click()
+    wakil.context.set_offline(True)
+    q('[data-jp-refresh]').click()
+    expect(q('[data-jp-info]')).to_contain_text('Luring')
+    wakil.context.set_offline(False)
+    expect(q('[data-jp-info]')).to_contain_text('Dicek')
+    before=wakil.evaluate('total')
+    wakil.evaluate("window.location.hash='piket'")
+    expect(q('#pkT')).to_be_visible()
+    wakil.clock.fast_forward(61000)
+    assert wakil.evaluate('total')==before
+    b.close()
+    print('Lulus pembaruan dua sesi, filter, kegagalan jaringan dan respons terlambat')

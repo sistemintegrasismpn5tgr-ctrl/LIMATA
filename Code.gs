@@ -327,6 +327,18 @@ function handle_(p) {
         if(!ksBagiTulis_(siapa))throw Error('Hanya pengelola Kesiswaan/Kurikulum');
         const row=withLock_(()=>{const x=ksMplsValidasi_(p.row||{});upsert_('ksMpls',[x],siapa.nama);return x;});catat_(siapa.nama,'administrasi MPLS',row.id);return out_({ok:true,row});
       }
+      case 'pantauJP': {
+        if (!['Kurikulum','Kepala Sekolah','Admin Sistem'].some(punya)) throw Error('Pantauan kelas terbatas untuk pimpinan dan kurikulum.');
+        const tanggal=Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd');
+        if(p.tanggal!==tanggal) throw Error('Tanggal sekolah berubah. Buka kembali hari ini.');
+        const tabel=['absenGuru','pengganti','konfirmasiJP'];
+        prefetch_(['config',...tabel]);
+        const {tp,sem}=lwTindakPeriode_();
+        if(p.tp!==tp||p.sem!==sem) throw Error('Periode berubah. Muat ulang aplikasi.');
+        const data={};
+        for(const k of tabel) data[k]=baca_(k).filter(x=>x.tanggal===tanggal&&x.hapus!=='1');
+        return out_({ok:true,id:siapa.id,tanggal,data});
+      }
       case 'konfirmasiJP': {
         const rows = withLock_(() => simpanJP_(p, siapa));
         catat_(siapa.nama, 'Konfirmasi kehadiran', rows.map(x=>x.id).join(', '));

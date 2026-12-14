@@ -37,10 +37,10 @@ const peranOf = u => String(u.peran || '').split(',').map(x => x.trim()).filter(
 const userName = id => ((S.d.users || []).find(u => u.id === id) || {}).nama || '';
 
 /* ===== Server ===== */
-async function api(action, body = {}) {
+async function api(action, body = {}, signal) {
   if (S.as) return {ok:false,error:'Mode pratinjau: tindakan server diblokir.'};
   if (!S.url) throw new Error('Alamat server belum diisi');
-  const r = await fetch(S.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, user: S.user, pin: S.pin }, body)), redirect: 'follow' });
+  const r = await fetch(S.url, { signal, method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, user: S.user, pin: S.pin }, body)), redirect: 'follow' });
   if (!r.ok) throw new Error('Server menjawab ' + r.status);
   return r.json();
 }

@@ -370,5 +370,18 @@ console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa'
  const g={jam:[3],versi:['1']};assert(!send(g).ok);
  seed('pengganti',[{...jadwal[0],id:t+'|jp-r|3',tanggal:t,penggantiId:wid}]);
  assert(send(g,'Wali Kelas').ok);
+ const monitor=(role,o={})=>call({...akun(role),action:'pantauJP',tanggal:t,tp,sem,...o});
+ assert(!monitor('Guru').ok);
+ assert(!monitor('Wali Kelas').ok);
+ assert(!monitor('Kurikulum',{sem:'Genap'}).ok);
+ assert(!monitor('Kurikulum',{tanggal:'2026-12-13'}).ok);
+ for(const role of ['Kurikulum','Kepala Sekolah','Admin Sistem']){
+   const r=monitor(role);
+   assert(r.ok,r.error);
+   assert.deepEqual(Object.keys(r.data).sort(),['absenGuru','konfirmasiJP','pengganti']);
+   assert.equal(r.data.konfirmasiJP.length,2);
+   assert.equal(r.data.pengganti[0].penggantiId,wid);
+   assert(r.data.absenGuru.some(x=>x.guruId===gid));
+ }
  console.log('Presensi JP, koreksi terpisah, wali, pengganti dan versi lulus');
 }
