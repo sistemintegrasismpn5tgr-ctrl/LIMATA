@@ -43,7 +43,34 @@ function ksMonitor(el){
  const repeat=()=>{const a=$('#ksmA').value,b=$('#ksmB').value,n=Math.max(1,Number($('#ksmAmb').value)||3),map=new Map();live('presensi').filter(x=>x.tanggal>=a&&x.tanggal<=b&&['S','I','A','T'].includes(x.status)).forEach(x=>{if(!map.has(x.siswaId))map.set(x.siswaId,{id:x.siswaId,kelas:x.kelas,days:new Set(),alpa:new Set(),telat:new Set()});const o=map.get(x.siswaId);o.days.add(x.tanggal);if(x.status==='A')o.alpa.add(x.tanggal);if(x.status==='T')o.telat.add(x.tanggal);});return [...map.values()].filter(x=>x.days.size>=n).sort((a,b)=>b.days.size-a.days.size);};
  const RH=['Nama siswa','Kelas tercatat','Hari tercatat','Alpa','Terlambat'];
  const repeatRows=()=>repeat().map(x=>[sNama(x.id),x.kelas,x.days.size,x.alpa.size,x.telat.size]);
- const draw=()=>{$('#ksmBody').innerHTML=lwSpTabel(H,data());$('#ksmRepeat').innerHTML=lwSpTabel(RH,repeatRows());};$('#ksmA').onchange=draw;$('#ksmB').onchange=draw;$('#ksmAmb').onchange=draw;draw();
+ const draw=()=>{
+   const valid=$('#ksmA').value&&$('#ksmB').value&&$('#ksmA').value<=$('#ksmB').value;
+   $('#ksmX').disabled=$('#ksmP').disabled=!valid;
+   $('#ksmBody').innerHTML=valid?lwSpTabel(H,data()):'<p>Periksa tanggal awal dan akhir.</p>';
+   const box=$('#ksmRepeat');
+   box.innerHTML=valid?lwSpTabel(RH,repeatRows()):'';
+   if(!valid||S.as||!has('Kesiswaan','Kurikulum','Admin Sistem')||!Array.isArray(S.d.ksBina)||BELUM.has(S.d.ksBina))return;
+   const students=new Map(siswaAktif().map(s=>[s.id,s]));
+   const open=live('ksBina').filter(x=>x.tp===tpAktif()&&x.status!=='Selesai');
+   const table=box.querySelector('table');
+   if(!table)return;
+   table.rows[0].insertAdjacentHTML('beforeend','<th>Pembinaan aktif</th>');
+   repeat().forEach((r,i)=>{
+     const cell=table.rows[i+1].insertCell(),s=students.get(r.id);
+     if(!s){cell.textContent='Tidak aktif';return;}
+     const plans=open.filter(x=>x.siswaId===s.id);
+     for(const x of plans){
+       const b=document.createElement('button');b.className='btn sm';
+       b.textContent=x.kategori+' · '+(x.target||'Tanpa target');
+       b.onclick=()=>ksBinaForm(x);cell.append(b);
+     }
+     if(!plans.some(x=>x.kategori==='Kehadiran')){
+       const b=document.createElement('button');b.className='btn sm';b.textContent='+ Pantau kehadiran';
+       b.onclick=()=>{ksBinaForm(null,s.id,s);$('#ksbK').value='Kehadiran';};
+       cell.append(b);
+     }
+   });
+ };$('#ksmA').onchange=draw;$('#ksmB').onchange=draw;$('#ksmAmb').onchange=draw;draw();
  $('#ksmX').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([[ 'Periode '+$('#ksmA').value+' – '+$('#ksmB').value],H,...data()]),'Kesiswaan');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([RH,...repeatRows()]),'Kehadiran berulang');saveFile('Rekap Kesiswaan.xlsx',xlsxBlob(wb));};
  $('#ksmP').onclick=()=>{const R=data(),pages=[];for(let i=0;i<Math.max(1,R.length);i+=15)pages.push(halaman(kopImg()+'<p class="jd">REKAP MONITORING KESISWAAN</p><p class="jd">'+esc($('#ksmA').value+' – '+$('#ksmB').value)+'</p>'+lwSpTabel(H,R.slice(i,i+15))+'<p class="small">Jumlah catatan siswa-hari, bukan persentase kehadiran.</p>'+(i+15>=R.length?ttdDua('Mengetahui,<br>Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek'),esc(cfg('kota')||'Tangerang')+', '+tglHariIni()+'<br>Wakasek Kesiswaan,',(wakaKes()||{}).nama,(wakaKes()||{}).nip):''),true));const Q=repeatRows();for(let i=0;i<Q.length;i+=15)pages.push(halaman(kopImg()+'<p class="jd">PEMANTAUAN KEHADIRAN BERULANG (INTERNAL)</p><p>'+esc($('#ksmA').value+' – '+$('#ksmB').value)+'</p>'+lwSpTabel(RH,Q.slice(i,i+15)),true));pratinjau('Monitoring Kesiswaan',pages);};
 }
@@ -76,9 +103,51 @@ function ksMplsForm(x,jenis){
 }
 function ksBina(el){
  if(!Array.isArray(S.d.ksBina)){el.innerHTML='<p class="note">Backend pembinaan belum tersedia.</p>';return;}
- const manage=has('Admin Sistem','Kesiswaan','Kurikulum'),w=!S.as&&(manage||has('Wali Kelas')),L=live('ksBina').filter(r=>r.tp===tpAktif()),H=['Kelas','Siswa','Kategori','Tanggal','Tindakan','Penanggung jawab','Target','Status','Hasil'],rows=L.map(x=>[x.kelas,sNama(x.siswaId),x.kategori,x.tanggal,x.tindakan,x.pj,x.target,x.status,x.hasil]);
- el.innerHTML='<p class="note small">Catat tindak lanjut umum (misalnya pemantauan kehadiran). Jangan menulis diagnosis, masalah keluarga, atau isi konseling rahasia. Catatan BK tetap di modul BK.</p><div class="btns">'+(w?'<button class="btn pri" id="ksbNew">+ Rencana pembinaan</button>':'')+'<button class="btn" id="ksbX">Excel</button><button class="btn" id="ksbP">Cetak F4</button></div><div class="scroll" style="margin-top:10px"><table><thead><tr>'+H.map(h=>'<th>'+esc(h)+'</th>').join('')+'<th>Aksi</th></tr></thead><tbody>'+(rows.map((r,i)=>'<tr>'+r.map(v=>'<td>'+esc(v??'')+'</td>').join('')+'<td>'+(w&&(manage||L[i].oleh===S.id)?'<button class="btn sm" data-ksb="'+i+'">Tindak</button>':'')+'</td></tr>').join('')||'<tr><td colspan="10">Belum ada catatan pembinaan.</td></tr>')+'</tbody></table></div>';
- $('#ksbNew')&&($('#ksbNew').onclick=()=>ksBinaForm(null));$$('[data-ksb]').forEach(b=>b.onclick=()=>ksBinaForm(L[Number(b.dataset.ksb)]));$('#ksbX').onclick=()=>ksXlsRekap('Pembinaan siswa - internal',H,rows);$('#ksbP').onclick=()=>ksCetakRekap('Pembinaan siswa - internal',H,rows);
+ if(BELUM.has(S.d.ksBina)){el.innerHTML='<p>Memuat pembinaan siswa…</p>';return;}
+ const manage=has('Admin Sistem','Kesiswaan','Kurikulum'),write=!S.as&&(manage||has('Wali Kelas'));
+ const today=todayISO(),names=new Map(live('siswa').map(s=>[s.id,s.nama]));
+ const items=live('ksBina').filter(x=>x.tp===tpAktif()).map(x=>({
+   ...x,nama:names.get(x.siswaId)||'(siswa terhapus)',
+   due:x.status==='Selesai'?'Selesai':!x.target?'Tanpa target':x.target<today?'Terlewat':x.target===today?'Hari ini':'Mendatang'
+ }));
+ const order=['Terlewat','Hari ini','Mendatang','Tanpa target','Selesai'];
+ items.sort((a,b)=>order.indexOf(a.due)-order.indexOf(b.due)||String(a.target).localeCompare(String(b.target))||sortKelas(a.kelas,b.kelas));
+ const fields=[['kelas','Kelas',uniq(items.map(x=>x.kelas)).sort(sortKelas)],['kategori','Kategori',KSB_KAT],
+   ['pj','Penanggung jawab',uniq(items.map(x=>x.pj)).sort()],['status','Status',KSB_ST],['due','Tenggat',order]];
+ const headers=['Kelas','Siswa','Kategori','Tanggal','Tindakan','Penanggung jawab','Target','Status','Hasil'];
+ const cells=x=>[x.kelas,x.nama,x.kategori,x.tanggal,x.tindakan,x.pj,x.target,x.status,x.hasil];
+ el.innerHTML=`<h3>Pembinaan siswa</h3><p class="note small">Catatan umum dapat dibaca lintas bidang. Jangan tulis isi konseling atau informasi keluarga pribadi. Status rujukan mengikuti pembinaan umum.</p>
+ <div class="btns"><label class="f">Nama siswa<input id="ksbFind" autocomplete="off"></label>
+ ${fields.map(([k,label,options])=>'<label class="f">'+label+'<select id="ksb-'+k+'">'+optHtml([['','Semua'],...options],'')+'</select></label>').join('')}
+ <button class="btn" id="ksbReset">Atur ulang</button></div>
+ <div id="ksbStats" aria-live="polite"></div>
+ <div class="btns">${write?'<button class="btn pri" id="ksbNew">+ Rencana pembinaan</button>':''}
+ <button class="btn" id="ksbX">Excel</button><button class="btn" id="ksbP">Cetak F4</button>
+ <button class="btn" id="ksbSum">Ringkasan per kelas tanpa nama</button></div>
+ <div class="scroll" id="ksbList" style="margin-top:10px;max-height:58vh"></div>`;
+ function draw(){
+   const q=normH($('#ksbFind').value);
+   const rows=items.filter(x=>normH(x.nama).includes(q)&&fields.every(([k])=>!$('#ksb-'+k).value||$('#ksb-'+k).value===x[k]));
+   const metrics=[['Rencana terbuka',x=>x.status!=='Selesai'],['Terlewat',x=>x.due==='Terlewat'],['Hari ini',x=>x.due==='Hari ini'],
+     ['Rujukan BK terbuka',x=>x.kategori==='Rujukan BK'&&x.status!=='Selesai'],['Selesai',x=>x.status==='Selesai']];
+   const counts=list=>metrics.map(([,f])=>list.filter(f).length);
+   const totals=counts(rows);
+   $('#ksbStats').innerHTML='<p>'+rows.length+' dari '+items.length+' catatan · '+new Set(rows.map(x=>x.siswaId)).size+' siswa</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px">'+metrics.map(([label],i)=>'<div class="stat"><b>'+totals[i]+'</b><span>'+label+'</span></div>').join('')+'</div>';
+   $('#ksbList').innerHTML=rows.length?'<table><thead><tr>'+['Aksi','Tenggat',...headers].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map((x,i)=>'<tr><td>'+(write&&(manage||x.oleh===S.id)?'<button class="btn sm" data-ksb="'+i+'">Tindak</button>':'—')+'</td><td><b>'+x.due+'</b></td>'+cells(x).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p>Tidak ada catatan yang cocok.</p>';
+   $$('[data-ksb]').forEach(b=>b.onclick=()=>ksBinaForm(rows[b.dataset.ksb]));
+   for(const id of ['ksbP','ksbX','ksbSum'])$('#'+id).disabled=!rows.length;
+   $('#ksbX').onclick=()=>ksXlsRekap('Pembinaan siswa - internal',headers,rows.map(cells));
+   $('#ksbP').onclick=()=>ksCetakRekap('Pembinaan siswa - internal',headers,rows.map(cells));
+   $('#ksbSum').onclick=()=>{
+     const grouped=uniq(rows.map(x=>x.kelas)).sort(sortKelas).map(k=>[k,...counts(rows.filter(x=>x.kelas===k))]);
+     ksCetakRekap('Pembinaan sesuai filter · '+today,['Kelas',...metrics.map(m=>m[0])],[...grouped,['Total',...totals]]);
+   };
+ }
+ if(write)$('#ksbNew').onclick=()=>ksBinaForm(null);
+ $('#ksbFind').oninput=draw;
+ fields.forEach(([k])=>$('#ksb-'+k).onchange=draw);
+ $('#ksbReset').onclick=()=>{fields.forEach(([k])=>$('#ksb-'+k).value='');$('#ksbFind').value='';draw();};
+ draw();
 }
 function ksBinaForm(x,sid='',student=null){
  const o=x||{id:uid('kbn'),siswaId:sid,tanggal:todayISO(),status:KSB_ST[0],versi:''},manage=has('Admin Sistem','Kesiswaan','Kurikulum'),SIS=student?[student]:siswaAktif().filter(s=>manage||kelasWali().includes(s.kelas)).sort((a,b)=>sortKelas(a.kelas,b.kelas)||urutNama(a,b));
