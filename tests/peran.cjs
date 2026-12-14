@@ -21,6 +21,7 @@ const PERAN = vm.runInContext('PERAN', ctx).slice(), TULIS = vm.runInContext('TU
 /* satu akun per peran (+ satu KS kedua untuk menyetujui peran sensitif) */
 const peg = PERAN.filter(r => r !== 'Admin Sistem').map(r => ({ nama: 'UJI ' + r.toUpperCase(), jenis: 'Guru', peran: r }));
 peg.push({ nama: 'UJI KS KEDUA', jenis: 'Guru', peran: 'Kepala Sekolah' });
+peg.push({ nama:'UJI BK KEDUA', jenis:'Guru', peran:'BK' });
 const sp = call(Object.assign({ action: 'simpanPegawai', pegawai: peg }, ADMIN)); assert.ok(sp.ok, sp.error);
 const pin = Object.fromEntries(sp.pin.map(x => [x.nama, x]));
 const pengajuan = call(Object.assign({ action: 'getAll', tabel: ['pengajuan'] }, ADMIN)).data.pengajuan.filter(q => q.status === 'Menunggu');
@@ -164,3 +165,78 @@ for(const j of ['SP 1','SP 2','SP 3']){
 }
 no(sarCall('BK','bkTerusanSimpan',{row:{...bd,id:'bkdfmtsaksi',jenis:'SP 1',siswaId:'ks-uji2',klarifikasiSah:true}}));
 console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa');
+
+// Simulasi Drive tanpa akses jaringan. Setelan bisa berubah setelah unggah.
+{
+  const owner={getEmail:()=> 'pemilik@example.invalid'};
+  const other={getEmail:()=> 'lain@example.invalid'};
+  const item=id=>({
+    getId:()=>id, getOwner:()=>owner, access:'PRIVATE', editors:[], viewers:[],
+    getSharingAccess(){return this.access;}, getEditors(){return this.editors;},
+    getViewers(){return this.viewers;}
+  });
+  const folder=item('folder-uji'), file=item('file-uji');
+  let parent=folder, reads=0, writes=0;
+  file.getParents=()=>{
+    let available=true;
+    return {hasNext:()=>available,next:()=>{available=false;return parent;}};
+  };
+  folder.createFile=blob=>{writes++;file.getBlob=()=>{reads++;return blob;};return file;};
+  ctx.DriveApp={Access:{PRIVATE:'PRIVATE'},createFolder:()=>folder,
+    getFolderById:id=>{assert.equal(id,folder.getId());return folder;},
+    getFileById:id=>{assert.equal(id,file.getId());return file;}};
+  Object.assign(ctx.Utilities,{base64Decode:s=>Buffer.from(s,'base64'),
+    base64Encode:b=>Buffer.from(b).toString('base64'),newBlob:b=>({getBytes:()=>b})});
+  const bukti={id:'bkbujites',kasusId:bkc.id,nama:'uji.pdf',judul:'Dokumen fiktif',
+    mime:'application/pdf',data:Buffer.from('%PDF-1.4 UJI').toString('base64')};
+  const upload=()=>sarCall('BK','bkBuktiUnggah',bukti);
+  const buka=role=>sarCall(role,'bkBuktiBuka',{id:bukti.id});
+  folder.access='LINK';
+  assert.match(upload().error,/tidak privat/);
+  assert.equal(writes,0);
+  folder.access='PRIVATE';
+  assert.equal(ok(upload()).row.fileId,undefined);
+  ok(upload());
+  assert.equal(writes,1);
+  assert.equal(ok(sarCall('BK','bkBerkasData')).bukti[0].fileId,undefined);
+  const kedua=(action,p={})=>call({...akun('BK KEDUA'),action,...p});
+  assert.equal(ok(kedua('bkBerkasData')).bukti.length,0);
+  no(kedua('bkBuktiBuka',{id:bukti.id}));
+  no(kedua('bkBuktiUnggah',bukti));
+  for(const role of ['Admin Sistem','Kepala Sekolah','TU','Wali Kelas'])no(buka(role));
+  for(const obj of [folder,file]){
+    for(const key of ['viewers','editors','access']){
+      const before=obj[key];
+      obj[key]=key==='access'?'LINK':[other];
+      assert.match(buka('BK').error,/tidak privat/);
+      obj[key]=before;
+    }
+  }
+  parent=item('lain');
+  assert.match(buka('BK').error,/di luar folder/);
+  assert.equal(reads,0);
+  parent=folder;
+  assert.equal(ok(buka('BK')).data,bukti.data);
+  assert.equal(reads,1);
+  console.log('BK: lampiran privat dan perubahan akses lulus di simulasi Drive');
+}
+
+{
+  const doc={...bd,id:'bkdujirevisi',jenis:'Laporan tindak lanjut',nomor:''};
+  const proses=(role,versi,status,review='Catatan fiktif')=>sarCall(role,'bkTerusanSimpan',
+    {row:{id:doc.id,versi:String(versi),status,review}});
+  const ks='Kepala Sekolah';
+  ok(sarCall('BK','bkTerusanSimpan',{row:doc}));
+  no(proses(ks,1,'Revisi',''));
+  no(proses('TU',1,'Disetujui'));
+  ok(proses(ks,1,'Revisi'));
+  no(proses(ks,1,'Disetujui'));
+  no(proses('BK',2,'Diteruskan'));
+  ok(sarCall('BK','bkTerusanSimpan',{row:{...doc,versi:'2',ringkasan:'Sudah direvisi'}}));
+  no(proses(ks,1,'Disetujui'));
+  ok(proses(ks,3,'Ditolak'));
+  no(proses('BK',4,'Diteruskan'));
+  no(proses(ks,4,'Disetujui'));
+  assert.ok(!ok(sarCall('TU','bkTerusanData')).rows.some(r=>r.id===doc.id));
+  console.log('BK: revisi, pengajuan ulang, versi lama dan penolakan lulus');
+}

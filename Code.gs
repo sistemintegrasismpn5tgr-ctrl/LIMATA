@@ -344,7 +344,15 @@ function handle_(p) {
       case 'bkBuktiBuka': {
         const x=baca_('bkBukti').find(r=>r.id===p.id&&r.hapus!=='1');if(!x)throw Error('Berkas tidak tersedia');
         bkKasusMilik_(x.kasusId,siapa);
-        const blob=dokCoba_(()=>{const f=drive_().getFileById(x.fileId);bkPrivatDrive_(f);return f.getBlob();});return out_({ok:true,nama:x.nama,mime:x.mime,data:Utilities.base64Encode(blob.getBytes())});
+        if(!bkPemilik_(x,siapa))throw Error('Berkas tidak tersedia');
+        const blob=dokCoba_(()=>{
+          const folder=bkFolderPrivat_(false),f=drive_().getFileById(x.fileId);
+          bkPrivatDrive_(f);
+          const parents=f.getParents();
+          if(!parents.hasNext()||parents.next().getId()!==folder.getId()||parents.hasNext())
+            throw Error('Berkas di luar folder privat BK.');
+          return f.getBlob();
+        });return out_({ok:true,nama:x.nama,mime:x.mime,data:Utilities.base64Encode(blob.getBytes())});
       }
       case 'bkTerusanData': {
         if(!bkTerusanAkses_(siapa))throw Error('Akses laporan BK ditolak');
@@ -1135,7 +1143,7 @@ function bkBuktiAman_(r){const o={...r};delete o.fileId;return o;}
 function bkBerkasData_(s){
  if(!s.peran.includes('BK'))throw Error('Hanya guru BK');
  const kasus=baca_('bkKasus').filter(r=>r.hapus!=='1'&&bkPemilik_(r,s)),ids=new Set(kasus.map(r=>r.id));
- return {kasus,tahap:baca_('bkTahap').filter(r=>r.hapus!=='1'&&ids.has(r.kasusId)),bukti:baca_('bkBukti').filter(r=>r.hapus!=='1'&&ids.has(r.kasusId)).map(bkBuktiAman_),program:baca_('bkProgram').filter(r=>r.hapus!=='1'&&bkPemilik_(r,s))};
+ return {kasus,tahap:baca_('bkTahap').filter(r=>r.hapus!=='1'&&ids.has(r.kasusId)),bukti:baca_('bkBukti').filter(r=>r.hapus!=='1'&&ids.has(r.kasusId)&&bkPemilik_(r,s)).map(bkBuktiAman_),program:baca_('bkProgram').filter(r=>r.hapus!=='1'&&bkPemilik_(r,s))};
 }
 function bkTanggal_(v,future=false){const t=String(v||'');if(!tanggalSah_(t)||!future&&t>waktu_().slice(0,10))throw Error('Tanggal tidak valid');return t;}
 function bkId_(v,prefix){const id=teks_(v,80);if(!new RegExp('^'+prefix+'[a-z0-9]+$','i').test(id))throw Error('ID tidak valid');return id;}
@@ -1161,10 +1169,11 @@ function bkTahapValidasi_(p,s){
 }
 function bkPrivatDrive_(obj){
  const owner=obj.getOwner(),email=owner&&owner.getEmail();
- if(!email||obj.getSharingAccess()!==drive_().Access.PRIVATE||obj.getEditors().concat(obj.getViewers()).some(u=>u.getEmail()!==email))throw Error('Folder/berkas BK tidak privat. Pemilik Drive harus memeriksa izin akses.');
+ if(!email||obj.getSharingAccess()!==drive_().Access.PRIVATE||obj.getEditors().concat(obj.getViewers()).some(u=>u.getEmail()!==email))throw Error('Folder/berkas BK tidak privat. Periksa setelan berbagi.');
 }
-function bkFolderPrivat_(){
+function bkFolderPrivat_(buat=true){
  const props=PropertiesService.getScriptProperties(),id=props.getProperty('bkFolderPrivat');let f;
+ if(!id&&!buat)throw Error('Folder privat BK belum dikonfigurasi.');
  if(id){f=drive_().getFolderById(id);}else{f=drive_().createFolder('LIMATA – BK Rahasia (akses pemilik)');bkPrivatDrive_(f);props.setProperty('bkFolderPrivat',f.getId());}
  bkPrivatDrive_(f);return f;
 }
