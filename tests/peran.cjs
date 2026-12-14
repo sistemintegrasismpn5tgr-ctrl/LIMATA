@@ -240,3 +240,15 @@ console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa'
   assert.ok(!ok(sarCall('TU','bkTerusanData')).rows.some(r=>r.id===doc.id));
   console.log('BK: revisi, pengajuan ulang, versi lama dan penolakan lulus');
 }
+
+{
+ const row={...bp,id:'kbnrujuk1',kategori:'Rujukan BK'};
+ no(sarCall('Guru','ksBinaSimpan',{row}));
+ ok(sarCall('Kesiswaan','ksBinaSimpan',{row}));
+ const tabel=['siswa','ksBina','anggota','rombel','presensi','tatib','prestasi','bk'];
+ const data=ok(sarCall('BK','getAll',{tabel})).data;
+ for(const key of tabel)assert.ok(Array.isArray(data[key]),key);
+ assert.ok(data.ksBina.some(r=>r.id===row.id));
+ assert.ok(!JSON.stringify(data).includes('KRONOLOGI RAHASIA UJI'));
+ console.log('Dashboard BK: rujukan umum dan akses data lulus');
+}

@@ -2715,7 +2715,7 @@ function ksMonitor(el){
 
 
 /* MPLS dan tindak lanjut pembinaan: satu panel tiap fungsi, bukan pencatatan rahasia BK. */
-const KSM_ST=['Direncanakan','Berjalan','Selesai'],KSB_ST=['Direncanakan','Dalam proses','Selesai'],KSB_KAT=['Kehadiran','Kedisiplinan','Belajar','Komunikasi orang tua','Pendampingan umum','Lainnya'];
+const KSM_ST=['Direncanakan','Berjalan','Selesai'],KSB_ST=['Direncanakan','Dalam proses','Selesai'],KSB_KAT=['Kehadiran','Kedisiplinan','Belajar','Komunikasi orang tua','Pendampingan umum','Rujukan BK','Lainnya'];
 const ksfInput=(id,label,v='',type='text')=>'<label class="f">'+label+'<input id="'+id+'" type="'+type+'" value="'+esc(v??'')+'"></label>';
 const ksfSel=(id,label,opts,v='')=>'<label class="f">'+label+'<select id="'+id+'">'+optHtml(['',...opts],v)+'</select></label>';
 const ksfArea=(id,label,v='')=>'<label class="f">'+label+'<textarea id="'+id+'" rows="3">'+esc(v)+'</textarea></label>';
@@ -2849,12 +2849,13 @@ VIEWS.bk = el => {
   el.innerHTML = `<div class="sheet"><span class="pill">Layanan BK · rahasia · TP ${esc(tpAktif())}</span>
    ${isi ? '' : '<p class="note small">Admin Sistem hanya melihat data pokok (tanggal, siswa, layanan, status) untuk membantu mencari dan merapikan. Isi catatan tidak dikirim ke akun ini.</p>'}
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0"><div class="stat"><b>${L.length}</b><span>layanan tahun ini</span></div><div class="stat"><b>${uniq(L.map(x => x.siswaId)).length}</b><span>siswa dilayani</span></div><div class="stat"><b>${L.filter(x => x.status !== 'Selesai').length}</b><span>belum selesai</span></div></div>
-   <div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Cari siswa / kelas<input id="bkQ" value="${esc(cari)}"></label>${w ? '<button class="btn pri" id="bkN" style="align-self:end">+ Catatan layanan</button><button class="btn" id="bkU" style="align-self:end">Surat panggilan orang tua</button><button class="btn pri" id="bkBerkas">Berkas kasus & program BK</button><a class="btn" href="#bk-terusan">Laporan administratif BK</a>' : ''}<button class="btn" id="bkR" style="align-self:end">Rekap layanan (tanpa isi)</button></div>
+   <div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Cari siswa / kelas<input id="bkQ" value="${esc(cari)}"></label>${w ? '<button class="btn pri" id="bkN" style="align-self:end">+ Catatan layanan</button><button class="btn" id="bkU" style="align-self:end">Surat panggilan orang tua</button><button class="btn pri" id="bkDash" style="align-self:end">Dashboard &amp; riwayat siswa</button><button class="btn pri" id="bkBerkas">Berkas kasus & program BK</button><a class="btn" href="#bk-terusan">Laporan administratif BK</a>' : ''}<button class="btn" id="bkR" style="align-self:end">Rekap layanan (tanpa isi)</button></div>
    <div class="scroll" style="max-height:60vh"><table><thead><tr><th>Tanggal</th><th>Siswa</th><th>Kelas</th><th>Layanan</th>${isi ? '<th>Permasalahan</th><th>Tindak lanjut</th>' : ''}<th>Status</th><th>Konselor</th><th></th></tr></thead><tbody>
    ${F.map(x => `<tr><td class="small">${tgl2(x.tanggal)}</td><td><b>${esc(sNama(x.siswaId))}</b></td><td>${esc(x.kelas)}</td><td>${esc(x.layanan)}</td>${isi ? `<td class="small" style="max-width:260px;white-space:pre-line">${esc(x.masalah)}</td><td class="small" style="max-width:220px;white-space:pre-line">${esc(x.tindak)}</td>` : ''}<td><span class="tag ${x.status === 'Selesai' ? 'ok' : x.status === 'Dirujuk' ? 'no' : 'wait'}">${esc(x.status || 'Proses')}</span></td><td class="small">${esc(userName(x.konselor) || x.konselor)}</td><td>${w ? `<button class="btn sm" data-e="${x.id}">Ubah</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="mut">Belum ada catatan.</td></tr>'}</tbody></table></div></div>`;
   $('#bkQ').onchange = e => { LS.set('bkQ', e.target.value.trim()); render(); };
   $('#bkR').onclick = bkRekap;
   if (!w) return;
+  $("#bkDash").onclick = bkDashboard;
   $('#bkN').onclick = () => bkForm(null); $('#bkU').onclick = bkSurat; $('#bkBerkas').onclick=()=>bkBerkasBuka();
   el.querySelectorAll('[data-e]').forEach(b => b.onclick = () => bkForm(bkTP().find(x => x.id === b.dataset.e)));
 };
@@ -3028,6 +3029,138 @@ function bkdDetail(x,el){
   if((review||receive)&&!bkcVal('bdNote').trim()){ $('#bdNote').focus();throw Error('Isi catatan tindakan terlebih dahulu.'); }
   const row={id:x.id,versi:x.versi,status:bkcVal('bdNext'),review:$('#bdNote')?.value||'',hasilTerima:$('#bdNote')?.value||'',ttdRef:$('#bdTtd')?.value||''};await bkcFetch('bkTerusanSimpan',{row});close();toast('Tindakan tersimpan',true);bkdLoad(el);}catch(e){toast(e.message);b.disabled=false;}});
  });
+}
+
+/* Dashboard BK. Data kasus hanya hidup selama dialog terbuka. */
+async function bkDashboard(){
+  if(!bkcOwn())return;
+  const owner=S.id, today=todayISO(), tp=tpAktif();
+  const tabel=['siswa','ksBina','anggota','rombel','presensi','tatib','prestasi','bk'];
+  let d, snapshot;
+  try {
+    [d,snapshot]=await Promise.all([bkcFetch('bkBerkasData'),bkcFetch('getAll',{tabel})]);
+    if(tabel.some(k=>!Array.isArray(snapshot.data?.[k])))throw Error('Data riwayat belum lengkap. Periksa versi server.');
+  } catch(e){toast(e.message);return;}
+  if(!bkcOwn()||owner!==S.id||!$('#bkDash'))return;
+  const records=k=>snapshot.data[k].filter(x=>x.hapus!=='1');
+  const cases=d.kasus.filter(c=>c.konselor===owner), active=cases.filter(c=>c.status!=='Selesai');
+  const programs=d.program.filter(p=>p.konselor===owner), year=programs.filter(p=>p.tp===tp);
+  const students=records('siswa').sort((a,b)=>sortKelas(a.kelas,b.kelas)||urutNama(a,b));
+  const byId=new Map(students.map(s=>[s.id,s]));
+  const stages=new Map();
+  for(const t of d.tahap){
+    if(!stages.has(t.kasusId))stages.set(t.kasusId,[]);
+    stages.get(t.kasusId).push(t);
+  }
+  const agenda=[];
+  for(const c of active){
+    const last=(stages.get(c.id)||[]).reduce((a,t)=>!a||a.tanggal<=t.tanggal?t:a,null);
+    if(last?.target)agenda.push({date:last.target,label:'Tindak lanjut · '+c.judul,open:()=>bkcDetail(c.id)});
+  }
+  for(const p of programs){
+    if(p.status==='Selesai'||['Program tahunan','Program semester'].includes(p.jenis))continue;
+    agenda.push({date:p.tanggal,label:p.jenis+' · '+p.judul,open:()=>bkcProgramForm(p)});
+  }
+  const refs=records('ksBina').filter(r=>r.kategori==='Rujukan BK'&&r.status!=='Selesai');
+  for(const r of refs){
+    const s=byId.get(r.siswaId);
+    agenda.push({date:r.target||'',label:'Rujukan BK · '+(s?s.nama+' · '+r.kelas:'Siswa tidak tersedia'),sid:s?.id});
+  }
+  agenda.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
+  const done=year.filter(p=>p.status==='Selesai').length;
+  const cards=[[active.length,'Kasus aktif'],[refs.length,'Rujukan terbuka'],[agenda.filter(a=>a.date&&a.date<today).length,'Tanggal terlewat'],[done+' / '+year.length,'Program selesai · '+tp]];
+  dialog(`<h2 data-wide>Dashboard BK</h2>
+    <p class="small mut">Kasus dan agenda pribadi lintas tahun · Rujukan umum sekolah</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">
+    ${cards.map(([n,l])=>'<div class="stat"><b>'+esc(n)+'</b><span>'+esc(l)+'</span></div>').join('')}</div>
+    <h3>Riwayat pembinaan siswa</h3>
+    <label class="f">Cari nama, NIS atau kelas<input id="bhQ" autocomplete="off"></label>
+    <label class="f">Pilih siswa<select id="bhS"></select></label>
+    <div id="bhHistory"></div>
+    <h3>Agenda dan rujukan</h3>
+    <p class="small mut">Target tahap terakhir dan tanggal kegiatan yang belum selesai. Status rujukan diperbarui di Pembinaan siswa.</p>
+    <div class="scroll" style="max-height:32vh">${agenda.map((a,i)=>`<p><b>${esc(a.date||'Tanpa target')}${!a.date?'':a.date<today?' · Terlewat':a.date===today?' · Hari ini':''}</b>
+      <button class="btn sm" data-agenda="${i}" ${a.open||a.sid?'':'disabled'}>${esc(a.label)}</button></p>`).join('')||'<p>Tidak ada agenda tertunda.</p>'}</div>
+    <h3>Rekap konselor tanpa nama siswa</h3>
+    <label class="f">Bulan acuan<input id="bhMonth" type="month" value="${today.slice(0,7)}"></label>
+    <div class="btns"><button class="btn" id="bhMonthly">Rekap bulanan</button>
+    <button class="btn" id="bhSemester">Rekap semester bulan tersebut</button></div>
+    <div class="btns"><button class="btn" id="bhCases">Semua kasus</button><button class="btn" id="bhPlan">Program & jadwal</button>
+    <button class="btn pri" id="bhClose">Tutup</button></div>`,close=>{
+    const valid=()=>bkcOwn()&&S.id===owner;
+    const select=$('#bhS'),history=$('#bhHistory');
+    function search(){
+      const q=normH($('#bhQ').value);
+      history.innerHTML='';
+      select.innerHTML=optHtml([['','Pilih siswa'],...students.filter(s=>normH([s.nama,s.nis,s.kelas].join(' ')).includes(q))
+        .map(s=>[s.id,[s.nama,s.kelas,s.nis].filter(Boolean).join(' · ')])],'');
+    }
+    function show(){
+      if(!valid())return close();
+      const s=byId.get(select.value);
+      history.innerHTML=s?bkHistory(s,cases,stages,records):'';
+      history.querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>{
+        close();if(valid())bkcDetail(b.dataset.case);
+      });
+    }
+    $('#bhQ').oninput=search;select.onchange=show;search();
+    $$('[data-agenda]').forEach(b=>b.onclick=()=>{
+      if(!valid())return close();
+      const a=agenda[b.dataset.agenda];
+      if(a.open){close();a.open();return;}
+      $('#bhQ').value='';search();select.value=a.sid;show();select.focus();
+    });
+    function report(semester){
+      if(!valid())return close();
+      const month=$('#bhMonth').value;
+      if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return toast('Pilih bulan acuan.');
+      const second=month.slice(5)>'06',yr=month.slice(0,4);
+      const from=semester?yr+(second?'-07':'-01'):month;
+      const to=semester?yr+(second?'-12':'-06'):month;
+      const within=x=>{const m=String(x.tanggal).slice(0,7);return m>=from&&m<=to;};
+      const tasks=programs.filter(within),steps=cases.flatMap(c=>stages.get(c.id)||[]).filter(within);
+      const rows=[['Kasus baru',cases.filter(within).length],['Catatan layanan',records('bk').filter(within).length],
+        ['Tahap penanganan',steps.length],['Pertemuan orang tua',steps.filter(t=>t.jenis==='Pertemuan orang tua').length],
+        ['Home visit',steps.filter(t=>t.jenis==='Home visit').length],['Program dan jadwal',tasks.length],
+        ['Program dan jadwal selesai',tasks.filter(t=>t.status==='Selesai').length],
+        ['Selesai dengan hasil tercatat',tasks.filter(t=>t.status==='Selesai'&&String(t.hasil||'').trim()).length]];
+      close();
+      bkcPrint('Rekap BK · '+(semester?from+' sampai '+to:month),['Indikator','Jumlah'],rows,
+        'Program dihitung menurut tanggal mulai dan status saat ini. Pertemuan orang tua dan home visit termasuk dalam tahap penanganan.');
+    }
+    $('#bhMonthly').onclick=()=>report(false);
+    $('#bhSemester').onclick=()=>report(true);
+    $('#bhCases').onclick=()=>{close();bkBerkasBuka();};
+    $('#bhPlan').onclick=()=>{close();bkBerkasBuka('program');};
+    $('#bhClose').onclick=close;
+  });
+}
+
+function bkHistory(s,cases,stages,records){
+  const rows=t=>records(t).filter(x=>x.siswaId===s.id);
+  const events=[],add=(x,label,detail,id)=>events.push({date:x.tanggal,label,detail:detail.filter(Boolean).join(' · '),id});
+  const classes=new Map(records('rombel').map(r=>[r.id,r.nama]));
+  const past=rows('anggota').sort((a,b)=>String(b.tp).localeCompare(a.tp))
+    .map(a=>[a.tp,classes.get(a.rombelId)].filter(Boolean).join(' '));
+  const attendance=rows('presensi'),counts=ST_SIS.map(([code,name])=>name+' '+attendance.filter(x=>x.status===code).length);
+  for(const x of attendance)add(x,'Presensi',[ST_SIS.find(r=>r[0]===x.status)?.[1]||x.status,x.kelas]);
+  for(const x of rows('tatib').filter(tbOk))add(x,'Tata tertib terverifikasi',[x.jenis,x.kelas]);
+  for(const x of rows('prestasi').filter(tbOk))add(x,'Prestasi terverifikasi',[x.lomba,x.juara,x.tingkat]);
+  for(const x of rows('ksBina'))add(x,x.kategori,[x.tindakan,x.pj,x.status,x.hasil]);
+  for(const x of rows('bk'))add(x,x.layanan,[x.tindak,x.status]);
+  for(const c of cases){
+    const member=bkcSiswa(c).find(m=>m.id===s.id);
+    if(!member)continue;
+    add(c,c.kategori,[member.peran,c.status],c.id);
+    for(const t of stages.get(c.id)||[])add(t,t.jenis,[t.hasil,t.target&&'Target '+t.target],c.id);
+  }
+  events.sort((a,b)=>String(b.date).localeCompare(a.date));
+  return `<h3>${esc(s.nama)} · ${esc(s.kelas)}</h3>
+    <p>${esc(past.join(' • ')||'Riwayat kelas belum tersedia')}</p>
+    <p class="note small">Presensi tercatat lintas tahun · ${esc(counts.join(' · '))}</p>
+    <p class="small">Riwayat terbaru lebih dulu. Tahap kasus bersama berlaku untuk berkas secara keseluruhan.</p>
+    <div class="scroll" style="max-height:38vh;overflow-wrap:anywhere">${events.map(e=>`<p><b>${esc(e.date)} · ${esc(e.label)}</b><br>${esc(e.detail)}
+    ${e.id?'<button class="btn sm" data-case="'+esc(e.id)+'">Buka kasus</button>':''}</p>`).join('')||'<p>Belum ada riwayat.</p>'}</div>`;
 }
 /* ===== SARPRAS, LAB IPA, LAB KOMPUTER, PERPUSTAKAAN ===== */
 const UNIT = [['Sarpras', 'Sarana prasarana'], ['Lab IPA', 'Laboratorium IPA'], ['Lab Komputer', 'Laboratorium Komputer'], ['Perpustakaan', 'Perpustakaan']];

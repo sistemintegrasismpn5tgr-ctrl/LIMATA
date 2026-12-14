@@ -1107,7 +1107,7 @@ function ksMplsValidasi_(p){
  }
  return {id,tp,jenis,judul,tanggal:jenis==='Kegiatan'?tanggal:'',jam:jenis==='Kegiatan'?jam:'',lokasi,pj,anggota:JSON.stringify(ids),status,hasil,versi:String(old?Number(old.versi)+1:1),hapus:''};
 }
-const KS_BINA_KAT_=['Kehadiran','Kedisiplinan','Belajar','Komunikasi orang tua','Pendampingan umum','Lainnya'];
+const KS_BINA_KAT_=['Kehadiran','Kedisiplinan','Belajar','Komunikasi orang tua','Pendampingan umum','Rujukan BK','Lainnya'];
 const KS_BINA_ST_=['Direncanakan','Dalam proses','Selesai'];
 function ksBinaAkses_(r,s,tulis){
  const roles=s.peran||[];
