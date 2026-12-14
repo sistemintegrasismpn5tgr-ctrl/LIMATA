@@ -18,3 +18,12 @@ Pilih **Cetak siswa** atau **Cetak satu kelas**. Periksa pratinjau dan tanggal r
 ## Uji sebelum rilis
 
 Gunakan Code.gs dan index.html dari revisi yang sama pada deployment uji. Periksa tabel raporSemester, pembatasan kelas, edit serentak dan cetak fisik. Gunakan berkas uji tanpa identitas asli. Untuk tes lokal siapkan Python Playwright, Chromium, PyMuPDF dan variabel XLSX_JS berisi lokasi berkas xlsx.full.min.js versi yang dimuat aplikasi. Jalankan sh build.sh, node tests/peran.cjs dan python tests/rapor.py.
+
+## Pemeriksaan sebelum cetak
+
+- Indikator kelengkapan menghitung siswa dengan nilai dan capaian terisi untuk setiap mapel di editor. Nilai 0 sah. Periksa juga tanggal, identitas, catatan dan penanda tangan secara terpisah.
+- Gunakan **Sebelumnya**, **Berikutnya** atau **Cari yang belum lengkap** untuk berpindah siswa. Isian yang belum disimpan tetap tersedia selama mengedit kelas yang sama.
+- **Urungkan impor** mengembalikan seluruh isian siswa yang terkena impor terakhir, termasuk membatalkan edit lanjutan pada siswa tersebut. Edit siswa lain dan identitas kelas tetap dipertahankan. Fitur ini hanya berlaku sebelum penyimpanan ke server.
+- Bila pemeriksaan impor menunjukkan alamat sel bermasalah, buka Excel, perbaiki rumus dan hitung ulang, lalu simpan dan impor lagi.
+- Jika peringatan meninggalkan halaman muncul, pilih batal untuk kembali menyimpan. Pengingat tutup tab bergantung pada browser. Simpan secara berkala karena editor tidak menyimpan salinan otomatis di perangkat.
+- Jumlah mapel di halaman pertama mengikuti ruang tersedia. Jika semua mapel muat, kokurikuler mulai di halaman kedua. Periksa kembali hasil pratinjau pada perangkat cetak.

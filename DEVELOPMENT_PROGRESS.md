@@ -185,3 +185,7 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Nilai & Leger → Rapor semester. Modul src/rapor.js, panduan docs/rapor.md. Tabel baru raporSemester dengan akses per rombel dan pemeriksaan versi. Identitas dan nilai asli siswa tidak disertakan dalam repositori.
 - Impor Excel dengan lembar dan kolom yang dapat dipetakan, pratinjau sel, edit per murid, unduh leger, cetak F4 satu siswa atau satu kelas. Pengujian memakai data fiktif.
 - Verifikasi tersisa sebelum rilis adalah deployment uji Apps Script, format Excel asli sekolah dan hasil printer fisik.
+
+## Penyempurnaan Rapor Semester setelah f8f3faf
+- Indikator kelengkapan nilai dan capaian, navigasi siswa, urungkan impor sebelum simpan, pemeriksaan sel Excel bermasalah dan peringatan saat berpindah menu. Cetak F4 menyesuaikan jumlah baris dengan panjang capaian. Panduan di docs/rapor.md.
+- Lulus sh build.sh, node tests/regression.cjs, node tests/peran.cjs, python tests/rapor.py (32 siswa sintetis, 64 halaman, termasuk uji terpisah untuk capaian panjang), python tests/wali.py. Belum diterapkan ke produksi. Uji deployment, leger asli dan printer sekolah masih terbuka.

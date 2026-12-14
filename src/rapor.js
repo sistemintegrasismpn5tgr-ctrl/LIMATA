@@ -60,6 +60,12 @@ function rsParse(sheet,students,records,subjects,options={}){
    const ids=['nisn','nis'].filter(k=>get(k));
    if(!ids.length&&!get('nama')&&!row.some(v=>String(v).trim()))return;
    try{
+     const offset=XLSX.utils.decode_range(sheet['!ref']).s;
+     for(let i=0;i<fields.length;i++){
+       if(!fields[i]&&!Object.values(cols).includes(i))continue;
+       const addr=XLSX.utils.encode_cell({r:offset.r+line-1,c:offset.c+i}),cell=sheet[addr];
+       if(cell&&(cell.t==='e'||cell.f&&cell.v==null))throw Error('Periksa sel '+addr+'. Perbaiki rumus dan simpan ulang di Excel.');
+     }
      let matches=students;
      for(const k of ids)matches=matches.filter(s=>s[k]&&String(s[k]).replace(/^0+/,'')===get(k).replace(/^0+/,''));
      if(get('nama'))matches=matches.filter(s=>normH(s.nama)===normH(get('nama')));
@@ -89,6 +95,14 @@ function rsParse(sheet,students,records,subjects,options={}){
  return {changes,errors,ignored};
 }
 
+function rsPending(){
+ return !!document.querySelector('#rsPanel[data-dirty="1"]')&&!!S.d&&!S.as;
+}
+function rsLeave(){
+ if(!rsPending())return true;
+ if($('#rsEdit')?.disabled){toast('Tunggu penyimpanan rapor selesai.');return false;}
+ return confirm('Perubahan rapor belum disimpan. Tinggalkan halaman dan buang perubahan?');
+}
 function rsView(el){
  const wide=has('Kurikulum','Admin Sistem'),classes=rombelTP().filter(r=>wide||has('Kepala Sekolah')||r.waliId===S.id);
  if(!classes.length){el.textContent='Belum ada kelas yang dapat dibuka.';return;}
@@ -101,7 +115,7 @@ function rsView(el){
    if(dirty&&!confirm('Muat ulang dan lepaskan perubahan yang belum disimpan?')){$('#rsClass').value=rid;return;}
    const cls=classes.find(c=>c.id===$('#rsClass').value);
    const seq=++generation;
-   dirty=false;panel.textContent='';
+   dirty=false;delete panel.dataset.dirty;panel.textContent='';
    if(!cls)return;
    rid=cls.id;
    const period={rid,tp:tpAktif(),sem:semAktif()},write=wide||has('Wali Kelas')&&cls.waliId===owner;
@@ -118,21 +132,51 @@ function rsView(el){
      const subjects=live('mapel').filter(m=>tugasAktif().some(t=>t.rombelId===rid&&t.mapelId===m.id));
      const list=subjects.length?subjects.map(m=>m.nama):rsDefault;
      const records=new Map(students.map(s=>[s.id,saved.get(s.id)||{mapel:list.map(nama=>({nama,nilai:'',capaian:''})),eks:[{nama:'',ket:''},{nama:'',ket:''}],koku:'',catatan:'',tanggapan:'',sakit:'',izin:'',alpa:''}]));
-     let version=res.version,busy=false;
+     let version=res.version,busy=false,undo=null;
      const modified=new Set(),prefix='Rapor '+cls.nama+' · '+period.sem;
-     panel.innerHTML=`<p class="note small">Rapor F4 · ${students.length} siswa. Perubahan hanya untuk rapor semester. Simpan sebelum berpindah menu. ${subjects.length?'':'Daftar mapel awal mengikuti contoh 7E. Periksa dan sesuaikan.'}</p>
+     panel.innerHTML=`<p class="note small">Rapor F4 · ${students.length} siswa. Perubahan hanya untuk rapor semester. Simpan sebelum berpindah menu. Sel kosong pada Excel tidak menimpa isian. ${subjects.length?'':'Daftar mapel awal mengikuti contoh 7E. Periksa dan sesuaikan.'}</p>
        <div class="btns"><button class="btn" id="rsExcel">Unduh leger kelas (.xlsx)</button>
-       ${write?'<label class="f">Impor leger Excel<input id="rsFile" type="file" accept=".xls,.xlsx"></label><button class="btn pri" id="rsSave" disabled>Simpan perubahan</button>':''}</div>
+       ${write?'<label class="f">Impor leger Excel<input id="rsFile" type="file" accept=".xls,.xlsx"></label><button class="btn pri" id="rsSave" disabled>Simpan perubahan</button><button class="btn" id="rsUndo" disabled>Urungkan impor</button>':''}</div>
        <p id="rsStatus" role="status"></p>
        <details><summary>Identitas sekolah dan tanda tangan</summary><fieldset id="rsMeta" class="grid2" style="min-width:0;border:0" ${write?'':'disabled'}>${Object.entries(rsMeta).map(([k,l])=>ksfInput('rsm'+k,l,meta[k],k==='tanggal'?'date':'text')).join('')}</fieldset></details>
        <div class="btns">${ksfSel('rsStudent','Murid',students.map(s=>[s.id,s.nama+' · '+(s.nis||s.nisn||'')]),students[0].id)}
        <button class="btn" id="rsOne">Cetak siswa</button><button class="btn" id="rsAll">Cetak satu kelas</button></div>
+       <div class="btns"><button class="btn sm" id="rsPrev">← Sebelumnya</button><button class="btn sm" id="rsNext">Berikutnya →</button>
+       <button class="btn sm" id="rsGap">Cari yang belum lengkap</button></div>
+       <p class="note small" id="rsProgress" role="status"></p>
        <fieldset style="min-width:0;border:0;padding:0" id="rsEdit" ${write?'':'disabled'}></fieldset>`;
      $('#rsStudent').options[0].remove();
      const status=$('#rsStatus'),editor=$('#rsEdit'),current=()=>$('#rsStudent').value;
+     function issues(r){
+       const missing=[];
+       for(const m of r.mapel){
+         if(!m.nama.trim())missing.push('Nama mapel kosong');
+         if(!String(m.nilai).trim())missing.push('Nilai '+m.nama);
+         else try{rsNum(m.nilai);}catch(e){missing.push('Nilai tidak valid '+m.nama);}
+         if(!m.capaian.trim())missing.push('Capaian '+m.nama);
+       }
+       return missing;
+     }
+     const selector=$('#rsStudent');
+     function progress(){
+       const i=selector.selectedIndex,gaps=issues(records.get(current()));
+       const count=students.filter(s=>issues(records.get(s.id)).length===0).length;
+       $('#rsProgress').textContent='Nilai dan capaian lengkap untuk '+count+' dari '+students.length+' siswa. '+
+         (gaps.length?'Periksa '+gaps.slice(0,3).join(', ')+(gaps.length>3?' dan '+(gaps.length-3)+' lainnya.':'.'):'Nilai dan capaian siswa ini lengkap.');
+       $('#rsPrev').disabled=i===0;$('#rsNext').disabled=i===students.length-1;
+       $('#rsGap').disabled=count===students.length;
+     }
+     function step(delta,gap=false){
+       if(busy)return;
+       for(let i=1;i<=students.length;i++){
+         const n=(selector.selectedIndex+delta*i+students.length)%students.length;
+         if(!gap||issues(records.get(students[n].id)).length){selector.selectedIndex=n;edit();return;}
+       }
+     }
+     $('#rsPrev').onclick=()=>step(-1);$('#rsNext').onclick=()=>step(1);$('#rsGap').onclick=()=>step(1,true);
      function mark(sid){
        if(sid)modified.add(sid);
-       dirty=true;$('#rsSave').disabled=false;
+       dirty=true;panel.dataset.dirty='1';$('#rsSave').disabled=false;progress();
        status.textContent='Belum disimpan · '+modified.size+' siswa berubah. Cetak memakai isi terbaru.';
      }
      function edit(){
@@ -143,7 +187,7 @@ function rsView(el){
          '<h3>Ekstrakurikuler</h3>'+r.eks.map((x,i)=>'<div class="grid2">'+ksfInput('re'+i,'Ekskul '+(i+1),x.nama)+ksfInput('rk'+i,'Keterangan',x.ket)+'</div>').join('')+
          '<button class="btn sm" id="rsEks">+ Ekskul</button><div class="btns">'+['sakit','izin','alpa'].map(k=>ksfInput('rs-'+k,rsExtra[k]+' (hari)',r[k],'number')).join('')+'</div>'+
          ['catatan','tanggapan'].map(k=>ksfArea('rs-'+k,rsExtra[k],r[k])).join('');
-       if(!write)return;
+       progress();if(!write)return;
        function bind(node,obj,k){node.oninput=()=>{obj[k]=node.value;mark(sid);};}
        editor.querySelectorAll('tbody tr').forEach((tr,i)=>{
          tr.querySelectorAll('input,textarea').forEach((n,j)=>bind(n,r.mapel[i],['nama','nilai','capaian'][j]));
@@ -179,6 +223,19 @@ function rsView(el){
      $('#rsAll').onclick=()=>print(students);
      if(!write)return;
      for(const k of Object.keys(rsMeta))$('#rsm'+k).oninput=e=>{meta[k]=e.target.value;mark();};
+     $('#rsUndo').onclick=()=>{
+       if(!undo||busy||!confirm('Kembalikan isian siswa yang terkena impor terakhir? Edit setelah impor untuk siswa tersebut juga akan dibatalkan.'))return;
+       for(const [sid,old] of undo.rows){
+         records.set(sid,old);
+         if(!undo.changed.has(sid))modified.delete(sid);
+       }
+       dirty=modified.size>0||JSON.stringify(meta)!==initialMeta;
+       panel.dataset.dirty=dirty?'1':'0';
+       $('#rsSave').disabled=!dirty;$('#rsUndo').disabled=true;
+       status.textContent='Impor dibatalkan.'+(dirty?' Masih ada perubahan yang belum disimpan.':'');
+       undo=null;edit();
+     };
+     let initialMeta=JSON.stringify(meta);
      $('#rsSave').onclick=async()=>{
        if(busy||!valid())return;
        busy=true;
@@ -189,7 +246,8 @@ function rsView(el){
          const rows=[...modified].map(sid=>({sid,data:records.get(sid)}));
          const result=await api('raporSimpan',{...period,meta,rows,version});
          if(!result.ok)throw Error(result.error);
-         version=result.version;modified.clear();dirty=false;status.textContent='Rapor tersimpan di server.';
+         version=result.version;modified.clear();dirty=false;delete panel.dataset.dirty;
+         initialMeta=JSON.stringify(meta);undo=null;if(valid())$('#rsUndo').disabled=true;status.textContent='Rapor tersimpan di server.';
        }catch(e){status.textContent='Belum tersimpan. '+e.message;}
        finally{busy=false;controls.forEach(n=>n.disabled=false);if(valid())$('#rsSave').disabled=!dirty;}
      };
@@ -219,7 +277,10 @@ function rsView(el){
                btn.disabled=!!errors.length||!changes.length;
                btn.onclick=()=>{
                  if(!valid()||busy||seq!==generation)return;
-                 for(const x of changes){records.set(x.s.id,x.data);mark(x.s.id);}
+                 undo={rows:changes.map(x=>[x.s.id,records.get(x.s.id)]),changed:new Set(modified)};
+                 $('#rsUndo').disabled=false;
+                 for(const x of changes){records.set(x.s.id,x.data);modified.add(x.s.id);}
+                 mark();
                  $('#rsStudent').value=changes[0].s.id;edit();close();
                };
              }catch(err){box.textContent=err.message;}
@@ -286,7 +347,6 @@ function rsPages(s,r,m,kelas,{tp,sem}){
  try{
    next();
    r.mapel.forEach((m,i)=>{
-     if(i===10&&pageList.length===1)next();
      row(m,i);
      if(over()){
        table.lastChild.remove();if(!table.rows.length)table.parentNode.remove();
@@ -294,6 +354,7 @@ function rsPages(s,r,m,kelas,{tp,sem}){
        if(over())throw Error('Capaian terlalu panjang untuk F4: '+s.nama+' · '+m.nama);
      }
    });
+   if(pageList.length===1)next();
    add(box('Kokurikuler',r.koku,25));
    for(let i=0;i<r.eks.length;i+=2){
      add('<table><colgroup><col style="width:8mm"><col style="width:50mm"><col></colgroup><tr><th>No</th><th>Ekstrakurikuler</th><th>Keterangan</th></tr>'+r.eks.slice(i,i+2).map((x,j)=>'<tr><td>'+(i+j+1)+'</td><td>'+esc(x.nama)+'</td><td>'+esc(x.ket)+'</td></tr>').join('')+'</table>');

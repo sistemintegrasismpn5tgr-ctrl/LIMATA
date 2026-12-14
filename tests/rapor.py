@@ -19,7 +19,25 @@ window.go=()=>{
    throw Error(a)
  };
  rsView(el);
+ window.testGuard=()=>{
+   const old=window.confirm;
+   window.confirm=()=>false;
+   const blocked=rsPending()&&!rsLeave();
+   if(blocked){
+     cur='nilai';
+     history.replaceState(null,'','#beranda');
+     render();
+     if(location.hash!=='#nilai')throw Error('Perubahan tidak dilindungi');
+   }
+   window.confirm=old;return blocked;
+ };
  window.print=()=>{};
+};
+window.badExcel=()=>{
+ const sheet=XLSX.utils.aoa_to_sheet([['Nama','Nilai IPA'],['Murid','']]);
+ sheet.B2={t:'e',v:7,f:'1/0'};
+ const result=rsParse(sheet,[{id:'a',nama:'Murid'}],new Map([['a',{mapel:[]}]]),[]);
+ return result.errors.join(' ');
 };
 window.file=(bad=false)=>{
  const rows=[['No','NISN','Nama',...rsDefault.flatMap(n=>['Nilai '+n,'Capaian '+n]),'Sakit']];
@@ -33,12 +51,13 @@ html=(root/'index.html').read_text().replace('}</script>',hook+'}</script>')
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('chromium'))
     page=browser.new_page()
-    page.set_default_timeout(4500)
+    page.set_default_timeout(15000)
     page.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url==url else r.fulfill(path=lib,content_type='text/javascript') if r.request.url.endswith('xlsx.full.min.js') else r.abort())
     page.on('pageerror',lambda e:print(e))
     page.on('dialog',lambda d:d.accept())
     page.goto(url)
     page.evaluate('go()')
+    assert 'B2' in page.evaluate('badExcel()')
     q=page.locator
     for bad in (True,False):
         q('#rsFile').set_input_files(dict(name='kelas.xlsx',mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer=base64.b64decode(page.evaluate('file',bad))))
@@ -54,12 +73,30 @@ with sync_playwright() as pw:
     q('#rsApply').click()
     n=q('[aria-label="Nilai 1"]')
     expect(n).to_have_value('0')
+    expect(q('#rsProgress')).to_contain_text('32 dari 32')
+    assert page.evaluate('testGuard()')
+    q('#rsUndo').click()
+    expect(n).to_have_value('')
+    expect(q('#rsSave')).to_be_disabled()
+    expect(q('#rsProgress')).to_contain_text('0 dari 32')
+    q('#rsFile').set_input_files(dict(name='ulang.xlsx',mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer=base64.b64decode(page.evaluate('file',False))))
+    q('#rsApply').click()
+    q('#rsNext').click()
+    n.fill('')
+    expect(q('#rsProgress')).to_contain_text('31 dari 32')
+    q('#rsPrev').click()
+    q('#rsGap').click()
+    expect(n).to_have_value('')
+    n.fill('0')
+    q('#rsPrev').click()
     n.fill('97')
     q('#rs-catatan').fill('Pertahankan semangat belajar.')
     q('#rsPanel summary').click()
     q('#rsmtanggal').fill('2026-12-18')
     q('#rsSave').click()
     expect(q('#rsStatus')).to_contain_text('tersimpan')
+    expect(q('#rsUndo')).to_be_disabled()
+    assert not page.evaluate('testGuard()')
     q('#rsLoad').click()
     expect(n).to_have_value('97')
     with page.expect_download() as download:
@@ -69,7 +106,17 @@ with sync_playwright() as pw:
     q('#rsCancel').click()
     q('#rsOne').click()
     expect(q('#pv .rsPaper')).to_have_count(2)
+    expect(q('#pv .rsPaper').first).to_contain_text('Koding dan Kecerdasan')
+    expect(q('#pv .rsPaper').last).to_contain_text('Kokurikuler')
     q('#pvC').click()
+    last=q('[aria-label="Capaian 11"]')
+    initial=last.input_value()
+    last.fill('Materi fiktif. '*140)
+    q('#rsOne').click()
+    expect(q('#pv .rsPaper').first).not_to_contain_text('Koding dan Kecerdasan')
+    expect(q('#pv .rsPaper').nth(1)).to_contain_text('Koding dan Kecerdasan')
+    q('#pvC').click()
+    last.fill(initial)
     q('#rsAll').click()
     expect(q('#pv .rsPaper')).to_have_count(64)
     q('#pvP').evaluate('b=>b.click()')

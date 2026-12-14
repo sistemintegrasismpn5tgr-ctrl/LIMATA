@@ -75,7 +75,7 @@ async function flush() {
 }
 function setSync(st) { const el = $('#sync'), n = pending(); if (!el) return; if (st === 'busy') { el.className = 'sync busy'; el.textContent = 'Menyimpan…'; } else if (st === 'err' || (n && !navigator.onLine)) { el.className = 'sync err'; el.textContent = `Belum terkirim (${n}) · akan dicoba lagi`; } else if (n) { el.className = 'sync busy'; el.textContent = `Menunggu kirim (${n})`; } else { el.className = 'sync'; el.textContent = 'Tersimpan ✓'; } }
 window.addEventListener('online', () => scheduleFlush(200));
-window.addEventListener('beforeunload', e => { if (pending()) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (pending()||rsPending()) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ===== Urungkan, notifikasi, dialog ===== */
 const UNDO = [];
@@ -147,7 +147,7 @@ $('#fLogin').onsubmit = async e => {
 };
 $('#osisMasuk').onclick = e => { e.preventDefault(); const jadi = $('#lNis').hidden; $('#lNis').hidden = !jadi; $('#lUser').hidden = jadi; e.target.textContent = jadi ? 'Masuk sebagai guru / pegawai' : 'Masuk sebagai pengurus OSIS'; $('#loginMsg').textContent = ''; };
 $('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; LS.set('auth', { user: S.user }); location.reload(); };
-$('#reloadBtn').onclick = async () => { try { await reloadData(); toast('Data terbaru dimuat'); } catch (e) { toast('Gagal memuat: ' + e.message); } };
+$('#reloadBtn').onclick = async () => { if(rsPending())return toast('Simpan rapor atau gunakan Muat kelas sebelum menyegarkan data.');try { await reloadData(); toast('Data terbaru dimuat'); } catch (e) { toast('Gagal memuat: ' + e.message); } };
 $('#undoBtn').onclick = doUndo; $('#toastBtn').onclick = doUndo;
 $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').classList.remove('show'); });
 

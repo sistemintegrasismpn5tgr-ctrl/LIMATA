@@ -140,7 +140,7 @@ function startApp() {
   $('#nav').innerHTML = isAdmin() ? adminNavHtml() : html;
   pasangCari(); pasangLonceng();
   $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Lihat sebagai<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
-  $('#asSel') && ($('#asSel').onchange = e => { S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });
+  $('#asSel') && ($('#asSel').onchange = e => { if(!rsLeave()){e.target.value=S.as;return;} S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });
   $('#asBar') && $('#asBar').remove();
   if (S.as) { const bar = document.createElement('div'); bar.id = 'asBar'; bar.className = 'note warn'; bar.style.margin = '0'; bar.innerHTML = `Pratinjau: Ibu/Bapak sedang melihat LIMATA sebagai <b>${esc(S.as)}</b>. Simulasi menu dan tampilan; penyimpanan dan tindakan server diblokir. <button class="btn sm" id="asOff">Kembali ke Admin Sistem</button>`; $('main').prepend(bar); $('#asOff').onclick = () => { S.as = ''; startApp(); }; }
   setSync(); updUndo(); render(); if (!S.as && pending()) scheduleFlush(500);
@@ -148,6 +148,12 @@ function startApp() {
 let RENDERING = false;
 let tLonceng = null;
 function render() {
+  if(rsPending()&&cur==='nilai'){
+    if(location.hash==='#nilai'&&LS.get('nlTab','')==='rapor')return;
+    if(!rsLeave()){
+      history.replaceState(null,'','#nilai');LS.set('nlTab','rapor');return;
+    }
+  }
   if (RENDERING) return; RENDERING = true; clearTimeout(tLonceng); tLonceng = setTimeout(() => { try { perbaruiLonceng(); } catch (e) { } }, 900);
   try {
     const fa = document.activeElement; if (fa && fa !== document.body && $('#view').contains(fa)) fa.blur();
