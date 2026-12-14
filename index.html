@@ -2995,7 +2995,9 @@ function bkdPages(x){
  const sign=f.sign==='ortu'?ttdDua('Orang tua/wali siswa,','________________________','','Mengetahui,<br>Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek')):f.sign==='sp'?ttdDua('Guru BK,','________________________','','Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek')):f.sign==='ba'?ttdDua('Perwakilan pihak terkait,','________________________','','Guru BK,','________________________',''):f.sign==='ks'?ttdDua('Disiapkan oleh Guru BK,','________________________','','Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek')):ttdDua('Guru BK,','________________________','','Mengetahui,<br>Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek'));
  const foot=(f.sign==='ortu'?para('Permohonan ini harus diperiksa dan ditandatangani secara sukarela oleh orang tua/wali. Tidak mengubah status siswa otomatis.'):f.sign==='sp'?para('Tidak ada eskalasi atau sanksi otomatis. Pelaksanaan mengikuti tata tertib dan keputusan yang sah.'):'' )+para('Persetujuan administratif: '+(rev.keputusan||'Belum ada')+(rev.tanggal?' · '+rev.tanggal:''))+para('Referensi validasi tanda tangan: '+(x.ttdRef||'Belum dicatat'))+sign+para('Format rancangan. Tanda tangan basah dan pengesahan sesuai prosedur sekolah diperlukan.');
  const chunks=[];let current=ident,size=0;for(const p of parts){const weight=p.length+((p.match(/\n/g)||[]).length*55);if(size&&size+weight>1400){chunks.push(current);current='';size=0;}current+=p;size+=weight;}if(size>850){chunks.push(current);current='';}chunks.push(current+foot);
- return chunks.map((p,i)=>halaman(hdr()+'<p style="text-align:right;font-size:10pt">Halaman '+(i+1)+'/'+chunks.length+'</p>'+p));
+ // Gunakan nomor atau ID dokumen agar lembar terpisah bisa dicocokkan tanpa mengulang nama siswa.
+ const ref=x.nomor?'Nomor: '+x.nomor:x.id?'ID dokumen: '+x.id:'';
+ return chunks.map((p,i)=>halaman(hdr()+'<p style="text-align:right;font-size:10pt;overflow-wrap:anywhere">'+(chunks.length>1&&ref?esc(ref)+' · ':'')+'Halaman '+(i+1)+'/'+chunks.length+'</p>'+p));
 }
 function bkdPrint(x){pratinjau(x.jenis,bkdPages(x));}
 
