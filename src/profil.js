@@ -3,16 +3,16 @@ async function pastikanTabel(T) { if (!S.raw) return; const perlu = T.filter(t =
 const hitungStatus = (L, f) => L.reduce((o, x) => { const k = x[f || 'status'] || '-'; o[k] = (o[k] || 0) + 1; return o; }, {});
 const ringkasStatus = o => Object.entries(o).map(([k, v]) => `${k}: ${v}`).join(' · ') || '–';
 async function profilSiswa(id) {
-  toast('Memuat profil…'); try { await pastikanTabel(['presensi', 'presMapel', 'tatib', 'prestasi', 'anggotaEks', 'ekskul', 'mutasi', 'dokumen', 'suratMeta', 'suratTU', 'siswaAdm', 'rpel']); } catch (e) { }
+  toast('Memuat profil…'); try { await pastikanTabel(['presensi', 'konfirmasiJP', 'presMapel', 'tatib', 'prestasi', 'anggotaEks', 'ekskul', 'mutasi', 'dokumen', 'suratMeta', 'suratTU', 'siswaAdm', 'rpel']); } catch (e) { }
   const s = live('siswa').find(x => x.id === id); if (!s) { toast('Siswa tidak ditemukan'); return; }
   const tp = tpAktif(), wk = s.kelas ? waliOf(s.kelas) : null, r = live('rpel').find(x => x.id === id) || null;
-  const pres = live('presensi').filter(x => x.siswaId === id), presM = live('presMapel').filter(x => x.siswaId === id), tb = live('tatib').filter(x => x.siswaId === id && x.status !== 'Ditolak'), poin = tb.filter(x => x.status === 'Terverifikasi').reduce((a, x) => a + (+x.poin || 0), 0);
+  const pres = live('presensi').filter(x => x.siswaId === id), presM = jpRekap().filter(x => x.siswaId === id), tb = live('tatib').filter(x => x.siswaId === id && x.status !== 'Ditolak'), poin = tb.filter(x => x.status === 'Terverifikasi').reduce((a, x) => a + (+x.poin || 0), 0);
   const pr = live('prestasi').filter(x => x.siswaId === id), ek = live('anggotaEks').filter(x => x.siswaId === id).map(a => (live('ekskul').find(e => e.id === a.ekskulId) || {}).nama).filter(Boolean);
   const mt = live('mutasi').filter(x => x.siswaId === id), dk = live('dokumen').filter(d => d.refId === id), meta = Object.fromEntries(live('suratMeta').map(m => [m.id, m])), sr = live('suratTU').filter(x => (meta[x.id] || {}).refId === id);
   const blok = (j, isi) => `<h3 style="margin:12px 0 4px">${j}</h3>${isi}`;
   const html = `<h2>${esc(s.nama)}</h2><p class="small mut">Profil digital siswa · ${esc(s.status || 'Aktif')} · TP ${esc(tp)}</p>
    <table class="small" style="width:100%">${[['Kelas / wali kelas', `${s.kelas || '-'}${wk ? ' · ' + wk.nama : ''}`], ['NIS / NISN', `${s.nis || '-'} / ${s.nisn || '-'}`], ['L/P · agama', `${s.jk || '-'} · ${s.agama || '-'}`], ['Tempat, tgl lahir', [s.tempatLahir, s.tglLahir ? tgl2(s.tglLahir) : ''].filter(Boolean).join(', ') || '-'], ['Orang tua', s.ortu || (r && (r.ayah || r.ibu)) || '-'], ['Kontak orang tua', (r && r.telpOrtu) || s.hpOrtu || '-']].map(([a, b]) => `<tr><td class="mut" style="width:40%">${a}</td><td><b>${esc(b)}</b></td></tr>`).join('')}</table>
-   ${blok('Kehadiran', `<p class="small">Harian (piket): ${esc(ringkasStatus(hitungStatus(pres)))}<br>Per jam pelajaran: ${esc(ringkasStatus(hitungStatus(presM)))}</p>`)}
+   ${blok('Kehadiran', `<p class="small">Harian (piket): ${esc(ringkasStatus(hitungStatus(pres)))}<br>Per jam pelajaran: ${esc(ringkasStatus(hitungStatus(presM)).replace('X:', 'Tidak di kelas:'))}</p>`)}
    ${blok('Tata tertib', `<p class="small">${tb.length} catatan · <b>${poin}</b> poin terverifikasi${tb.length ? '<br>' + tb.slice(-3).reverse().map(x => `${esc(tgl2(x.tanggal))} ${esc(x.jenis)}`).join('<br>') : ''}</p>`)}
    ${blok('Prestasi & ekstrakurikuler', `<p class="small">${pr.map(x => `${esc(x.juara || '')} ${esc(x.lomba || '')} (${esc(x.tingkat || '')})`).join('<br>') || 'Belum ada prestasi tercatat.'}<br>Ekskul: ${esc(ek.join(', ') || '–')}</p>`)}
    ${blok('Administrasi', `<p class="small">Mutasi: ${mt.map(m => `${esc(m.jenis)} ${esc(tgl2(m.tanggal))}`).join(', ') || '–'}<br>Surat: ${sr.map(x => `${esc(x.nomor)} (${esc(x.perihal)})`).join('; ') || '–'}<br>Dokumen digital: ${dk.map(d => esc(d.judul)).join(', ') || '–'}</p>`)}

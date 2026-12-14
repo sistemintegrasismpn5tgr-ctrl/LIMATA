@@ -27,9 +27,10 @@ const CARI_BAGIAN = [
   ['jadwal', 'jdTab', 'cetak', 'Cetak jadwal & Excel', 'print jadwal'],
   ['perangkat', null, null, 'Perangkat Pembelajaran', 'modul ajar atp cp prota promes rpp kumpul perangkat'],
   ['skenario', null, null, 'Cadangan & Skenario', 'skenario cadangan simulasi'],
-  ['jurnal', 'jrTab', 'isi', 'Isi jurnal & presensi', 'agenda mengajar absen siswa per jam jurnal kelas'],
+  ['jurnal', 'jrTab', 'konfirmasi', 'Konfirmasi kehadiran', 'presensi absen siswa per jam mapel kelas'],
+  ['jurnal', 'jrTab', 'isi', 'Jurnal opsional', 'agenda mengajar jurnal kelas'],
   ['jurnal', 'jrTab', 'riwayat', 'Riwayat jurnal saya', 'jurnal lama'],
-  ['jurnal', 'jrTab', 'pantau', 'Pantauan pengisian jurnal', 'guru belum isi jurnal'],
+  ['jurnal', 'jrTab', 'pantau', 'Pantauan kelas', 'guru pengganti konfirmasi kelas jadwal'],
   ['jurnal', 'jrTab', 'wali', 'Rekap kehadiran kelas', 'rekap absen wali kelas'],
   ['nilai', 'nlTab', 'buku', 'Buku nilai', 'input nilai sumatif formatif rapor'],
   ['nilai', 'nlTab', 'leger', 'Leger kelas', 'leger rapor ranking peringkat'],
@@ -180,7 +181,7 @@ function cariSelect(sel, ph) {
 
 /* HP/tablet: daftar semua menu per kelompok dalam satu layar (menu samping berubah jadi strip mendatar) */
 function bukaMenuHp() {
-  if (isAdmin()) { dialog(`<h2>Menu Admin</h2><div class="admin-menu-dialog">${adminNavHtml(true)}</div>`, close => { $$('[data-mh]').forEach(a => a.onclick = () => close()); }); return; }
+  if (isAdmin()||has('Kurikulum')) { dialog(`<h2>${isAdmin()?'Menu Admin':'Menu Kurikulum'}</h2><div class="admin-menu-dialog"><input type="search" data-jp-search placeholder="Cari menu…" aria-label="Cari menu">${adminNavHtml(true)}</div>`, close => { jpMenu($('.admin-menu-dialog')); $$('[data-mh]').forEach(a => a.onclick = () => close()); }); return; }
   let sep = '', html = ''; menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep" style="margin:10px 0 4px">${esc(sep)}</div>`; sep = ''; } html += `<a class="notif-i" href="#${m.k}" data-mh="1"><b>${esc(judulMenu(m))}</b></a>`; });
   dialog(`<h2>Semua menu</h2><a class="notif-i" href="#beranda" data-mh="1"><b>Beranda</b></a>${html}`, close => { $$('[data-mh]').forEach(a => a.onclick = () => close()); }); }
 document.addEventListener('click', e => { if (e.target && e.target.id === 'menuHp') bukaMenuHp(); });

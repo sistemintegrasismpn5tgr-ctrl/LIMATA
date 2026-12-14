@@ -16,7 +16,7 @@ const MENU = [
   { k: 'jadwal', t: 'Jadwal Pelajaran', r: SEMUA },
   { k: 'perangkat', t: 'Perangkat Pembelajaran', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
   { k: 'skenario', t: 'Cadangan & Skenario', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem'] },
-  { k: 'jurnal', t: 'Jurnal Mengajar & Presensi', r: ['Guru', 'Kurikulum', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'jurnal', t: 'Konfirmasi Kehadiran & Jurnal', r: ['Guru', 'Kurikulum', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'nilai', t: 'Nilai & Leger', r: ['Guru', 'Kurikulum', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'supervisi', t: 'Supervisi Akademik', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
   { k: 'ujian', t: 'Ujian / Asesmen', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
@@ -132,12 +132,13 @@ function syncAdminNav(route) {
 }
 
 function startApp() {
+  document.body.classList.toggle('kurikulum-jp',has('Kurikulum'));
   $('#login').hidden = true; $('#app').hidden = false;
-  $('#nav').classList.toggle('admin-nav', isAdmin() && !pengurusOsis()); navActiveRoute = null;
+  $('#nav').classList.toggle('admin-nav', (isAdmin() || has('Kurikulum')) && !pengurusOsis()); navActiveRoute = null;
   if (pengurusOsis()) { $('#nav').innerHTML = '<a href="#osis-catat" data-k="osis-catat" class="on">Catatan OSIS</a>'; $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">Pengurus OSIS</span>`; location.hash = 'osis-catat'; setSync(); updUndo(); render(); if (pending()) scheduleFlush(500); return; }
   let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
   menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${esc(judulMenu(m))}</a>`; });
-  $('#nav').innerHTML = isAdmin() ? adminNavHtml() : html;
+  $('#nav').innerHTML = (isAdmin() || has('Kurikulum')) ? adminNavHtml() : html;
   pasangCari(); pasangLonceng();
   $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Lihat sebagai<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
   $('#asSel') && ($('#asSel').onchange = e => { if(!rsLeave()){e.target.value=S.as;return;} S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });
@@ -183,13 +184,20 @@ function berandaHariIni() {
   if (dsp.length) bag.push(`<div class="note">Ada <b>${dsp.length}</b> disposisi surat untuk Bapak/Ibu yang belum selesai. <a href="#tu">Buka</a></div>`);
   if (S.pinAwal) bag.push('<div class="note warn">PIN Admin Sistem masih <b>123456</b>. Segera ganti di menu Akun Saya.</div>');
   if ('kalender' in S.d) { const sp = isoLokal(new Date(Date.now() + 7 * 864e5)), ag = live('kalender').filter(k => (k.selesai || k.mulai) >= t && k.mulai <= sp).sort((a, b) => a.mulai.localeCompare(b.mulai)); if (ag.length) bag.push(`<p class="small">Agenda 7 hari ke depan: ${ag.map(k => `<b>${esc(tgl2(k.mulai))}</b> ${esc(k.nama)}`).join(' · ')} <a href="#kalender">Kalender</a></p>`); }
-  if ('jurnal' in S.d && ajar.length) { const isi = live('jurnal').filter(j => j.tanggal === t && j.guruId === S.id).length; if (isi < ajar.length) bag.push(`<p class="small">Jurnal mengajar hari ini: ${isi}/${ajar.length} terisi. <a href="#jurnal">Isi jurnal & presensi</a></p>`); }
+
   if ('rapat' in S.d) live('rapat').filter(r => r.tanggal === t).forEach(r => { const ikut = pesertaRapat(r).some(g => g.id === S.id), h = hadirRapat(r.id)[S.id]; if (ikut && !(h && h.status)) bag.push(`<div class="note">Hari ini ada rapat <b>${esc(r.acara)}</b> pukul ${esc(r.mulai)} di ${esc(r.tempat)}. <a href="#rapat">Isi kehadiran</a></div>`); });
   if (ajar.length) bag.push(`<p class="small">Jadwal mengajar Anda hari ini (${esc(h)}): ${ajar.map(x => `<b>${x.jam}</b> ${esc(rbN[x.rombelId] || '')} ${esc(kodeMapel(x.mapelId))}`).join(' · ')}</p>`);
   if (lihatSemua && (P.length || G.length)) bag.push(`<p class="small">Hari ini: ${G.length} guru tidak hadir · ${ST_SIS.map(([k, l]) => `${P.filter(x => x.status === k).length} ${l.toLowerCase()}`).join(', ')}. <a href="#piket">Rincian</a></p>`);
   return bag.join('');
 }
 VIEWS.beranda = el => {
+  if(has('Kurikulum') && boleh('jurnal') && 'konfirmasiJP' in S.d){
+    el.innerHTML='<div id="jpDash"></div><div id="jpMine"></div><div class="sheet" id="jpNotice"></div>';
+    jpDashboard($('#jpDash'));
+    if(jpSlots(todayISO()).some(x=>x.guru===S.id))jpGuru($('#jpMine'));
+    $('#jpNotice').innerHTML=berandaHariIni();
+    return;
+  }
   const sa = siswaAktif(), terpasang = new Set(anggotaTP().map(a => a.siswaId)), belum = sa.filter(s => !terpasang.has(s.id)).length;
   const peg = (S.d.users || []).filter(u => u.aktif !== '0'), akun = peg.filter(u => peranOf(u).length);
   const rb = live('rombel').filter(r => r.tp === tpAktif());
@@ -206,6 +214,9 @@ VIEWS.beranda = el => {
    ${!live('siswa').length && can('siswa') ? '<div class="note">Mulai dengan mengimpor data siswa dari Excel di menu <a href="#siswa">Siswa</a>.</div>' : ''}
    ${!peg.length && isAdmin() ? '<div class="note">Mulai dengan menambahkan pegawai dan memberi peran di menu <a href="#pegawai">Pegawai & Akun</a>.</div>' : ''}</div>
    ${tiles ? `<div class="sheet"><span class="pill">Bidang Anda</span><div class="cards">${tiles}</div><p class="small mut" style="margin-top:12px">Semua bidang memakai data induk yang sama: siswa, pegawai, rombel, dan mapel cukup diisi sekali.</p></div>` : ''}`;
+  if(has('Guru','Wali Kelas') && boleh('jurnal') && 'konfirmasiJP' in S.d){
+    const box=document.createElement('div');el.prepend(box);jpGuru(box);
+  }
 };
 
 /* ===== Peta bidang (alur dari Peta Alur LIMATA; dibangun bertahap) ===== */
@@ -213,7 +224,7 @@ const BIDANG = {
   'b-tu': { tahap: 'Tahap 1 · data induk sudah jalan', c: 'c-lilac', ringkas: 'Sumber data siswa & pegawai, surat, arsip', pakai: ['Siswa (data induk)', 'Pegawai (data induk)'],
     alur: ['Kelola data induk siswa dan pegawai, termasuk impor Excel dengan preview dan batal batch.', 'Mutasi siswa: status berubah (Mutasi/Lulus/Keluar), riwayat tetap tersimpan.', 'Register surat masuk dan keluar: arah, nomor, tanggal, pihak, perihal.', 'Disposisi surat dan penomoran otomatis.', 'Arsip dokumen pegawai dan siswa.', 'Siswa lulus diteruskan ke Humas sebagai alumni.'] },
   'b-kurikulum': { tahap: 'Tahap 2 · pembagian tugas & ABK sudah jalan', c: 'c-blue', ringkas: 'Tugas mengajar, jadwal, jurnal, nilai, ujian', pakai: ['Siswa & rombel', 'Pegawai (guru)', 'Mapel'],
-    alur: ['Pembagian tugas: guru + rombel + mapel.', 'Jadwal pelajaran per hari dan JP, dengan cek bentrok guru/rombel.', 'Guru mengisi jurnal, presensi per pertemuan (H/S/I/A), dan nilai per penilaian.', 'Wali kelas melihat nilai semua mapel dan rekap presensi kelasnya.', 'Ujian: peserta per rombel, nomor ujian otomatis, ruang & kapasitas, kursi campur dua rombel.', 'Cetak perlengkapan ujian (UJN-03 s.d. UJN-23): jadwal, pengawas, daftar hadir, denah, kartu, nomor meja, label, serah terima, kejadian khusus, susulan.', 'Rapor, supervisi, kalender akademik.'] },
+    alur: ['Pembagian tugas: guru + rombel + mapel.', 'Jadwal pelajaran per hari dan JP, dengan cek bentrok guru/rombel.', 'Guru mengonfirmasi presensi per pertemuan, jurnal opsional (H/S/I/A), dan nilai per penilaian.', 'Wali kelas melihat nilai semua mapel dan rekap presensi kelasnya.', 'Ujian: peserta per rombel, nomor ujian otomatis, ruang & kapasitas, kursi campur dua rombel.', 'Cetak perlengkapan ujian (UJN-03 s.d. UJN-23): jadwal, pengawas, daftar hadir, denah, kartu, nomor meja, label, serah terima, kejadian khusus, susulan.', 'Rapor, supervisi, kalender akademik.'] },
   'b-kesiswaan': { tahap: 'Tahap 3', c: 'c-pink', ringkas: 'Prestasi, pelanggaran, OSIS, ekskul, BK', pakai: ['Siswa & rombel', 'Wali kelas'],
     alur: ['Kesiswaan/OSIS mencatat pelanggaran atau prestasi (status Draft).', 'Kesiswaan memverifikasi catatan orang lain; pembuat tidak memverifikasi sendiri.', 'Kepala Sekolah melihat yang sudah terverifikasi; prestasi diteruskan ke Humas dan rapor.', 'BK mencatat konseling secara rahasia; hanya guru BK yang bersangkutan yang melihat.', 'Ekstrakurikuler, MPLS, pembinaan, komunikasi orang tua.', 'Sambungan ke aplikasi OSIS LIMATA yang sudah berjalan.'] },
   'b-sarpras': { tahap: 'Tahap 4', c: 'c-mint', ringkas: 'Aset, ruang, kerusakan, lab, perpustakaan', pakai: ['Pegawai penanggung jawab', 'Siswa peminjam', 'Jadwal (Kurikulum)'],

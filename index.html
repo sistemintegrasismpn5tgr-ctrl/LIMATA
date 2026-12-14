@@ -303,6 +303,41 @@ th{background:#f7f9f7}tr.click:hover td{background:#f1f7f2}
 .oc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:46vh;overflow:auto}
 .oc-s{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;background:#fff;cursor:pointer;font:inherit;min-height:52px}
 .oc-s:hover{border-color:var(--pri,#1f6f4a)}.oc-s span{font-size:12px;color:#777}.oc-s.sudah{opacity:.55;cursor:default;background:#f4f4f1}
+body.kurikulum-jp:has(#app:not([hidden])){--bg:#f7f7fe;--ink:#272449;--muted:#68668a;--line:#e1e0f1;--deep:#5542c0;--mint:#eeebff;--mintD:#5343b7;--gold:#8575e4;--good:#5140b6;--peach:#f5ebff;--peachD:#73459b}
+.jp-dash a:not(.btn){color:#5542c0;text-decoration:none}
+.jp-dash a.jp-card{color:#2c2855;transition:border-color .15s}
+.jp-dash a.jp-card:hover{border-color:#8174dc}
+.jp-stats .limata-nav-art{float:right}
+.jp-dash progress{border:0;appearance:none;border-radius:6px;overflow:hidden}
+.jp-dash progress::-webkit-progress-bar{background:#eeecfa}
+.jp-dash progress::-webkit-progress-value{background:#7863df}
+.jp-dash .tag.ok{color:#3d54b0;background:#e6efff}
+.jp-dash{color:#2c2855;display:grid;gap:16px;grid-template-columns:minmax(0,1fr);margin-bottom:16px}
+.jp-dash h2,.jp-card h3{margin:0 0 8px;letter-spacing:-.025em}
+.jp-grid,.jp-stats{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:16px}
+.jp-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.jp-card,.jp-banner{padding:20px;background:white;border:1px solid #e6e5f6;border-radius:18px;min-width:0;overflow-wrap:anywhere;color:#302c55}
+.jp-card{margin-bottom:14px}
+.jp-dash .jp-card{margin:0}
+.jp-banner{background:linear-gradient(115deg,#efeaff,#d4dfff);position:relative;padding:26px 42% 26px 24px}
+.jp-banner img{position:absolute;width:40%;height:88%;object-fit:contain;bottom:6%;right:2%}
+.jp-banner h2{margin:14px 0;font-size:clamp(20px,2vw,28px)}
+.jp-banner b,.jp-stats a,.jp-card summary{font-size:14px;font-weight:600}
+.jp-stats .limata-nav-art{display:block;margin-bottom:7px}
+.jp-stats h2{margin:10px 0}
+.jp-dash progress{width:100%;accent-color:#7055d6;height:9px}
+.jp-card .btns,.jp-dash .btns{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.jp-card .btn.pri,.jp-banner .btn.pri,.jp-dash .chip.on{background:#6249cd;color:#fff;border-color:#6249cd}
+.jp-list{max-height:380px;overflow:auto}
+.jp-list summary{cursor:pointer;padding:14px 0;border-top:1px solid #efedf6}
+.jp-list summary b{margin-right:8px}
+.jp-list .tag{float:right}
+.jp-summary{background:#f4f2ff;padding:14px;border-radius:12px;line-height:1.7;margin:12px 0}
+.jp-form{max-height:44vh;overflow:auto}
+.jp-form label{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
+.jp-form select,.jp-dash select,.jp-dash input{width:auto;max-width:100%;padding:7px;border-radius:9px;border:1px solid #dad7ed;background:white}
+@media(max-width:1080px){.jp-grid{grid-template-columns:minmax(0,1fr)}.jp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.jp-dash,.jp-grid,.jp-stats{gap:10px}.jp-card{padding:14px}.jp-banner{padding:16px 39% 16px 14px}.jp-banner img{width:37%}.jp-list .tag{float:none;display:block;width:max-content;margin-top:5px}}
 </style>
 </head>
 <body>
@@ -512,7 +547,7 @@ const MENU = [
   { k: 'jadwal', t: 'Jadwal Pelajaran', r: SEMUA },
   { k: 'perangkat', t: 'Perangkat Pembelajaran', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
   { k: 'skenario', t: 'Cadangan & Skenario', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem'] },
-  { k: 'jurnal', t: 'Jurnal Mengajar & Presensi', r: ['Guru', 'Kurikulum', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
+  { k: 'jurnal', t: 'Konfirmasi Kehadiran & Jurnal', r: ['Guru', 'Kurikulum', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'nilai', t: 'Nilai & Leger', r: ['Guru', 'Kurikulum', 'Wali Kelas', 'Kepala Sekolah', 'Admin Sistem'] },
   { k: 'supervisi', t: 'Supervisi Akademik', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
   { k: 'ujian', t: 'Ujian / Asesmen', r: ['Kurikulum', 'Kepala Sekolah', 'Admin Sistem', 'Guru'] },
@@ -628,12 +663,13 @@ function syncAdminNav(route) {
 }
 
 function startApp() {
+  document.body.classList.toggle('kurikulum-jp',has('Kurikulum'));
   $('#login').hidden = true; $('#app').hidden = false;
-  $('#nav').classList.toggle('admin-nav', isAdmin() && !pengurusOsis()); navActiveRoute = null;
+  $('#nav').classList.toggle('admin-nav', (isAdmin() || has('Kurikulum')) && !pengurusOsis()); navActiveRoute = null;
   if (pengurusOsis()) { $('#nav').innerHTML = '<a href="#osis-catat" data-k="osis-catat" class="on">Catatan OSIS</a>'; $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">Pengurus OSIS</span>`; location.hash = 'osis-catat'; setSync(); updUndo(); render(); if (pending()) scheduleFlush(500); return; }
   let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
   menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${esc(judulMenu(m))}</a>`; });
-  $('#nav').innerHTML = isAdmin() ? adminNavHtml() : html;
+  $('#nav').innerHTML = (isAdmin() || has('Kurikulum')) ? adminNavHtml() : html;
   pasangCari(); pasangLonceng();
   $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Lihat sebagai<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
   $('#asSel') && ($('#asSel').onchange = e => { if(!rsLeave()){e.target.value=S.as;return;} S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });
@@ -679,13 +715,20 @@ function berandaHariIni() {
   if (dsp.length) bag.push(`<div class="note">Ada <b>${dsp.length}</b> disposisi surat untuk Bapak/Ibu yang belum selesai. <a href="#tu">Buka</a></div>`);
   if (S.pinAwal) bag.push('<div class="note warn">PIN Admin Sistem masih <b>123456</b>. Segera ganti di menu Akun Saya.</div>');
   if ('kalender' in S.d) { const sp = isoLokal(new Date(Date.now() + 7 * 864e5)), ag = live('kalender').filter(k => (k.selesai || k.mulai) >= t && k.mulai <= sp).sort((a, b) => a.mulai.localeCompare(b.mulai)); if (ag.length) bag.push(`<p class="small">Agenda 7 hari ke depan: ${ag.map(k => `<b>${esc(tgl2(k.mulai))}</b> ${esc(k.nama)}`).join(' · ')} <a href="#kalender">Kalender</a></p>`); }
-  if ('jurnal' in S.d && ajar.length) { const isi = live('jurnal').filter(j => j.tanggal === t && j.guruId === S.id).length; if (isi < ajar.length) bag.push(`<p class="small">Jurnal mengajar hari ini: ${isi}/${ajar.length} terisi. <a href="#jurnal">Isi jurnal & presensi</a></p>`); }
+
   if ('rapat' in S.d) live('rapat').filter(r => r.tanggal === t).forEach(r => { const ikut = pesertaRapat(r).some(g => g.id === S.id), h = hadirRapat(r.id)[S.id]; if (ikut && !(h && h.status)) bag.push(`<div class="note">Hari ini ada rapat <b>${esc(r.acara)}</b> pukul ${esc(r.mulai)} di ${esc(r.tempat)}. <a href="#rapat">Isi kehadiran</a></div>`); });
   if (ajar.length) bag.push(`<p class="small">Jadwal mengajar Anda hari ini (${esc(h)}): ${ajar.map(x => `<b>${x.jam}</b> ${esc(rbN[x.rombelId] || '')} ${esc(kodeMapel(x.mapelId))}`).join(' · ')}</p>`);
   if (lihatSemua && (P.length || G.length)) bag.push(`<p class="small">Hari ini: ${G.length} guru tidak hadir · ${ST_SIS.map(([k, l]) => `${P.filter(x => x.status === k).length} ${l.toLowerCase()}`).join(', ')}. <a href="#piket">Rincian</a></p>`);
   return bag.join('');
 }
 VIEWS.beranda = el => {
+  if(has('Kurikulum') && boleh('jurnal') && 'konfirmasiJP' in S.d){
+    el.innerHTML='<div id="jpDash"></div><div id="jpMine"></div><div class="sheet" id="jpNotice"></div>';
+    jpDashboard($('#jpDash'));
+    if(jpSlots(todayISO()).some(x=>x.guru===S.id))jpGuru($('#jpMine'));
+    $('#jpNotice').innerHTML=berandaHariIni();
+    return;
+  }
   const sa = siswaAktif(), terpasang = new Set(anggotaTP().map(a => a.siswaId)), belum = sa.filter(s => !terpasang.has(s.id)).length;
   const peg = (S.d.users || []).filter(u => u.aktif !== '0'), akun = peg.filter(u => peranOf(u).length);
   const rb = live('rombel').filter(r => r.tp === tpAktif());
@@ -702,6 +745,9 @@ VIEWS.beranda = el => {
    ${!live('siswa').length && can('siswa') ? '<div class="note">Mulai dengan mengimpor data siswa dari Excel di menu <a href="#siswa">Siswa</a>.</div>' : ''}
    ${!peg.length && isAdmin() ? '<div class="note">Mulai dengan menambahkan pegawai dan memberi peran di menu <a href="#pegawai">Pegawai & Akun</a>.</div>' : ''}</div>
    ${tiles ? `<div class="sheet"><span class="pill">Bidang Anda</span><div class="cards">${tiles}</div><p class="small mut" style="margin-top:12px">Semua bidang memakai data induk yang sama: siswa, pegawai, rombel, dan mapel cukup diisi sekali.</p></div>` : ''}`;
+  if(has('Guru','Wali Kelas') && boleh('jurnal') && 'konfirmasiJP' in S.d){
+    const box=document.createElement('div');el.prepend(box);jpGuru(box);
+  }
 };
 
 /* ===== Peta bidang (alur dari Peta Alur LIMATA; dibangun bertahap) ===== */
@@ -709,7 +755,7 @@ const BIDANG = {
   'b-tu': { tahap: 'Tahap 1 · data induk sudah jalan', c: 'c-lilac', ringkas: 'Sumber data siswa & pegawai, surat, arsip', pakai: ['Siswa (data induk)', 'Pegawai (data induk)'],
     alur: ['Kelola data induk siswa dan pegawai, termasuk impor Excel dengan preview dan batal batch.', 'Mutasi siswa: status berubah (Mutasi/Lulus/Keluar), riwayat tetap tersimpan.', 'Register surat masuk dan keluar: arah, nomor, tanggal, pihak, perihal.', 'Disposisi surat dan penomoran otomatis.', 'Arsip dokumen pegawai dan siswa.', 'Siswa lulus diteruskan ke Humas sebagai alumni.'] },
   'b-kurikulum': { tahap: 'Tahap 2 · pembagian tugas & ABK sudah jalan', c: 'c-blue', ringkas: 'Tugas mengajar, jadwal, jurnal, nilai, ujian', pakai: ['Siswa & rombel', 'Pegawai (guru)', 'Mapel'],
-    alur: ['Pembagian tugas: guru + rombel + mapel.', 'Jadwal pelajaran per hari dan JP, dengan cek bentrok guru/rombel.', 'Guru mengisi jurnal, presensi per pertemuan (H/S/I/A), dan nilai per penilaian.', 'Wali kelas melihat nilai semua mapel dan rekap presensi kelasnya.', 'Ujian: peserta per rombel, nomor ujian otomatis, ruang & kapasitas, kursi campur dua rombel.', 'Cetak perlengkapan ujian (UJN-03 s.d. UJN-23): jadwal, pengawas, daftar hadir, denah, kartu, nomor meja, label, serah terima, kejadian khusus, susulan.', 'Rapor, supervisi, kalender akademik.'] },
+    alur: ['Pembagian tugas: guru + rombel + mapel.', 'Jadwal pelajaran per hari dan JP, dengan cek bentrok guru/rombel.', 'Guru mengonfirmasi presensi per pertemuan, jurnal opsional (H/S/I/A), dan nilai per penilaian.', 'Wali kelas melihat nilai semua mapel dan rekap presensi kelasnya.', 'Ujian: peserta per rombel, nomor ujian otomatis, ruang & kapasitas, kursi campur dua rombel.', 'Cetak perlengkapan ujian (UJN-03 s.d. UJN-23): jadwal, pengawas, daftar hadir, denah, kartu, nomor meja, label, serah terima, kejadian khusus, susulan.', 'Rapor, supervisi, kalender akademik.'] },
   'b-kesiswaan': { tahap: 'Tahap 3', c: 'c-pink', ringkas: 'Prestasi, pelanggaran, OSIS, ekskul, BK', pakai: ['Siswa & rombel', 'Wali kelas'],
     alur: ['Kesiswaan/OSIS mencatat pelanggaran atau prestasi (status Draft).', 'Kesiswaan memverifikasi catatan orang lain; pembuat tidak memverifikasi sendiri.', 'Kepala Sekolah melihat yang sudah terverifikasi; prestasi diteruskan ke Humas dan rapor.', 'BK mencatat konseling secara rahasia; hanya guru BK yang bersangkutan yang melihat.', 'Ekstrakurikuler, MPLS, pembinaan, komunikasi orang tua.', 'Sambungan ke aplikasi OSIS LIMATA yang sudah berjalan.'] },
   'b-sarpras': { tahap: 'Tahap 4', c: 'c-mint', ringkas: 'Aset, ruang, kerusakan, lab, perpustakaan', pakai: ['Pegawai penanggung jawab', 'Siswa peminjam', 'Jadwal (Kurikulum)'],
@@ -2428,6 +2474,7 @@ const menit = t => { const m = String(t || '').match(/(\d{1,2})[.:](\d{2})/); re
 const jamStr = m => `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`;
 /* baris waktu satu hari: pembuka, JP 1..n, istirahat */
 function baris_waktu(h) {
+  if(!HARI_ALL.includes(h))return [];
   const W = JW(), P = W.per[h], dur = nNum(P.durasi) || nNum(W.durasi) || 40, ist = {}; String(P.ist || '').split(',').forEach(x => { const [a, b] = x.split(':').map(nNum); if (a) ist[a] = b || 15; });
   let t = menit(P.mulai); const out = [];
   if (nNum(P.pembuka)) { out.push({ t: 'kg', ket: P.ketPembuka || 'Kegiatan', w: `${jamStr(t)}–${jamStr(t + nNum(P.pembuka))}` }); t += nNum(P.pembuka); }
@@ -3683,14 +3730,16 @@ VIEWS.piket = el => {
   const t = pkTgl(), h = hariDari(t), w = bisaPiket(t), P = presHari(t), G = agHari(t), PT = petugasPiket(h);
   const TAB = [['siswa', 'Kehadiran siswa'], ['guru', 'Guru tidak hadir & pengganti'], ['rekap', 'Rekap & laporan']];
   let tab = LS.get('pkTab', 'siswa'); if (!TAB.some(x => x[0] === tab)) tab = 'siswa';
+  const diluar=jpRekap().filter(x=>x.tanggal===t&&x.status==='X');
   const n = k => P.filter(x => x.status === k).length, kosong = jamKosong(t);
   el.innerHTML = `<div class="sheet"><span class="pill">Dasbor guru piket · ${esc(tglID(t))}</span>
    <div class="row" style="gap:10px;margin:10px 0"><label class="f">Tanggal<input type="date" id="pkD" value="${t}"></label><button class="btn sm" id="pkH" style="align-self:end">Hari ini</button>
-    <div style="align-self:end" class="small">Petugas piket ${esc(h)}: <b>${PT.map(id => esc(userName(id))).join(', ') || '<span class="mut">belum diatur (Tugas Tambahan → Jadwal Piket)</span>'}</b>${w ? '' : ' · <span class="mut">Anda hanya bisa melihat.</span>'}</div></div>
+    <div style="align-self:end" class="small">Petugas piket ${esc(h)}: <b>${PT.map(id => esc(userName(id))).join(', ') || '<span class="mut">belum diatur (Tugas Tambahan → Jadwal Piket)</span>'}</b>${w ? '' : has('Wali Kelas')?' · Anda dapat mengubah kehadiran siswa kelas binaan.':' · <span class="mut">Anda hanya bisa melihat.</span>'}</div></div>
    ${'kalender' in S.d && hariLibur(t) ? `<p class="note small">Menurut kalender akademik: <b>${esc(hariLibur(t).nama)}</b>.</p>` : ''}
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px">${ST_SIS.map(([k, l]) => `<div class="stat"><b>${n(k)}</b><span>siswa ${l.toLowerCase()}</span></div>`).join('')}
     <div class="stat"><b${G.length ? ' style="color:var(--bad)"' : ''}>${G.length}</b><span>guru tidak hadir</span></div><div class="stat"><b${kosong ? ' style="color:var(--bad)"' : ''}>${kosong}</b><span>jam kosong tanpa tugas/pengganti</span></div></div>
-   <div class="chips" id="pkT" style="margin-bottom:12px">${TAB.map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div><div id="pkB"></div></div>`;
+   ${diluar.length?`<details class="note"><summary>Tidak di kelas · ${diluar.length} catatan per jam</summary>${diluar.map(x=>'<p>'+esc(sNama(x.siswaId))+' · Jam '+esc(x.jam)+' · '+esc(mapelOf(x.mapelId).nama||'')+'</p>').join('')}<small>Periksa bersama wali kelas atau BK. Status harian tidak berubah.</small></details>`:''}
+   <div class="chips" id="pkT"  style="margin-bottom:12px">${TAB.map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div><div id="pkB"></div></div>`;
   $('#pkD').onchange = e => { LS.set('pkD', e.target.value === todayISO() ? '' : e.target.value); render(); };
   $('#pkH').onclick = () => { LS.set('pkD', ''); render(); };
   $('#pkT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('pkTab', b.dataset.k); render(); } };
@@ -3699,6 +3748,7 @@ VIEWS.piket = el => {
 function pkSiswa(el, t, w) {
   const kls = kelasAll(); if (!kls.length) { el.innerHTML = '<p class="mut">Belum ada siswa berkelas.</p>'; return; }
   let k = LS.get('pkK', kls[0]); if (!kls.includes(k)) k = kls[0]; const ss = kelasMap()[k] || [], P = {}; presHari(t).forEach(x => P[x.siswaId] = x);
+  w = w || (has('Wali Kelas') && kelasWali().includes(k));
   const perK = kk => presHari(t).filter(x => x.kelas === kk).length, tb = LS.get('pkTb', '1') === '1';
   el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px;flex-wrap:wrap"><label class="f">Kelas<select id="pkK">${kls.map(x => `<option value="${esc(x)}" ${x === k ? 'selected' : ''}>${esc(x)}${perK(x) ? ` (${perK(x)} tercatat)` : ''}</option>`).join('')}</select></label><label class="f cari" style="min-width:240px">Cari siswa (semua kelas)<input id="pkCari" type="search" placeholder="ketik nama / NISN" autocomplete="off"><div id="pkHasil" class="cari-hasil" hidden></div></label>
     ${w ? `<label class="small" style="align-self:end"><input type="checkbox" id="pkTb" ${tb ? 'checked' : ''}> Siswa terlambat ikut dicatat ke Tata Tertib (Draft, diverifikasi Kesiswaan)</label>` : ''}</div>
@@ -4138,7 +4188,10 @@ VIEWS.kepsek = el => {
   if (ada('bk') && has('Kepala Sekolah')) { const B = (S.d.bkRingkas||[]).find(x=>x.tp===tpAktif()); K.push(kartu('Layanan BK', B ? angka(B.total, 'layanan tahun ini') + angka(B.total-B.selesai, 'belum selesai') : '<p class="small mut">Ringkasan belum tersedia</p>', '#bk')); }
   if (ada('jadwal')) { const B = jdBentrok(), T = jdTarget(), P = jdTerpasang(), kr = Object.keys(T).reduce((a, k) => a + Math.max(0, T[k] - (P[k] || 0)), 0), pa = guru.length ? Math.round(guru.reduce((a, g) => a + paPct(g.id), 0) / guru.length) : 0;
     K.push(kartu('Kurikulum', angka(jadwalAktif().length, 'JP terjadwal') + (kr ? angka(kr, 'JP belum terjadwal', 1) : '') + (B.length ? angka(B.length, 'bentrok guru', 1) : '') + angka(pa + '%', 'kelengkapan perangkat ajar'), '#jadwal')); }
-  if (ada('jurnal')) { const J = jadwalAktif().filter(x => x.hari === h), isi = live('jurnal').filter(j => j.tanggal === t).length, sp = live('supervisi').filter(x => x.tp === tpAktif() && x.sem === semAktif());
+  if (ada('konfirmasiJP')) {
+    const slots=jpSlots(t), selesai=live('supervisi').filter(x=>x.tp===tpAktif()&&x.sem===semAktif()&&x.status==='Selesai');
+    K.push(kartu('Pembelajaran hari ini',angka(slots.filter(x=>x.status==='Dikonfirmasi').length+'/'+slots.length,'jam dikonfirmasi')+angka(jpRekap().filter(p=>p.tanggal===t).length,'catatan tidak hadir per jam')+angka(uniq(selesai.map(x=>x.guruId)).length+'/'+guruList().length,'guru sudah disupervisi semester ini'),'#jurnal'));
+  } else if (ada('jurnal')) { const J = jadwalAktif().filter(x => x.hari === h), isi = live('jurnal').filter(j => j.tanggal === t).length, sp = live('supervisi').filter(x => x.tp === tpAktif() && x.sem === semAktif());
     K.push(kartu('Pembelajaran hari ini', angka(`${isi}/${J.length}`, 'jurnal mengajar terisi', J.length && isi < J.length / 2) + angka(live('presMapel').filter(p => p.tanggal === t && p.status).length, 'catatan tidak hadir per jam') + angka(`${uniq(sp.filter(x => x.status === 'Selesai').map(x => x.guruId)).length}/${guruList().length}`, 'guru sudah disupervisi semester ini'), '#jurnal')); }
   { const KI = pkOrang().map(g => kinerja(g.id).akhir).filter(v => v != null); K.push(kartu('Kinerja tugas tambahan', angka(KI.length ? r1(KI.reduce((a, b) => a + b, 0) / KI.length) : '–', 'rata-rata nilai akhir') + angka(KI.length, `dari ${pkOrang().length} sudah dinilai`), '#tt')); }
   { const B = hitungBeban(), kurang = B.filter(b => b.total < MIN_JTM).length; K.push(kartu('Beban kerja guru', angka(kurang, `guru di bawah ${MIN_JTM} JTM`, kurang), '#abk')); }
@@ -4160,11 +4213,11 @@ const ST_MP = [['S', 'Sakit'], ['I', 'Izin'], ['A', 'Alpa'], ['D', 'Dispensasi']
 const jrTgl = () => LS.get('jrD', '') || todayISO();
 VIEWS.jurnal = el => {
   if (perluGS(el, 'jurnal')) return;
-  const TAB = [['isi', 'Isi jurnal & presensi'], ['riwayat', 'Riwayat saya'], ...(isAdmin() || has('Kurikulum', 'Kepala Sekolah') ? [['pantau', 'Pantauan pengisian']] : []), ...(kelasWali().length || isAdmin() || has('Kurikulum') ? [['wali', 'Rekap kehadiran kelas']] : [])];
-  let tab = LS.get('jrTab', 'isi'); if (!TAB.some(t => t[0] === tab)) tab = 'isi';
-  el.innerHTML = `<div class="sheet"><span class="pill">Jurnal mengajar</span><div class="chips" id="jrT" style="margin:10px 0 12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="jrB"></div></div>`;
+  const TAB = [...('konfirmasiJP' in S.d ? [['konfirmasi','Konfirmasi hari ini']] : []), ['isi', 'Jurnal opsional'], ['riwayat', 'Riwayat saya'], ...(isAdmin() || has('Kurikulum', 'Kepala Sekolah') ? [['pantau', 'Pantauan kelas']] : []), ...(kelasWali().length || isAdmin() || has('Kurikulum') ? [['wali', 'Rekap kehadiran kelas']] : [])];
+  let tab = LS.get('jrTab', TAB[0][0]); if (!TAB.some(t => t[0] === tab)) tab = 'isi';
+  el.innerHTML = `<div class="sheet"><span class="pill">Kehadiran & jurnal</span><div class="chips" id="jrT" style="margin:10px 0 12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="jrB"></div></div>`;
   $('#jrT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('jrTab', b.dataset.k); render(); } };
-  ({ isi: jrIsi, riwayat: jrRiwayat, pantau: jrPantau, wali: jrWali })[tab]($('#jrB'));
+  ({ konfirmasi: jpGuru, isi: jrIsi, riwayat: jrRiwayat, pantau: jrPantau, wali: jrWali })[tab]($('#jrB'));
 };
 const jrId = (t, rid, jam) => `${t}|${rid}|${jam}`;
 function jrIsi(el) {
@@ -4192,6 +4245,11 @@ function jrIsi(el) {
     <p class="small mut" style="margin:8px 0 4px">Presensi: siswa yang tidak diklik dianggap hadir. Tanda dari guru piket hari ini ditampilkan sebagai bantuan.</p>
     <div class="scroll" style="max-height:48vh"><table><tbody>${ss.map((s, i) => { const p = P[s.id]; return `<tr><td style="width:30px">${i + 1}</td><td>${esc(s.nama)}${piket[s.id] && piket[s.id] !== 'T' ? ` <span class="tag wait" title="dicatat guru piket">${esc(stNama(piket[s.id]))}</span>` : ''}</td><td style="white-space:nowrap">${ST_MP.map(([k, l]) => w ? `<button class="chip ${p && p.status === k ? 'on' : ''}" data-pm="${s.id}" data-k="${k}" title="${l}" style="padding:4px 8px;min-width:32px">${k}</button>` : (p && p.status === k ? `<span class="tag wait">${l}</span>` : '')).join(' ')}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="small" style="margin-top:6px">Hadir ${ss.length - Object.keys(P).filter(k => P[k].status).length} dari ${ss.length} · ${ST_MP.map(([k, l]) => `${l} ${Object.values(P).filter(p => p.status === k).length}`).join(' · ')}</p></div>`;
+  if ('konfirmasiJP' in S.d) {
+    const card=$('#jrF .card');
+    card.querySelectorAll('p,.scroll').forEach(a=>a.remove());
+    card.insertAdjacentHTML('beforeend','<p class="small">Presensi siswa tersedia di tab Konfirmasi hari ini.</p>');
+  }
   if (!w) return;
   $('#jrM').onchange = e => { simpanJ({ materi: e.target.value.trim() }); toast('Tersimpan', true); };
   $('#jrC').onchange = e => { simpanJ({ catatan: e.target.value.trim() }); toast('Tersimpan', true); };
@@ -4201,7 +4259,7 @@ function jrIsi(el) {
     pushUndo('presensi ' + sNama(sid), () => parts.reverse().forEach(u => u.fn())); render(); });
 }
 function jrRiwayat(el) {
-  const L = live('jurnal').filter(j => j.guruId === S.id).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal) || b.jam - a.jam), rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), abs = id => live('presMapel').filter(p => p.jurnalId === id && p.status).length;
+  const L = live('jurnal').filter(j => j.guruId === S.id).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal) || b.jam - a.jam), rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), rekap = jpRekap(), abs = id => rekap.filter(p => p.jurnalId === id && p.status).length;
   el.innerHTML = `<div class="btns" style="margin-bottom:8px"><button class="btn sm" id="jrX">Unduh Excel</button><button class="btn sm" id="jrP">Cetak jurnal bulan ini (F4)</button></div>
    <div class="scroll" style="max-height:60vh"><table><thead><tr><th>Tanggal</th><th>Jam</th><th>Kelas</th><th>Mapel</th><th>Materi</th><th class="c">Tidak hadir</th><th>Catatan</th></tr></thead><tbody>${L.map(j => `<tr><td class="small">${tgl2(j.tanggal)}</td><td>${esc(j.jam)}</td><td>${esc(rbN[j.rombelId] || '')}</td><td>${esc(kodeMapel(j.mapelId))}</td><td class="small">${esc(j.materi)}</td><td class="c">${abs(j.id) || ''}</td><td class="small">${esc(j.catatan)}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">Belum ada.</td></tr>'}</tbody></table></div>`;
   const xl = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Tanggal', 'Jam', 'Kelas', 'Mapel', 'Materi', 'Tidak hadir', 'Catatan'], ...L.map(j => [j.tanggal, +j.jam, rbN[j.rombelId], mapelOf(j.mapelId).nama, j.materi, abs(j.id), j.catatan])]), 'Jurnal'); saveFile(`Jurnal Mengajar ${S.nama}.xlsx`, xlsxBlob(wb)); };
@@ -4212,6 +4270,7 @@ function jrRiwayat(el) {
      + ttdDua('Mengetahui,<br>Kepala Sekolah,', cfg('kepsek'), cfg('nipKepsek'), `${esc(cfg('kota') || 'Tangerang')}, ${tglHariIni()}<br>Guru Mata Pelajaran,`, S.nama, me.nip), true)], { xlsx: xl }); };
 }
 function jrPantau(el) {
+  if('konfirmasiJP' in S.d)return jpDashboard(el);
   const t = jrTgl(), h = hariDari(t), J = jadwalAktif().filter(x => x.hari === h), isi = new Set(live('jurnal').filter(j => j.tanggal === t).map(j => j.rombelId + '|' + j.jam)), by = {};
   J.forEach(x => { const o = by[x.guruId] = by[x.guruId] || { n: 0, isi: 0 }; o.n++; if (isi.has(x.rombelId + '|' + x.jam)) o.isi++; });
   const R = Object.entries(by).sort((a, b) => (a[1].isi / a[1].n) - (b[1].isi / b[1].n));
@@ -4222,11 +4281,11 @@ function jrPantau(el) {
 function jrWali(el) {
   const kls = isAdmin() || has('Kurikulum') ? kelasAll() : kelasWali(); if (!kls.length) { el.innerHTML = '<p class="mut">Anda belum tercatat sebagai wali kelas.</p>'; return; }
   let k = LS.get('jwK', kls[0]); if (!kls.includes(k)) k = kls[0]; const per = LS.get('jwP', 'bln'), ss = kelasMap()[k] || [];
-  const PM = live('presMapel').filter(p => p.status && periodeOk(p.tanggal, per)), PK = ('presensi' in S.d ? live('presensi') : []).filter(p => p.status && periodeOk(p.tanggal, per));
+  const PM = jpRekap().filter(p => p.status && periodeOk(p.tanggal, per)), PK = ('presensi' in S.d ? live('presensi') : []).filter(p => p.status && periodeOk(p.tanggal, per));
   el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Kelas<select id="jwK">${optHtml(kls, k)}</select></label><label class="f">Periode<select id="jwP">${optHtml(PER_OPS, per)}</select></label></div>
-   <p class="small mut">Kolom "hari" dari catatan guru piket (per hari); kolom "jam pelajaran" dari presensi guru mapel (per jam).</p>
+   <p class="small mut">Kolom "hari" dari catatan piket dan wali kelas (per hari). Kolom "jam pelajaran" dari presensi guru mapel (per jam).</p>
    <div class="scroll" style="max-height:60vh"><table><thead><tr><th>Nama</th><th class="c">Sakit (hari)</th><th class="c">Izin (hari)</th><th class="c">Alpa (hari)</th><th class="c">Terlambat</th><th class="c">Tidak hadir (jam pelajaran)</th></tr></thead><tbody>
-   ${ss.map(s => { const a = PK.filter(p => p.siswaId === s.id), b = PM.filter(p => p.siswaId === s.id); const n = k2 => a.filter(p => p.status === k2).length || ''; return `<tr><td>${esc(s.nama)}</td><td class="c">${n('S')}</td><td class="c">${n('I')}</td><td class="c">${n('A')}</td><td class="c">${n('T')}</td><td class="c">${b.length ? `${b.length} <span class="small mut">(${ST_MP.map(([kk]) => b.filter(p => p.status === kk).length ? kk + b.filter(p => p.status === kk).length : '').filter(Boolean).join(' ')})</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+   ${ss.map(s => { const a = PK.filter(p => p.siswaId === s.id), b = PM.filter(p => p.siswaId === s.id); const n = k2 => a.filter(p => p.status === k2).length || ''; return `<tr><td>${esc(s.nama)}</td><td class="c">${n('S')}</td><td class="c">${n('I')}</td><td class="c">${n('A')}</td><td class="c">${n('T')}</td><td class="c">${b.length ? `<details><summary>${b.length} JP</summary>${b.map(p=>esc(p.tanggal)+' · Jam '+esc(p.jam||String(p.jurnalId).split('|').pop())+' · '+esc(mapelOf(p.mapelId).nama||'')+' · '+esc(jpStatus[p.status]||p.status)).join('<br>')}</details>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
   $('#jwK').onchange = e => { LS.set('jwK', e.target.value); render(); }; $('#jwP').onchange = e => { LS.set('jwP', e.target.value); render(); };
 }
 
@@ -4294,6 +4353,166 @@ function gSupervisi(x) { const A = supAspek(), v = supNilai(x), g = (S.d.users |
    <table class="t kn" style="margin-top:6px"><thead><tr><th style="width:8mm">NO</th><th>ASPEK YANG DIAMATI</th><th style="width:10mm">1</th><th style="width:10mm">2</th><th style="width:10mm">3</th><th style="width:10mm">4</th></tr></thead><tbody>${A.map((a, i) => `<tr><td class="c">${i + 1}</td><td>${esc(a)}</td>${[1, 2, 3, 4].map(n => `<td class="c">${+v.s[i] === n ? '✓' : ''}</td>`).join('')}</tr>`).join('')}<tr><td colspan="2" style="text-align:right"><b>Nilai (jumlah skor ÷ skor maksimal × 100)</b></td><td colspan="4" class="c"><b>${v.n ?? ''}</b></td></tr><tr><td colspan="2" style="text-align:right"><b>Predikat</b></td><td colspan="4" class="c">${supPred(v.n)}</td></tr></tbody></table>
    <p style="font-size:11pt;margin-top:8px"><b>Catatan:</b> ${esc(x.catatan || '-')}</p><p style="font-size:11pt"><b>Tindak lanjut:</b> ${esc(x.tindak || '-')}</p>`
    + ttdDua('Guru yang disupervisi,', g.nama, g.nip, `${esc(cfg('kota') || 'Tangerang')}, ${esc(new Date(x.tanggal + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }))}<br>Supervisor,`, x.supervisor, ''));
+}
+/* Konfirmasi berdiri sendiri, terpisah dari jurnal dan kehadiran harian. */
+const jpStatus = {H:'Hadir',S:'Sakit',I:'Izin',D:'Dispensasi',X:'Tidak di kelas',A:'Alpa'};
+function jpSiap(el) {
+  if (perluGS(el,'konfirmasiJP')) return false;
+  const tabel=['jadwal','presensi','absenGuru','pengganti','konfirmasiJP','kalender','siswa','rombel','presMapel'];
+  if(tabel.map(k=>S.d[k]).some(a=>BELUM.has(a))) {
+    el.innerHTML='<p class="note">Memuat jadwal dan presensi…</p>'; return false;
+  }
+  return true;
+}
+function jpSlots(t) {
+  const h=hariDari(t);
+  if(hariLibur(t)) return [];
+  const ab=new Set(agHari(t).map(x=>x.guruId)), pg=pgHari(t);
+  const records=new Map(live('konfirmasiJP').filter(x=>x.tanggal===t).map(x=>[x.id,x]));
+  const kelas=new Map(rombelTP().map(x=>[x.id,x.nama]));
+  return jadwalAktif().filter(x=>x.hari===h&&kelas.has(x.rombelId)).map(x=>{
+    const {rombelId:rid,mapelId:mid,guruId:asal}=x, jam=+x.jam, id=jrId(t,rid,jam);
+    const g=pg.find(a=>a.rombelId===rid&&a.guruId===asal&&a.mapelId===mid&&+a.jam===jam);
+    const guru=g?.penggantiId||asal, perlu=!guru||ab.has(guru), old=records.get(id);
+    const record=old?.guruId===guru&&old.mapelId===mid?old:null;
+    return {rid,mid,asal,guru,jam,id,kelas:kelas.get(rid),record,versi:old?.versi||'',
+      status:perlu?'Perlu pengganti':record?'Dikonfirmasi':'Menunggu'};
+  }).sort((a,b)=>a.jam-b.jam||sortKelas(a.kelas,b.kelas));
+}
+function jpRekap(){
+  const rows=live('konfirmasiJP'), ids=new Set(rows.map(x=>x.id));
+  return live('presMapel').filter(p=>!ids.has(p.jurnalId)).concat(rows.flatMap(r=>
+    JSON.parse(r.absen).map(([siswaId,status])=>({siswaId,status,jurnalId:r.id,tanggal:r.tanggal,rombelId:r.rombelId,mapelId:r.mapelId,jam:r.jam}))));
+}
+function jpGuru(el){
+  if(!jpSiap(el))return;
+  const t=todayISO(), h=hariDari(t), kelompok=[];
+  const waktu=h==='Minggu'?[]:baris_waktu(h);
+  const perJam=new Set(live('presMapel').filter(p=>p.tanggal===t&&p.status).map(p=>p.jurnalId));
+  for(const x of jpSlots(t).filter(x=>x.guru===S.id&&x.status!=='Perlu pengganti')){
+    const last=kelompok[kelompok.length-1], prev=last?.[last.length-1];
+    if(prev&&prev.jam+1===x.jam&&prev.rid===x.rid&&prev.mid===x.mid&&prev.asal===x.asal&&!perJam.has(x.id)&&!perJam.has(prev.id)&&!prev.record&&!x.record) last.push(x);
+    else kelompok.push([x]);
+  }
+  const harian=new Map(presHari(t).map(p=>[p.siswaId,p.status])), kelas=kelasMap();
+  el.innerHTML=kelompok.length?'':'<p class="note">'+(hariLibur(t)?'Hari libur.':'Tidak ada jam mengajar untuk dikonfirmasi hari ini.')+'</p>';
+  for(const blok of kelompok){
+    const {rid,mid,kelas:k,guru,asal,record}=blok[0], ss=kelas[k]||[], jam=blok.map(x=>x.jam);
+    const dasar=ss.map(s=>s.id).sort().map(id=>[id,harian.get(id)||'']);
+    const awal=new Map(dasar.filter(([,v])=>['A','S','I','D'].includes(v)));
+    const lama=live('presMapel').filter(p=>blok.some(x=>x.id===p.jurnalId)&&p.status);
+    const nilai=record?new Map(JSON.parse(record.absen)):new Map(awal);
+    if(!record)lama.forEach(p=>nilai.set(p.siswaId,p.status));
+    const box=document.createElement('section'); box.className='jp-card'; el.append(box);
+    const w=jam.map(j=>waktu.find(a=>a.j===j)?.w).filter(Boolean);
+    const rentang=w.length?w[0].split('–')[0]+'–'+w[w.length-1].split('–')[1]:'';
+    box.innerHTML=`<h3>${esc(mapelOf(mid).nama||mid)} · ${esc(k)}</h3>
+      <div class="mut small">Jam ${jam.length>1?jam[0]+'–'+jam[jam.length-1]:jam[0]} · ${rentang} ${guru!==asal?'· Guru pengganti':''}</div>
+      <div class="jp-summary"></div><div class="jp-form" hidden></div>
+      <div class="btns"></div><p class="small mut" role="status"></p>`;
+    const form=box.querySelector('.jp-form'), bar=box.querySelector('.btns'), msg=box.querySelector('p');
+    function ringkas(){
+      const kec=ss.filter(s=>nilai.has(s.id));
+      box.querySelector('.jp-summary').innerHTML=`<b>${ss.length-kec.length} hadir dari ${ss.length} siswa</b>
+        <div class="small">${kec.map(s=>esc(s.nama)+' — '+esc(jpStatus[nilai.get(s.id)])).join('<br>')}</div>
+        <div class="small mut">${record?'✓ Sudah dikonfirmasi':lama.length?'Periksa catatan per jam yang sudah ada.':'Acuan dari piket dan wali kelas. Siswa tanpa catatan dianggap hadir.'}</div>`;
+    }
+    ringkas();
+    if(!ss.length||S.as){msg.textContent=S.as?'Mode pratinjau':'Belum ada siswa aktif.';continue}
+    function tombol(){
+      bar.innerHTML=(record?'':'<button class="btn pri" data-ok>Konfirmasi sesuai</button>')+'<button class="btn" data-edit>'+(record?'Koreksi jam ini':'Ada perubahan')+'</button>';
+      if(!record)bar.querySelector('[data-ok]').onclick=simpan;
+      bar.querySelector('[data-edit]').onclick=()=>{
+        form.hidden=false;
+        form.innerHTML='<p class="small">Ubah hanya siswa yang berbeda. Presensi harian tetap sama.</p>'+ss.map(s=>`<label>${esc(s.nama)}<select>${optHtml(Object.entries(jpStatus),nilai.get(s.id)||'H')}</select></label>`).join('');
+        form.onchange=()=>{form.querySelectorAll('select').forEach((a,i)=>a.value==='H'?nilai.delete(ss[i].id):nilai.set(ss[i].id,a.value));ringkas()};
+        bar.innerHTML='<button class="btn pri">Simpan konfirmasi</button><button class="btn">Batal</button>';
+        bar.firstChild.onclick=simpan;bar.lastChild.onclick=()=>jpGuru(el);
+      };
+    }
+    tombol();
+    if(blok.length>1){
+      const pilih=document.createElement('select');
+      pilih.setAttribute('aria-label','Jam yang dikonfirmasi');
+      pilih.innerHTML=optHtml([['','Semua jam di blok ini'],...jam.map(n=>[String(n),'Hanya jam '+n])],'');
+      box.insertBefore(pilih,bar);
+    }
+    async function simpan(){
+      if(pending()||flushing){msg.textContent='Tunggu sinkronisasi selesai, lalu coba lagi.';return}
+      const ubah=ss.filter(s=>nilai.get(s.id)!==awal.get(s.id)).map(s=>[s.id,nilai.get(s.id)||'H']);
+      const target=S.d;
+      box.querySelectorAll('button,select').forEach(a=>a.disabled=true);msg.textContent='Menyimpan…';
+      try{
+        const pilih=box.querySelector(':scope > select')?.value;
+        const targetJam=blok.filter(x=>!pilih||x.jam===+pilih);
+        const r=await api('konfirmasiJP',{tp:tpAktif(),sem:semAktif(),tanggal:t,rid,mid,jam:targetJam.map(x=>x.jam),dasar,ubah,versi:targetJam.map(x=>x.versi)});
+        if(!r.ok)throw Error(r.error||'Konfirmasi gagal');
+        if(S.d!==target)return;
+        target.konfirmasiJP=target.konfirmasiJP.filter(a=>!r.rows.some(x=>a.id===x.id)).concat(r.rows);
+        toast('Kehadiran jam '+targetJam.map(x=>x.jam).join(', ')+' dikonfirmasi',true);
+        if(el.isConnected)render();
+      }catch(e){msg.textContent=e.message;box.querySelectorAll('button,select').forEach(a=>a.disabled=false)}
+    }
+  }
+}
+
+function jpDashboard(el,t=todayISO(),jam=0,filter='Semua',tingkat=''){
+  if(!jpSiap(el))return;
+  if(['perangkat','supervisi','nilai'].map(k=>S.d[k]).some(a=>BELUM.has(a))){el.innerHTML='<p class="note">Memuat ringkasan kurikulum…</p>';return}
+  const slots=jpSlots(t), h=hariDari(t), W=h==='Minggu'?[]:baris_waktu(h);
+  const hariIni=t===todayISO(), now=new Date(), m=now.getHours()*60+now.getMinutes();
+  const pilihan=uniq(slots.map(x=>x.jam)), aktif=W.find(a=>a.j&&menit(a.w)<=m&&m<menit(a.w.split('–')[1]));
+  if(!pilihan.includes(jam))jam=hariIni&&pilihan.includes(aktif?.j)?aktif.j:pilihan[0];
+  const list=slots.filter(x=>x.jam===jam), ok=list.filter(x=>x.status==='Dikonfirmasi').length;
+  const perlu=list.filter(x=>x.status==='Perlu pengganti'), label=['Perlu pengganti','Menunggu','Dikonfirmasi'];
+  const matches=list.filter(x=>(filter==='Semua'||x.status===filter)&&(!tingkat||jenjangOf(x.kelas)===tingkat)).sort((a,b)=>label.indexOf(a.status)-label.indexOf(b.status));
+  const guru=guruList(), periode=x=>x.tp===tpAktif()&&x.sem===semAktif();
+  const pa=guru.filter(g=>{const {it}=paGet(g.id);return paItems().every(k=>it[k])}).length;
+  const sp=new Set(live('supervisi').filter(x=>periode(x)&&x.status==='Selesai').map(x=>x.guruId));
+  const nilai=new Set(live('nilai').filter(periode).map(x=>x.rombelId)), rb=rombelTP();
+  const info=[[3,'Konfirmasi kelas',ok,list.length,''],[2,'Perangkat lengkap',pa,guru.length,'perangkat'],[14,'Kelas dengan data nilai',rb.filter(r=>nilai.has(r.id)).length,rb.length,'nilai'],[1,'Guru disupervisi',guru.filter(g=>sp.has(g.id)).length,guru.length,'supervisi']];
+  const agenda=live('kalender').filter(a=>a.mulai<=t&&(a.selesai||a.mulai)>=t);
+  const title=!list.length?(hariLibur(t)?'Hari libur':'Tidak ada jadwal'):perlu.length?(perlu.length===1?esc(perlu[0].kelas):perlu.length+' kelas')+' perlu guru pengganti':'Tidak ada laporan kekurangan guru';
+  el.innerHTML=`<div class="jp-dash">
+    <div class="btns"><h2>Dashboard Kurikulum</h2><input type="date" aria-label="Tanggal pantauan" value="${esc(t)}">
+    ${jam?`<select aria-label="Jam pelajaran">${optHtml(pilihan.map(j=>[String(j),'Jam '+j+' · '+(W.find(a=>a.j===j)?.w||'')]),String(jam))}</select>`:''}
+    <button class="btn sm" data-today>Hari ini</button></div>
+    <div class="jp-grid"><section class="jp-banner"><b>${esc(h)} · ${jam?'Jam ke-'+jam:'Jadwal kelas'}</b>
+      <h2>${title}</h2><p>${list.length?ok+' dari '+list.length+' kelas terjadwal sudah dikonfirmasi.':'Tidak ada konfirmasi yang diperlukan.'}</p>
+      ${perlu.length&&boleh('piket')?'<a href="#piket" class="btn pri" data-piket>Atur pengganti →</a>':''}<img src="assets/sekolah.webp" alt=""></section>
+    <section class="jp-card"><h3>Perlu ditindaklanjuti</h3>
+      ${perlu.length?'<p>'+perlu.map(x=>esc(x.kelas)).join(', ')+' perlu pengganti</p>':''}
+      ${pa<guru.length?'<p><a href="#perangkat">Perangkat ajar '+(guru.length-pa)+' guru belum lengkap</a></p>':''}
+      ${!perlu.length&&pa===guru.length?'<p>Tidak ada tindak lanjut saat ini.</p>':''}
+      <p class="small mut">Status menunggu berarti guru belum mengonfirmasi kehadiran siswa. Kelas bisa tetap berlangsung.</p></section></div>
+    <div class="jp-stats">${info.map(([n,l,v,total,k])=>`<a class="jp-card" href="${k?'#'+k:'#jurnal'}" ${k?'':'data-monitor'}>${adminArt(n)}${l}<h2>${v} / ${total}</h2><progress max="${total||1}" value="${v}"></progress></a>`).join('')}</div>
+    <div class="jp-grid"><section class="jp-card"><div class="btns"><h3>Pantauan kelas</h3><select aria-label="Tingkat" data-level>${optHtml([['','Semua tingkat'],...uniq(list.map(x=>jenjangOf(x.kelas))).filter(Boolean).map(v=>[v,'Kelas '+v])],tingkat)}</select></div>
+    <div class="btns">${['Semua',...label].map(l=>`<button class="chip ${filter===l?'on':''}" data-status="${l}">${l}</button>`).join('')}</div>
+    <div class="jp-list">${matches.map(x=>`<details><summary><b>${esc(x.kelas)}</b> ${esc(mapelOf(x.mid).nama||x.mid)} <span class="tag ${x.status===label[0]?'no':x.record?'ok':'wait'}">${x.status}</span></summary>
+    <p>Guru terjadwal · ${esc(userName(x.asal))}${x.guru!==x.asal?'<br>Pengganti · '+esc(userName(x.guru)):''}</p></details>`).join('')||'<p>Tidak ada kelas untuk pilihan ini.</p>'}</div></section>
+    <section class="jp-card"><h3>Agenda ${hariIni?'hari ini':esc(tglID(t))}</h3>${agenda.map(a=>'<p>'+esc(a.nama)+'</p>').join('')||'<p>Belum ada agenda kalender.</p>'}<a href="#kalender">Kalender akademik →</a></section></div></div>`;
+  const q=k=>el.querySelector(k);
+  q('input').onchange=e=>jpDashboard(el,e.target.value||todayISO());
+  q('[data-today]').onclick=()=>jpDashboard(el);
+  if(jam)q('select[aria-label="Jam pelajaran"]').onchange=e=>jpDashboard(el,t,+e.target.value);
+  q('[data-level]').onchange=e=>jpDashboard(el,t,jam,filter,e.target.value);
+  el.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>jpDashboard(el,t,jam,b.dataset.status,tingkat));
+  if(q('[data-piket]'))q('[data-piket]').onclick=()=>{LS.set('pkD',hariIni?'':t);LS.set('pkTab','guru')};
+  q('[data-monitor]').onclick=e=>{e.preventDefault();q('.jp-list').scrollIntoView({block:'center'})};
+}
+function jpMenu(root){
+  const input=root.querySelector('[data-jp-search]');
+  if(!input)return;
+  input.oninput=()=>{
+    const term=input.value.trim().toLowerCase();
+    root.querySelectorAll('a[data-k]').forEach(a=>a.style.display=a.textContent.toLowerCase().includes(term)?'':'none');
+    root.querySelectorAll('details').forEach(d=>{
+      const match=[...d.querySelectorAll('a')].some(a=>!a.style.display);
+      d.style.display=match?'':'none';
+      if(term)d.removeAttribute('name');else d.name=root.id==='nav'?'admin-menu-side':'admin-menu-hp';
+      d.open=term?match:!!d.querySelector('a.on');
+    });
+  };
 }
 /* ===== UJIAN: peserta, nomor, ruang, pengawas, kartu, daftar hadir ===== */
 function ujData(u) { let d = {}; try { d = JSON.parse(u.data || '{}'); } catch (e) { } return Object.assign({ kelas: [], kap: 20, ruang: [], prefix: '', jadwal: [], pengawas: {}, susun: {} }, d); }
@@ -4952,7 +5171,7 @@ function syBackup(el) {
   $('#buSv') && ($('#buSv').onclick = async () => { $('#buSv').disabled = true; try { const r = await api('backupServer'); if (!r.ok) throw Error(r.error); toast('Salinan dibuat: ' + r.nama, true); } catch (e) { toast(e.message); } $('#buSv').disabled = false; });
 }
 function syArsip(el) {
-  const tp = tpAktif(), m = String(tp).match(/(\d{4})/), batas0 = m ? `${m[1]}-07-01` : todayISO(), T = { presensi: 'Kehadiran siswa (piket)', absenGuru: 'Guru tidak hadir', pengganti: 'Guru pengganti', jurnal: 'Jurnal mengajar', presMapel: 'Presensi per mapel', tatib: 'Tata tertib', kunjungan: 'Kunjungan perpustakaan', jurnalLab: 'Jurnal lab', presEks: 'Presensi ekskul', log: 'Log aktivitas' };
+  const tp = tpAktif(), m = String(tp).match(/(\d{4})/), batas0 = m ? `${m[1]}-07-01` : todayISO(), T = { konfirmasiJP:'Konfirmasi kehadiran per jam', presensi: 'Kehadiran siswa (piket)', absenGuru: 'Guru tidak hadir', pengganti: 'Guru pengganti', jurnal: 'Jurnal mengajar', presMapel: 'Presensi per mapel', tatib: 'Tata tertib', kunjungan: 'Kunjungan perpustakaan', jurnalLab: 'Jurnal lab', presEks: 'Presensi ekskul', log: 'Log aktivitas' };
   const hit = (t, b) => (S.d[t] || []).filter(x => String(x.tanggal || x.waktu || '').slice(0, 10) < b).length;
   el.innerHTML = `<p class="small">Supaya LIMATA tetap cepat dibuka, data harian sebelum tanggal batas dipindah ke lembar arsip (<code>nama_tabel_arsip</code>) di Google Sheet yang sama. Data arsip tidak hilang; Admin dan Kepala Sekolah tetap bisa membukanya di bawah. Lakukan setahun sekali setelah TP baru berjalan.</p>
    <div class="row" style="gap:10px;margin:8px 0"><label class="f">Arsipkan data sebelum tanggal<input type="date" id="arB" value="${batas0}"></label><button class="btn pri" id="arGo" style="align-self:end">Arsipkan</button></div>
@@ -5336,9 +5555,10 @@ const CARI_BAGIAN = [
   ['jadwal', 'jdTab', 'cetak', 'Cetak jadwal & Excel', 'print jadwal'],
   ['perangkat', null, null, 'Perangkat Pembelajaran', 'modul ajar atp cp prota promes rpp kumpul perangkat'],
   ['skenario', null, null, 'Cadangan & Skenario', 'skenario cadangan simulasi'],
-  ['jurnal', 'jrTab', 'isi', 'Isi jurnal & presensi', 'agenda mengajar absen siswa per jam jurnal kelas'],
+  ['jurnal', 'jrTab', 'konfirmasi', 'Konfirmasi kehadiran', 'presensi absen siswa per jam mapel kelas'],
+  ['jurnal', 'jrTab', 'isi', 'Jurnal opsional', 'agenda mengajar jurnal kelas'],
   ['jurnal', 'jrTab', 'riwayat', 'Riwayat jurnal saya', 'jurnal lama'],
-  ['jurnal', 'jrTab', 'pantau', 'Pantauan pengisian jurnal', 'guru belum isi jurnal'],
+  ['jurnal', 'jrTab', 'pantau', 'Pantauan kelas', 'guru pengganti konfirmasi kelas jadwal'],
   ['jurnal', 'jrTab', 'wali', 'Rekap kehadiran kelas', 'rekap absen wali kelas'],
   ['nilai', 'nlTab', 'buku', 'Buku nilai', 'input nilai sumatif formatif rapor'],
   ['nilai', 'nlTab', 'leger', 'Leger kelas', 'leger rapor ranking peringkat'],
@@ -5489,7 +5709,7 @@ function cariSelect(sel, ph) {
 
 /* HP/tablet: daftar semua menu per kelompok dalam satu layar (menu samping berubah jadi strip mendatar) */
 function bukaMenuHp() {
-  if (isAdmin()) { dialog(`<h2>Menu Admin</h2><div class="admin-menu-dialog">${adminNavHtml(true)}</div>`, close => { $$('[data-mh]').forEach(a => a.onclick = () => close()); }); return; }
+  if (isAdmin()||has('Kurikulum')) { dialog(`<h2>${isAdmin()?'Menu Admin':'Menu Kurikulum'}</h2><div class="admin-menu-dialog"><input type="search" data-jp-search placeholder="Cari menu…" aria-label="Cari menu">${adminNavHtml(true)}</div>`, close => { jpMenu($('.admin-menu-dialog')); $$('[data-mh]').forEach(a => a.onclick = () => close()); }); return; }
   let sep = '', html = ''; menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep" style="margin:10px 0 4px">${esc(sep)}</div>`; sep = ''; } html += `<a class="notif-i" href="#${m.k}" data-mh="1"><b>${esc(judulMenu(m))}</b></a>`; });
   dialog(`<h2>Semua menu</h2><a class="notif-i" href="#beranda" data-mh="1"><b>Beranda</b></a>${html}`, close => { $$('[data-mh]').forEach(a => a.onclick = () => close()); }); }
 document.addEventListener('click', e => { if (e.target && e.target.id === 'menuHp') bukaMenuHp(); });
@@ -6518,16 +6738,16 @@ async function pastikanTabel(T) { if (!S.raw) return; const perlu = T.filter(t =
 const hitungStatus = (L, f) => L.reduce((o, x) => { const k = x[f || 'status'] || '-'; o[k] = (o[k] || 0) + 1; return o; }, {});
 const ringkasStatus = o => Object.entries(o).map(([k, v]) => `${k}: ${v}`).join(' · ') || '–';
 async function profilSiswa(id) {
-  toast('Memuat profil…'); try { await pastikanTabel(['presensi', 'presMapel', 'tatib', 'prestasi', 'anggotaEks', 'ekskul', 'mutasi', 'dokumen', 'suratMeta', 'suratTU', 'siswaAdm', 'rpel']); } catch (e) { }
+  toast('Memuat profil…'); try { await pastikanTabel(['presensi', 'konfirmasiJP', 'presMapel', 'tatib', 'prestasi', 'anggotaEks', 'ekskul', 'mutasi', 'dokumen', 'suratMeta', 'suratTU', 'siswaAdm', 'rpel']); } catch (e) { }
   const s = live('siswa').find(x => x.id === id); if (!s) { toast('Siswa tidak ditemukan'); return; }
   const tp = tpAktif(), wk = s.kelas ? waliOf(s.kelas) : null, r = live('rpel').find(x => x.id === id) || null;
-  const pres = live('presensi').filter(x => x.siswaId === id), presM = live('presMapel').filter(x => x.siswaId === id), tb = live('tatib').filter(x => x.siswaId === id && x.status !== 'Ditolak'), poin = tb.filter(x => x.status === 'Terverifikasi').reduce((a, x) => a + (+x.poin || 0), 0);
+  const pres = live('presensi').filter(x => x.siswaId === id), presM = jpRekap().filter(x => x.siswaId === id), tb = live('tatib').filter(x => x.siswaId === id && x.status !== 'Ditolak'), poin = tb.filter(x => x.status === 'Terverifikasi').reduce((a, x) => a + (+x.poin || 0), 0);
   const pr = live('prestasi').filter(x => x.siswaId === id), ek = live('anggotaEks').filter(x => x.siswaId === id).map(a => (live('ekskul').find(e => e.id === a.ekskulId) || {}).nama).filter(Boolean);
   const mt = live('mutasi').filter(x => x.siswaId === id), dk = live('dokumen').filter(d => d.refId === id), meta = Object.fromEntries(live('suratMeta').map(m => [m.id, m])), sr = live('suratTU').filter(x => (meta[x.id] || {}).refId === id);
   const blok = (j, isi) => `<h3 style="margin:12px 0 4px">${j}</h3>${isi}`;
   const html = `<h2>${esc(s.nama)}</h2><p class="small mut">Profil digital siswa · ${esc(s.status || 'Aktif')} · TP ${esc(tp)}</p>
    <table class="small" style="width:100%">${[['Kelas / wali kelas', `${s.kelas || '-'}${wk ? ' · ' + wk.nama : ''}`], ['NIS / NISN', `${s.nis || '-'} / ${s.nisn || '-'}`], ['L/P · agama', `${s.jk || '-'} · ${s.agama || '-'}`], ['Tempat, tgl lahir', [s.tempatLahir, s.tglLahir ? tgl2(s.tglLahir) : ''].filter(Boolean).join(', ') || '-'], ['Orang tua', s.ortu || (r && (r.ayah || r.ibu)) || '-'], ['Kontak orang tua', (r && r.telpOrtu) || s.hpOrtu || '-']].map(([a, b]) => `<tr><td class="mut" style="width:40%">${a}</td><td><b>${esc(b)}</b></td></tr>`).join('')}</table>
-   ${blok('Kehadiran', `<p class="small">Harian (piket): ${esc(ringkasStatus(hitungStatus(pres)))}<br>Per jam pelajaran: ${esc(ringkasStatus(hitungStatus(presM)))}</p>`)}
+   ${blok('Kehadiran', `<p class="small">Harian (piket): ${esc(ringkasStatus(hitungStatus(pres)))}<br>Per jam pelajaran: ${esc(ringkasStatus(hitungStatus(presM)).replace('X:', 'Tidak di kelas:'))}</p>`)}
    ${blok('Tata tertib', `<p class="small">${tb.length} catatan · <b>${poin}</b> poin terverifikasi${tb.length ? '<br>' + tb.slice(-3).reverse().map(x => `${esc(tgl2(x.tanggal))} ${esc(x.jenis)}`).join('<br>') : ''}</p>`)}
    ${blok('Prestasi & ekstrakurikuler', `<p class="small">${pr.map(x => `${esc(x.juara || '')} ${esc(x.lomba || '')} (${esc(x.tingkat || '')})`).join('<br>') || 'Belum ada prestasi tercatat.'}<br>Ekskul: ${esc(ek.join(', ') || '–')}</p>`)}
    ${blok('Administrasi', `<p class="small">Mutasi: ${mt.map(m => `${esc(m.jenis)} ${esc(tgl2(m.tanggal))}`).join(', ') || '–'}<br>Surat: ${sr.map(x => `${esc(x.nomor)} (${esc(x.perihal)})`).join('; ') || '–'}<br>Dokumen digital: ${dk.map(d => esc(d.judul)).join(', ') || '–'}</p>`)}

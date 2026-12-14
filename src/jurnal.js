@@ -3,11 +3,11 @@ const ST_MP = [['S', 'Sakit'], ['I', 'Izin'], ['A', 'Alpa'], ['D', 'Dispensasi']
 const jrTgl = () => LS.get('jrD', '') || todayISO();
 VIEWS.jurnal = el => {
   if (perluGS(el, 'jurnal')) return;
-  const TAB = [['isi', 'Isi jurnal & presensi'], ['riwayat', 'Riwayat saya'], ...(isAdmin() || has('Kurikulum', 'Kepala Sekolah') ? [['pantau', 'Pantauan pengisian']] : []), ...(kelasWali().length || isAdmin() || has('Kurikulum') ? [['wali', 'Rekap kehadiran kelas']] : [])];
-  let tab = LS.get('jrTab', 'isi'); if (!TAB.some(t => t[0] === tab)) tab = 'isi';
-  el.innerHTML = `<div class="sheet"><span class="pill">Jurnal mengajar</span><div class="chips" id="jrT" style="margin:10px 0 12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="jrB"></div></div>`;
+  const TAB = [...('konfirmasiJP' in S.d ? [['konfirmasi','Konfirmasi hari ini']] : []), ['isi', 'Jurnal opsional'], ['riwayat', 'Riwayat saya'], ...(isAdmin() || has('Kurikulum', 'Kepala Sekolah') ? [['pantau', 'Pantauan kelas']] : []), ...(kelasWali().length || isAdmin() || has('Kurikulum') ? [['wali', 'Rekap kehadiran kelas']] : [])];
+  let tab = LS.get('jrTab', TAB[0][0]); if (!TAB.some(t => t[0] === tab)) tab = 'isi';
+  el.innerHTML = `<div class="sheet"><span class="pill">Kehadiran & jurnal</span><div class="chips" id="jrT" style="margin:10px 0 12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="jrB"></div></div>`;
   $('#jrT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('jrTab', b.dataset.k); render(); } };
-  ({ isi: jrIsi, riwayat: jrRiwayat, pantau: jrPantau, wali: jrWali })[tab]($('#jrB'));
+  ({ konfirmasi: jpGuru, isi: jrIsi, riwayat: jrRiwayat, pantau: jrPantau, wali: jrWali })[tab]($('#jrB'));
 };
 const jrId = (t, rid, jam) => `${t}|${rid}|${jam}`;
 function jrIsi(el) {
@@ -35,6 +35,11 @@ function jrIsi(el) {
     <p class="small mut" style="margin:8px 0 4px">Presensi: siswa yang tidak diklik dianggap hadir. Tanda dari guru piket hari ini ditampilkan sebagai bantuan.</p>
     <div class="scroll" style="max-height:48vh"><table><tbody>${ss.map((s, i) => { const p = P[s.id]; return `<tr><td style="width:30px">${i + 1}</td><td>${esc(s.nama)}${piket[s.id] && piket[s.id] !== 'T' ? ` <span class="tag wait" title="dicatat guru piket">${esc(stNama(piket[s.id]))}</span>` : ''}</td><td style="white-space:nowrap">${ST_MP.map(([k, l]) => w ? `<button class="chip ${p && p.status === k ? 'on' : ''}" data-pm="${s.id}" data-k="${k}" title="${l}" style="padding:4px 8px;min-width:32px">${k}</button>` : (p && p.status === k ? `<span class="tag wait">${l}</span>` : '')).join(' ')}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="small" style="margin-top:6px">Hadir ${ss.length - Object.keys(P).filter(k => P[k].status).length} dari ${ss.length} · ${ST_MP.map(([k, l]) => `${l} ${Object.values(P).filter(p => p.status === k).length}`).join(' · ')}</p></div>`;
+  if ('konfirmasiJP' in S.d) {
+    const card=$('#jrF .card');
+    card.querySelectorAll('p,.scroll').forEach(a=>a.remove());
+    card.insertAdjacentHTML('beforeend','<p class="small">Presensi siswa tersedia di tab Konfirmasi hari ini.</p>');
+  }
   if (!w) return;
   $('#jrM').onchange = e => { simpanJ({ materi: e.target.value.trim() }); toast('Tersimpan', true); };
   $('#jrC').onchange = e => { simpanJ({ catatan: e.target.value.trim() }); toast('Tersimpan', true); };
@@ -44,7 +49,7 @@ function jrIsi(el) {
     pushUndo('presensi ' + sNama(sid), () => parts.reverse().forEach(u => u.fn())); render(); });
 }
 function jrRiwayat(el) {
-  const L = live('jurnal').filter(j => j.guruId === S.id).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal) || b.jam - a.jam), rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), abs = id => live('presMapel').filter(p => p.jurnalId === id && p.status).length;
+  const L = live('jurnal').filter(j => j.guruId === S.id).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal) || b.jam - a.jam), rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), rekap = jpRekap(), abs = id => rekap.filter(p => p.jurnalId === id && p.status).length;
   el.innerHTML = `<div class="btns" style="margin-bottom:8px"><button class="btn sm" id="jrX">Unduh Excel</button><button class="btn sm" id="jrP">Cetak jurnal bulan ini (F4)</button></div>
    <div class="scroll" style="max-height:60vh"><table><thead><tr><th>Tanggal</th><th>Jam</th><th>Kelas</th><th>Mapel</th><th>Materi</th><th class="c">Tidak hadir</th><th>Catatan</th></tr></thead><tbody>${L.map(j => `<tr><td class="small">${tgl2(j.tanggal)}</td><td>${esc(j.jam)}</td><td>${esc(rbN[j.rombelId] || '')}</td><td>${esc(kodeMapel(j.mapelId))}</td><td class="small">${esc(j.materi)}</td><td class="c">${abs(j.id) || ''}</td><td class="small">${esc(j.catatan)}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">Belum ada.</td></tr>'}</tbody></table></div>`;
   const xl = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Tanggal', 'Jam', 'Kelas', 'Mapel', 'Materi', 'Tidak hadir', 'Catatan'], ...L.map(j => [j.tanggal, +j.jam, rbN[j.rombelId], mapelOf(j.mapelId).nama, j.materi, abs(j.id), j.catatan])]), 'Jurnal'); saveFile(`Jurnal Mengajar ${S.nama}.xlsx`, xlsxBlob(wb)); };
@@ -55,6 +60,7 @@ function jrRiwayat(el) {
      + ttdDua('Mengetahui,<br>Kepala Sekolah,', cfg('kepsek'), cfg('nipKepsek'), `${esc(cfg('kota') || 'Tangerang')}, ${tglHariIni()}<br>Guru Mata Pelajaran,`, S.nama, me.nip), true)], { xlsx: xl }); };
 }
 function jrPantau(el) {
+  if('konfirmasiJP' in S.d)return jpDashboard(el);
   const t = jrTgl(), h = hariDari(t), J = jadwalAktif().filter(x => x.hari === h), isi = new Set(live('jurnal').filter(j => j.tanggal === t).map(j => j.rombelId + '|' + j.jam)), by = {};
   J.forEach(x => { const o = by[x.guruId] = by[x.guruId] || { n: 0, isi: 0 }; o.n++; if (isi.has(x.rombelId + '|' + x.jam)) o.isi++; });
   const R = Object.entries(by).sort((a, b) => (a[1].isi / a[1].n) - (b[1].isi / b[1].n));
@@ -65,11 +71,11 @@ function jrPantau(el) {
 function jrWali(el) {
   const kls = isAdmin() || has('Kurikulum') ? kelasAll() : kelasWali(); if (!kls.length) { el.innerHTML = '<p class="mut">Anda belum tercatat sebagai wali kelas.</p>'; return; }
   let k = LS.get('jwK', kls[0]); if (!kls.includes(k)) k = kls[0]; const per = LS.get('jwP', 'bln'), ss = kelasMap()[k] || [];
-  const PM = live('presMapel').filter(p => p.status && periodeOk(p.tanggal, per)), PK = ('presensi' in S.d ? live('presensi') : []).filter(p => p.status && periodeOk(p.tanggal, per));
+  const PM = jpRekap().filter(p => p.status && periodeOk(p.tanggal, per)), PK = ('presensi' in S.d ? live('presensi') : []).filter(p => p.status && periodeOk(p.tanggal, per));
   el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Kelas<select id="jwK">${optHtml(kls, k)}</select></label><label class="f">Periode<select id="jwP">${optHtml(PER_OPS, per)}</select></label></div>
-   <p class="small mut">Kolom "hari" dari catatan guru piket (per hari); kolom "jam pelajaran" dari presensi guru mapel (per jam).</p>
+   <p class="small mut">Kolom "hari" dari catatan piket dan wali kelas (per hari). Kolom "jam pelajaran" dari presensi guru mapel (per jam).</p>
    <div class="scroll" style="max-height:60vh"><table><thead><tr><th>Nama</th><th class="c">Sakit (hari)</th><th class="c">Izin (hari)</th><th class="c">Alpa (hari)</th><th class="c">Terlambat</th><th class="c">Tidak hadir (jam pelajaran)</th></tr></thead><tbody>
-   ${ss.map(s => { const a = PK.filter(p => p.siswaId === s.id), b = PM.filter(p => p.siswaId === s.id); const n = k2 => a.filter(p => p.status === k2).length || ''; return `<tr><td>${esc(s.nama)}</td><td class="c">${n('S')}</td><td class="c">${n('I')}</td><td class="c">${n('A')}</td><td class="c">${n('T')}</td><td class="c">${b.length ? `${b.length} <span class="small mut">(${ST_MP.map(([kk]) => b.filter(p => p.status === kk).length ? kk + b.filter(p => p.status === kk).length : '').filter(Boolean).join(' ')})</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+   ${ss.map(s => { const a = PK.filter(p => p.siswaId === s.id), b = PM.filter(p => p.siswaId === s.id); const n = k2 => a.filter(p => p.status === k2).length || ''; return `<tr><td>${esc(s.nama)}</td><td class="c">${n('S')}</td><td class="c">${n('I')}</td><td class="c">${n('A')}</td><td class="c">${n('T')}</td><td class="c">${b.length ? `<details><summary>${b.length} JP</summary>${b.map(p=>esc(p.tanggal)+' · Jam '+esc(p.jam||String(p.jurnalId).split('|').pop())+' · '+esc(mapelOf(p.mapelId).nama||'')+' · '+esc(jpStatus[p.status]||p.status)).join('<br>')}</details>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
   $('#jwK').onchange = e => { LS.set('jwK', e.target.value); render(); }; $('#jwP').onchange = e => { LS.set('jwP', e.target.value); render(); };
 }
 

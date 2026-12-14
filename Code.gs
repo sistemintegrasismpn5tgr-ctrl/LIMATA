@@ -83,6 +83,7 @@ const TABLES = {
   mutasi:    ['id', 'siswaId', 'jenis', 'tanggal', 'kelas', 'sekolah', 'alasan', 'nomorSurat', 'hapus'],
   jurnalLab: ['id', 'unit', 'tanggal', 'jam', 'kelas', 'guruId', 'kegiatan', 'alat', 'catatan', 'hapus'],
   jurnal:    ['id', 'tanggal', 'jam', 'rombelId', 'mapelId', 'guruId', 'materi', 'catatan', 'hapus'],
+  konfirmasiJP: ['id','tanggal','jam','rombelId','mapelId','guruId','absen','versi','hapus'],
   presMapel: ['id', 'jurnalId', 'tanggal', 'siswaId', 'rombelId', 'mapelId', 'status', 'hapus'],
   supervisi: ['id', 'tp', 'sem', 'guruId', 'tanggal', 'jenis', 'supervisor', 'skor', 'nilai', 'catatan', 'tindak', 'status', 'hapus'],
   kalender:  ['id', 'mulai', 'selesai', 'jenis', 'nama', 'ket', 'hapus'],
@@ -260,7 +261,7 @@ function handle_(p) {
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { return upsert_(t, t === 'lapWali' ? validasiLapWali_(rows, siapa) : t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { if(['presensi','pengganti','absenGuru'].includes(t)) cekPiketJP_(t,rows,siapa); return upsert_(t, t === 'lapWali' ? validasiLapWali_(rows, siapa) : t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -325,6 +326,11 @@ function handle_(p) {
       case 'ksMplsSimpan': {
         if(!ksBagiTulis_(siapa))throw Error('Hanya pengelola Kesiswaan/Kurikulum');
         const row=withLock_(()=>{const x=ksMplsValidasi_(p.row||{});upsert_('ksMpls',[x],siapa.nama);return x;});catat_(siapa.nama,'administrasi MPLS',row.id);return out_({ok:true,row});
+      }
+      case 'konfirmasiJP': {
+        const rows = withLock_(() => simpanJP_(p, siapa));
+        catat_(siapa.nama, 'Konfirmasi kehadiran', rows.map(x=>x.id).join(', '));
+        return out_({ok:true,rows});
       }
       case 'raporBaca': return out_(raporSemester_(p,siapa,false));
       case 'raporSimpan': {
@@ -746,6 +752,15 @@ function ambil_(siapa, pilih) {
     disposisi: function () { return baca_('disposisi').filter(function (d) { return punya('Admin Sistem') || punya('Kepala Sekolah') || punya('TU') || String(d.kepada).split(',').indexOf(siapa.id) >= 0; }); },
     mutasi: function () { return baca_('mutasi'); },
     jurnalLab: function () { return baca_('jurnalLab'); },
+    konfirmasiJP: function () {
+      const semua = ['Admin Sistem','Kurikulum','Kepala Sekolah','BK','Kesiswaan'].some(punya);
+      const {tp,sem}=lwTindakPeriode_();
+      const piket=new Set(baca_('tt').filter(a=>a.hapus!=='1'&&a.tp===tp&&a.sem===sem&&a.guruId===siapa.id&&a.kategori==='Piket Harian').map(a=>a.jenis));
+      const hariIni=piket.size?Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd'):'';
+      const bertugas=piket.has('Piket Hari '+['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(hariIni+'T00:00:00Z').getUTCDay()]);
+      const wali = new Set(rombelNilai.filter(r=>r.waliId===siapa.id).map(r=>r.id));
+      return baca_('konfirmasiJP').filter(x=>semua || x.guruId===siapa.id || wali.has(x.rombelId) || (bertugas&&x.tanggal===hariIni));
+    },
     jurnal: function () { return baca_('jurnal'); },
  presMapel: function () { return baca_('presMapel'); },
     supervisi: function () { return punya('Admin Sistem') || punya('Kurikulum') || punya('Kepala Sekolah') ? baca_('supervisi') : baca_('supervisi').filter(function (x) { return x.guruId === siapa.id; }); },
@@ -1460,7 +1475,7 @@ function withLock_(fn) { const lock = LockService.getScriptLock(); lock.waitLock
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 /* ===== Arsip data lama: baris bertanggal sebelum batas dipindah ke lembar <tabel>_arsip ===== */
-const ARSIP = { presensi: 'tanggal', absenGuru: 'tanggal', pengganti: 'tanggal', jurnal: 'tanggal', presMapel: 'tanggal', tatib: 'tanggal', kunjungan: 'tanggal', jurnalLab: 'tanggal', presEks: 'tanggal', log: 'waktu' };
+const ARSIP = { konfirmasiJP:'tanggal', presensi: 'tanggal', absenGuru: 'tanggal', pengganti: 'tanggal', jurnal: 'tanggal', presMapel: 'tanggal', tatib: 'tanggal', kunjungan: 'tanggal', jurnalLab: 'tanggal', presEks: 'tanggal', log: 'waktu' };
 function arsipkan_(batas, oleh) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(batas)) throw new Error('Tanggal batas tidak valid');
   const hasil = {};
@@ -1975,4 +1990,60 @@ function raporSemester_(p,s,save){
  rows.push(record('',meta));
  upsert_('raporSemester',rows,s.nama);
  return {ok:true,version:next,count:seen.size};
+}
+
+// Satu baris per JP. Seluruh blok diverifikasi sebelum ada penulisan.
+function simpanJP_(p,s) {
+  const {tp,sem}=lwTindakPeriode_(), t=p.tanggal, rid=p.rid;
+  const aktif=k=>baca_(k).filter(x=>x.hapus!=='1');
+  if(!s.peran.some(k=>['Guru','Wali Kelas','Kurikulum'].includes(k))) throw Error('Peran tidak sesuai.');
+  if(!tp||!sem||p.tp!==tp||p.sem!==sem||t!==Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd')) throw Error('Konfirmasi hanya untuk jadwal hari ini.');
+  const hari=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(t+'T00:00:00Z').getUTCDay()];
+  if(aktif('kalender').some(k=>k.jenis==='Libur'&&k.mulai<=t&&(k.selesai||k.mulai)>=t)) throw Error('Hari libur.');
+  const r=aktif('rombel').find(x=>x.tp===tp&&x.id===rid);
+  if(!r||!r.nama||!Array.isArray(p.jam)||!p.jam.length||p.jam.length>30) throw Error('Kelas atau jam tidak valid.');
+  const jadwal=aktif('jadwal').filter(x=>x.tp===tp&&x.sem===sem&&x.hari===hari&&x.rombelId===rid);
+  const pg=aktif('pengganti').filter(x=>x.tanggal===t&&x.rombelId===rid);
+  const absenGuru=new Set(aktif('absenGuru').filter(x=>x.tanggal===t).map(x=>x.guruId));
+  const lama=new Map(aktif('konfirmasiJP').map(x=>[x.id,x]));
+  const ids=aktif('siswa').filter(x=>(x.status||'Aktif')==='Aktif'&&x.kelas===r.nama).map(x=>x.id).sort();
+  const harian=new Map(aktif('presensi').filter(x=>x.tanggal===t).map(x=>[x.siswaId,x.status]));
+  const dasar=ids.map(id=>[id,harian.get(id)||'']);
+  if(!ids.length||JSON.stringify(dasar)!==JSON.stringify(p.dasar)) throw Error('Data siswa atau presensi berubah. Muat ulang dahulu.');
+  const absen=new Map(dasar.filter(([,v])=>['S','I','A','D'].includes(v)));
+  if(!Array.isArray(p.ubah)||p.ubah.length>ids.length) throw Error('Perubahan tidak valid.');
+  for(const [id,v] of p.ubah){
+    if(!ids.includes(id)||!['H','S','I','D','X','A'].includes(v)) throw Error('Siswa atau status tidak valid.');
+    if(v==='H') absen.delete(id); else absen.set(id,v);
+  }
+  let asal;
+  const rows=p.jam.map((j,i)=>{
+    if(!Number.isInteger(j)||j<1||(i&&j!==p.jam[i-1]+1)) throw Error('Jam harus berurutan.');
+    const x=jadwal.find(a=>+a.jam===j);
+    if(!x||!x.mapelId||x.mapelId!==p.mid||(i&&asal!==x.guruId)) throw Error('Jadwal berubah.');
+    asal=x.guruId;
+    const g=pg.find(a=>+a.jam===j&&a.guruId===asal&&a.mapelId===x.mapelId);
+    if((g?.penggantiId||asal)!==s.id||absenGuru.has(s.id)) throw Error('Bukan jadwal mengajar Anda.');
+    const id=[t,rid,j].join('|'), old=lama.get(id);
+    if((old?.versi||'')!==p.versi?.[i]) throw Error('Konfirmasi berubah. Muat ulang dahulu.');
+    return {id,tanggal:t,jam:String(j),rombelId:rid,mapelId:x.mapelId,guruId:s.id,absen:JSON.stringify([...absen]),versi:String(+(old?.versi||0)+1),hapus:''};
+  });
+  upsert_('konfirmasiJP',rows,s.nama);
+  return rows;
+}
+
+function cekPiketJP_(t,rows,s){
+  if(s.peran.some(k=>['Admin Sistem','Kurikulum','Kesiswaan','Kepala Sekolah'].includes(k)))return;
+  const {tp,sem}=lwTindakPeriode_();
+  const tugas=baca_('tt').filter(a=>a.hapus!=='1'&&a.tp===tp&&a.sem===sem&&a.guruId===s.id&&a.kategori==='Piket Harian');
+  const kelas=new Set(baca_('rombel').filter(a=>a.hapus!=='1'&&a.tp===tp&&a.waliId===s.id).map(a=>a.nama));
+  const siswa=new Map(baca_('siswa').filter(a=>a.hapus!=='1').map(a=>[a.id,a.kelas]));
+  for(const a of rows){
+    const hari=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(a.tanggal+'T00:00:00Z').getUTCDay()];
+    const piket=tugas.some(x=>x.jenis==='Piket Hari '+hari);
+    const wali=t==='presensi'&&s.peran.includes('Wali Kelas')&&kelas.has(siswa.get(a.siswaId))&&siswa.get(a.siswaId)===a.kelas;
+    const id=t==='presensi'?a.siswaId:t==='pengganti'?a.rombelId+'|'+a.jam:a.guruId;
+    if(!/^\d{4}-\d\d-\d\d$/.test(a.tanggal)||a.id!==a.tanggal+'|'+id||(!wali&&!piket))throw Error('Di luar tugas piket atau kelas binaan.');
+    if(t==='presensi'&&a.hapus!=='1'&&!['A','S','I','D','T'].includes(a.status))throw Error('Status harian tidak valid.');
+  }
 }

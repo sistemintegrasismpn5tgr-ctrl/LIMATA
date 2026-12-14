@@ -15,6 +15,7 @@ const menit = t => { const m = String(t || '').match(/(\d{1,2})[.:](\d{2})/); re
 const jamStr = m => `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`;
 /* baris waktu satu hari: pembuka, JP 1..n, istirahat */
 function baris_waktu(h) {
+  if(!HARI_ALL.includes(h))return [];
   const W = JW(), P = W.per[h], dur = nNum(P.durasi) || nNum(W.durasi) || 40, ist = {}; String(P.ist || '').split(',').forEach(x => { const [a, b] = x.split(':').map(nNum); if (a) ist[a] = b || 15; });
   let t = menit(P.mulai); const out = [];
   if (nNum(P.pembuka)) { out.push({ t: 'kg', ket: P.ketPembuka || 'Kegiatan', w: `${jamStr(t)}–${jamStr(t + nNum(P.pembuka))}` }); t += nNum(P.pembuka); }

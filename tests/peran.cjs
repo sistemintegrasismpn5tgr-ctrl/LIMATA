@@ -339,3 +339,36 @@ console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa'
  assert.equal(ok(sarCall('Guru','getAll',{tabel:['raporSemester']})).data.raporSemester,undefined);
  console.log('Rapor semester: akses, versi, validasi dan penyimpanan lulus');
 }
+
+{
+ const t='2026-12-14',tp='2026/2027',sem='Ganjil',gid=idOf('Guru'),wid=idOf('Wali Kelas');
+ const fmt=ctx.Utilities.formatDate;
+ ctx.Utilities.formatDate=(d,z,f)=>f==='yyyy-MM-dd'?t:fmt(d,z,f);
+ const seed=(k,rows)=>ctx.upsert_(k,rows,'uji');
+ seed('config',[{id:'tp',value:tp},{id:'sem',value:sem}]);
+ seed('rombel',[{id:'jp-r',nama:'7 Uji',waliId:wid,tp}]);
+ seed('siswa',['jp-a','jp-b'].map(id=>({id,kelas:'7 Uji',nama:id})));
+ const jadwal=[3,4].map(jam=>({id:'jp-'+jam,tp,sem,hari:'Senin',jam:String(jam),rombelId:'jp-r',mapelId:'jp-m',guruId:gid}));
+ seed('jadwal',jadwal);
+ const harian={id:t+'|jp-a',tanggal:t,siswaId:'jp-a',kelas:'7 Uji',status:'S'};
+ const tulis=(r,row)=>call({...akun(r),action:'upsert',table:'presensi',rows:[row]});
+ assert(!tulis('Guru',harian).ok);
+ assert(!tulis('Wali Kelas',{...harian,kelas:'8C'}).ok);
+ assert(tulis('Wali Kelas',harian).ok);
+ const req={action:'konfirmasiJP',tp,sem,tanggal:t,rid:'jp-r',mid:'jp-m',jam:[3,4],versi:['',''],dasar:[['jp-a','S'],['jp-b','']],ubah:[]};
+ const send=(o={},r='Guru')=>call({...akun(r),...req,...o});
+ assert(!send({},'Wali Kelas').ok);
+ for(const o of [{jam:[3,5]},{dasar:[]},{ubah:[['luar','X']]},{mid:'lain'},{tanggal:'2026-12-15'}])assert(!send(o).ok);
+ const ok=send();assert(ok.ok,ok.error);assert.equal(ok.rows.length,2);
+ assert.equal(ok.rows[0].absen,'[["jp-a","S"]]');assert(!send().ok);
+ const fix=send({jam:[4],versi:['1'],ubah:[['jp-a','H'],['jp-b','X']]});
+ assert(fix.ok,fix.error);assert.equal(fix.rows[0].absen,'[["jp-b","X"]]');
+ const cek=call({...akun('Kurikulum'),action:'getAll',tabel:['presensi','konfirmasiJP']}).data;
+ assert.equal(cek.presensi.find(x=>x.id===harian.id).status,'S');
+ assert.equal(cek.konfirmasiJP.find(x=>x.id===t+'|jp-r|3').absen,ok.rows[0].absen);
+ seed('absenGuru',[{id:t+'|'+gid,tanggal:t,guruId:gid,status:'Izin'}]);
+ const g={jam:[3],versi:['1']};assert(!send(g).ok);
+ seed('pengganti',[{...jadwal[0],id:t+'|jp-r|3',tanggal:t,penggantiId:wid}]);
+ assert(send(g,'Wali Kelas').ok);
+ console.log('Presensi JP, koreksi terpisah, wali, pengganti dan versi lulus');
+}

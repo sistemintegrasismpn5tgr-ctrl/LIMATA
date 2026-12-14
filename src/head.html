@@ -303,6 +303,41 @@ th{background:#f7f9f7}tr.click:hover td{background:#f1f7f2}
 .oc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:46vh;overflow:auto}
 .oc-s{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;background:#fff;cursor:pointer;font:inherit;min-height:52px}
 .oc-s:hover{border-color:var(--pri,#1f6f4a)}.oc-s span{font-size:12px;color:#777}.oc-s.sudah{opacity:.55;cursor:default;background:#f4f4f1}
+body.kurikulum-jp:has(#app:not([hidden])){--bg:#f7f7fe;--ink:#272449;--muted:#68668a;--line:#e1e0f1;--deep:#5542c0;--mint:#eeebff;--mintD:#5343b7;--gold:#8575e4;--good:#5140b6;--peach:#f5ebff;--peachD:#73459b}
+.jp-dash a:not(.btn){color:#5542c0;text-decoration:none}
+.jp-dash a.jp-card{color:#2c2855;transition:border-color .15s}
+.jp-dash a.jp-card:hover{border-color:#8174dc}
+.jp-stats .limata-nav-art{float:right}
+.jp-dash progress{border:0;appearance:none;border-radius:6px;overflow:hidden}
+.jp-dash progress::-webkit-progress-bar{background:#eeecfa}
+.jp-dash progress::-webkit-progress-value{background:#7863df}
+.jp-dash .tag.ok{color:#3d54b0;background:#e6efff}
+.jp-dash{color:#2c2855;display:grid;gap:16px;grid-template-columns:minmax(0,1fr);margin-bottom:16px}
+.jp-dash h2,.jp-card h3{margin:0 0 8px;letter-spacing:-.025em}
+.jp-grid,.jp-stats{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:16px}
+.jp-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.jp-card,.jp-banner{padding:20px;background:white;border:1px solid #e6e5f6;border-radius:18px;min-width:0;overflow-wrap:anywhere;color:#302c55}
+.jp-card{margin-bottom:14px}
+.jp-dash .jp-card{margin:0}
+.jp-banner{background:linear-gradient(115deg,#efeaff,#d4dfff);position:relative;padding:26px 42% 26px 24px}
+.jp-banner img{position:absolute;width:40%;height:88%;object-fit:contain;bottom:6%;right:2%}
+.jp-banner h2{margin:14px 0;font-size:clamp(20px,2vw,28px)}
+.jp-banner b,.jp-stats a,.jp-card summary{font-size:14px;font-weight:600}
+.jp-stats .limata-nav-art{display:block;margin-bottom:7px}
+.jp-stats h2{margin:10px 0}
+.jp-dash progress{width:100%;accent-color:#7055d6;height:9px}
+.jp-card .btns,.jp-dash .btns{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.jp-card .btn.pri,.jp-banner .btn.pri,.jp-dash .chip.on{background:#6249cd;color:#fff;border-color:#6249cd}
+.jp-list{max-height:380px;overflow:auto}
+.jp-list summary{cursor:pointer;padding:14px 0;border-top:1px solid #efedf6}
+.jp-list summary b{margin-right:8px}
+.jp-list .tag{float:right}
+.jp-summary{background:#f4f2ff;padding:14px;border-radius:12px;line-height:1.7;margin:12px 0}
+.jp-form{max-height:44vh;overflow:auto}
+.jp-form label{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
+.jp-form select,.jp-dash select,.jp-dash input{width:auto;max-width:100%;padding:7px;border-radius:9px;border:1px solid #dad7ed;background:white}
+@media(max-width:1080px){.jp-grid{grid-template-columns:minmax(0,1fr)}.jp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.jp-dash,.jp-grid,.jp-stats{gap:10px}.jp-card{padding:14px}.jp-banner{padding:16px 39% 16px 14px}.jp-banner img{width:37%}.jp-list .tag{float:none;display:block;width:max-content;margin-top:5px}}
 </style>
 </head>
 <body>
