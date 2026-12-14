@@ -319,7 +319,7 @@ function bkdForm(x,c){
  const draw=()=>{const j=bkcVal('bdJ'),f=bkdSpec(j);$('#bdRL').textContent=f.a;$('#bdAL').textContent=f.b;$('#bdVol').style.display=f.sign==='ortu'?'':'none';$('#bdCheck').style.display=bkdSP(j)?'':'none';$('#bdKlar').checked=false;};$('#bdJ').onchange=draw;draw();
 }
 /* Keep print content bounded and escape every user-supplied field. Long content flows to numbered continuation pages. */
-function bkdChunks(s,limit=900){const out=[];let t=String(s||'');while(t.length>limit){let i=t.lastIndexOf('\n',limit);if(i<limit/2)i=t.lastIndexOf(' ',limit);if(i<limit/2)i=limit;out.push(t.slice(0,i));t=t.slice(i).trimStart();}out.push(t||'—');return out;}
+function bkdChunks(s,limit=900){const out=[];let t=String(s||'');while(t.length>limit||t.split('\n').length>12){let i=Math.min(limit,t.length),line=0;for(let j=0;j<i;j++)if(t[j]==='\n'&&++line===12){i=j;break;}if(line<12){const w=t.lastIndexOf(' ',i);if(w>i/2)i=w;}if(i<1)i=1;out.push(t.slice(0,i));t=t.slice(i).trimStart();}out.push(t||'—');return out;}
 function bkdPages(x){
  const f=bkdSpec(x.jenis),final=['Disetujui','Diteruskan','Diterima','Ditindaklanjuti'].includes(x.status),rev=bkcJson(x.review,{}),parts=[];
  const para=s=>'<p style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left">'+esc(s)+'</p>';
@@ -329,7 +329,7 @@ function bkdPages(x){
  for(const [label,content] of sections)bkdChunks(content).forEach((t,i)=>parts.push('<p class="sec">'+esc(label+(i?' (lanjutan)':''))+'</p>'+para(t)));
  const sign=f.sign==='ortu'?ttdDua('Orang tua/wali siswa,','________________________','','Mengetahui,<br>Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek')):f.sign==='sp'?ttdDua('Guru BK,','________________________','','Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek')):f.sign==='ba'?ttdDua('Perwakilan pihak terkait,','________________________','','Guru BK,','________________________',''):f.sign==='ks'?ttdDua('Disiapkan oleh Guru BK,','________________________','','Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek')):ttdDua('Guru BK,','________________________','','Mengetahui,<br>Kepala Sekolah,',cfg('kepsek'),cfg('nipKepsek'));
  const foot=(f.sign==='ortu'?para('Permohonan ini harus diperiksa dan ditandatangani secara sukarela oleh orang tua/wali. Tidak mengubah status siswa otomatis.'):f.sign==='sp'?para('Tidak ada eskalasi atau sanksi otomatis. Pelaksanaan mengikuti tata tertib dan keputusan yang sah.'):'' )+para('Persetujuan administratif: '+(rev.keputusan||'Belum ada')+(rev.tanggal?' · '+rev.tanggal:''))+para('Referensi validasi tanda tangan: '+(x.ttdRef||'Belum dicatat'))+sign+para('Format rancangan. Tanda tangan basah dan pengesahan sesuai prosedur sekolah diperlukan.');
- const chunks=[];let current=ident,size=0;for(const p of parts){if(size&&size+p.length>1400){chunks.push(current);current='';size=0;}current+=p;size+=p.length;}if(size>850){chunks.push(current);current='';}chunks.push(current+foot);
+ const chunks=[];let current=ident,size=0;for(const p of parts){const weight=p.length+((p.match(/\n/g)||[]).length*55);if(size&&size+weight>1400){chunks.push(current);current='';size=0;}current+=p;size+=weight;}if(size>850){chunks.push(current);current='';}chunks.push(current+foot);
  return chunks.map((p,i)=>halaman(hdr()+'<p style="text-align:right;font-size:10pt">Halaman '+(i+1)+'/'+chunks.length+'</p>'+p));
 }
 function bkdPrint(x){pratinjau(x.jenis,bkdPages(x));}
