@@ -273,3 +273,48 @@ console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa'
  no(sarCall('Wali Kelas','ksBinaSimpan',{row:{...row,id:'kbnluar',siswaId:'luar'}}));
  console.log('Kendali kelas: batas rombel, nilai dan rujukan lulus');
 }
+
+{
+ const tp='2026/2027';
+ const save=(row,role='Kesiswaan')=>sarCall(role,'ksAgendaSimpan',{row});
+ const proposal={id:'alkag1',jenis:'Izin kegiatan siswa',judul:'Pentas uji',isi:'Simulasi'};
+ const route=(role,row)=>sarCall(role,'upsert',{table:'alur',rows:[row]});
+ ok(route('OSIS',proposal));
+ ctx.upsert_('proker',[{id:'pruji',tp,nama:'Kesenian',status:'Rencana'}],'uji');
+ const plan={id:'kaguji',judul:'Pentas uji',jenis:'OSIS',sumber:'pruji',status:'Rencana',tanggal:'2026-07-01',lokasi:'Aula',target:'10',anggaran:'0',pj:'Pembina',izin:proposal.id};
+ for(const role of ['Guru','Wali Kelas','BK','OSIS','Kepala Sekolah'])no(save(plan,role));
+ no(save({...plan,target:'-3'}));
+ no(save({...plan,sumber:'tidakada'}));
+ const draft=ok(save(plan)).row;
+ no(save({...plan,id:'kaglain'}));
+ no(save({...draft,status:'Selesai'}));
+ const start={...draft,status:'Berjalan'};
+ no(save(start));
+ ok(route('Kesiswaan',{id:proposal.id,status:'Disetujui',tahap:'1'}));
+ no(save(start));
+ ok(route('Kepala Sekolah',{id:proposal.id,status:'Disetujui',tahap:'2'}));
+ const running=ok(save(start)).row;
+ no(save(start));
+ no(save({...running,status:'Selesai'}));
+ no(save({...running,anggaran:'500'}));
+ const complete={...running,status:'Selesai',hasil:'Sesuai',peserta:'9',biaya:'0',lanjut:'Evaluasi',lpj:'LPJ uji'};
+ ok(save(complete));
+ const read=role=>ok(sarCall(role,'getAll',{tabel:['ksAgenda']})).data.ksAgenda;
+ assert.equal(read('Kepala Sekolah')[0].status,'Selesai');
+ assert.equal(read('Guru').length,0);
+ const cancel=ok(save({...plan,jenis:'Kesiswaan',id:'kagdua',izin:''})).row;
+ no(save({...cancel,status:'Batal'}));
+ ok(save({...cancel,status:'Batal',hasil:'Cuaca'}));
+ console.log('Agenda: peran, izin dua tahap, versi, anggaran, LPJ dan pembatalan lulus');
+}
+{
+ const row=ok(sarCall('Kesiswaan','ksAgendaSimpan',{row:{id:'kagauto',jenis:'Kesiswaan',judul:'Uji izin',tanggal:'2026-08-01',lokasi:'Aula',pj:'Tim',target:'25',anggaran:'1000',status:'Rencana'}})).row;
+ const p={id:row.id,versi:row.versi,judul:row.judul,isi:'Simulasi'};
+ no(sarCall('Guru','ksAgendaIzin',p));
+ const linked=ok(sarCall('Kesiswaan','ksAgendaIzin',p)).row;
+ no(sarCall('Kesiswaan','ksAgendaIzin',p));
+ const requests=ok(sarCall('Kepala Sekolah','getAll',{tabel:['alur']})).data.alur.filter(x=>x.id===linked.izin);
+ assert.equal(requests.length,1);
+ assert.equal(requests[0].status,'Diajukan');
+ console.log('Izin agenda tertaut sekali');
+}

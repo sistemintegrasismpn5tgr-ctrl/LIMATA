@@ -4,31 +4,32 @@ const eksSaya = () => live('ekskul').filter(e => isAdmin() || has('Kesiswaan', '
 const bisaEks = e => isAdmin() || has('Kesiswaan', 'OSIS') || e.pembinaId === S.id;
 VIEWS.ekskul = el => {
   if (perluGS(el, 'ekskul')) return;
-  const TAB = [['eks', 'Ekstrakurikuler'], ['osis', 'Program kerja OSIS']]; let tab = LS.get('ekTab', 'eks'); if (!TAB.some(t => t[0] === tab)) tab = 'eks';
+  const TAB = [['eks', 'Ekstrakurikuler'], ['osis', 'Program kerja OSIS']]; TAB.push(['evaluasi','Evaluasi kegiatan']); let tab = LS.get('ekTab', 'eks'); if (!TAB.some(t => t[0] === tab)) tab = 'eks';
   el.innerHTML = `<div class="sheet"><span class="pill">Ekstrakurikuler & OSIS · TP ${esc(tpAktif())}</span><div class="chips" id="ekT" style="margin:10px 0 12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="ekB"></div></div>`;
   $('#ekT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('ekTab', b.dataset.k); render(); } };
-  (tab === 'eks' ? ekEks : ekOsis)($('#ekB'));
+  (tab === 'eks' ? ekEks : tab==='evaluasi'?ekEvaluasi:ekOsis)($('#ekB'));
 };
 function ekEks(el) {
-  const E = eksSaya().sort((a, b) => a.nama.localeCompare(b.nama, 'id')), kelola = isAdmin() || has('Kesiswaan', 'OSIS', 'Kurikulum'); let id = LS.get('ekSel', ''); const e = E.find(x => x.id === id) || E[0];
+  const E = eksSaya().sort((a, b) => a.nama.localeCompare(b.nama, 'id')), kelola = !S.as&&(isAdmin() || has('Kesiswaan', 'OSIS', 'Kurikulum')); let id = LS.get('ekSel', ''); const e = E.find(x => x.id === id) || E[0];
   const ang = ek => live('anggotaEks').filter(a => a.ekskulId === ek && a.tp === tpAktif());
   el.innerHTML = `${kelola ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><label class="f">Nama ekskul<input id="ekN" style="min-width:180px"></label><label class="f">Jenis<select id="ekJ">${optHtml(['Wajib (Pramuka)', 'Pilihan'], 'Pilihan')}</select></label><label class="f">Pembina<select id="ekP">${optGuru(guruList(), '')}</select></label><label class="f">Hari<input id="ekH" style="width:110px"></label><label class="f">Tempat<input id="ekTm" style="width:130px"></label><button class="btn pri" id="ekGo" style="align-self:end">Tambah ekskul</button></div>` : ''}
    ${E.length ? `<div class="chips" id="ekL" style="margin-bottom:10px">${E.map(x => `<button class="chip ${e && x.id === e.id ? 'on' : ''}" data-k="${x.id}">${esc(x.nama)} (${ang(x.id).length})</button>`).join('')}</div><div id="ekD"></div>` : '<p class="mut">Belum ada ekskul' + (kelola ? '.' : ' yang Anda bina.') + '</p>'}
    <div class="btns" style="margin-top:10px"><button class="btn sm" id="ekX">Unduh rekap nilai ekskul (Excel, untuk rapor)</button></div>`;
-  $('#ekX').onclick = () => { const wb = XLSX.utils.book_new(), rows = [['Nama', 'Kelas', 'Ekskul', 'Nilai', 'Keterangan']]; live('anggotaEks').filter(a => a.tp === tpAktif()).forEach(a => { const s = live('siswa').find(z => z.id === a.siswaId) || {}; rows.push([s.nama, s.kelas, (live('ekskul').find(x => x.id === a.ekskulId) || {}).nama, a.nilai, a.ket]); }); rows.splice(1, rows.length, ...rows.slice(1).sort((a, b) => sortKelas(a[1] || '', b[1] || '') || String(a[0]).localeCompare(b[0], 'id')));
+  $('#ekX').onclick = () => { const wb = XLSX.utils.book_new(), rows = [['Nama', 'Kelas', 'Ekskul', 'Nilai', 'Keterangan']]; live('anggotaEks').filter(a => a.tp === tpAktif()&&E.some(e=>e.id===a.ekskulId)).forEach(a => { const s = live('siswa').find(z => z.id === a.siswaId) || {}; rows.push([s.nama, s.kelas, (live('ekskul').find(x => x.id === a.ekskulId) || {}).nama, a.nilai, a.ket]); }); rows.splice(1, rows.length, ...rows.slice(1).sort((a, b) => sortKelas(a[1] || '', b[1] || '') || String(a[0]).localeCompare(b[0], 'id')));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Nilai ekskul'); saveFile('Nilai Ekstrakurikuler.xlsx', xlsxBlob(wb)); };
   if (kelola) $('#ekGo').onclick = () => { const n = $('#ekN').value.trim(); if (!n) return; upsertLocal('ekskul', [{ id: uid('ek'), nama: n, pembinaId: $('#ekP').value, hari: $('#ekH').value.trim(), tempat: $('#ekTm').value.trim(), jenis: $('#ekJ').value, hapus: '' }], { undoLabel: 'tambah ekskul' }); render(); };
   $('#ekL') && ($('#ekL').onclick = ev => { const b = ev.target.closest('[data-k]'); if (b) { LS.set('ekSel', b.dataset.k); render(); } });
   if (!e) return;
-  const w = bisaEks(e), A = ang(e.id).map(a => ({ a, s: live('siswa').find(z => z.id === a.siswaId) || {} })).sort((x, y) => sortKelas(x.s.kelas || '', y.s.kelas || '') || String(x.s.nama).localeCompare(y.s.nama, 'id'));
-  const PR = live('presEks').filter(p => p.ekskulId === e.id).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal)), hadirN = sid => PR.filter(p => String(p.hadir).split(',').includes(sid)).length;
-  const t = LS.get('ekD', todayISO()), P = PR.find(p => p.tanggal === t), hadir = new Set(P ? String(P.hadir).split(',').filter(Boolean) : []);
+  const w = !S.as&&bisaEks(e), A = ang(e.id).map(a => ({ a, s: live('siswa').find(z => z.id === a.siswaId) || {} })).sort((x, y) => sortKelas(x.s.kelas || '', y.s.kelas || '') || String(x.s.nama).localeCompare(y.s.nama, 'id'));
+  const [begin,end]=ksWindow();
+  const PR = live('presEks').filter(p => p.ekskulId === e.id&&p.tanggal>=begin&&p.tanggal<=end).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal)), hadirN = sid => PR.filter(p => String(p.hadir).split(',').includes(sid)).length;
+  const saved=LS.get('ekD',todayISO()),t=saved>=begin&&saved<=end?saved:begin, P = PR.find(p => p.tanggal === t), hadir = new Set(P ? String(P.hadir).split(',').filter(Boolean) : []);
   $('#ekD').innerHTML = `<div class="card" style="--c:#fff;--cd:var(--line)"><b style="font-size:1.05rem">${esc(e.nama)}</b> <span class="small mut">${esc(e.jenis || '')} · pembina ${esc(userName(e.pembinaId) || '-')} · ${esc(e.hari || '')} ${esc(e.tempat || '')}</span> ${kelola ? '<button class="btn sm" id="ekHp">Hapus ekskul</button>' : ''}
     ${w ? `<div class="row" style="gap:8px;margin:8px 0;flex-wrap:wrap"><label class="f">Tambah anggota: kelas<select id="eaK">${optHtml(kelasAll(), kelasAll()[0])}</select></label><label class="f">Siswa<select id="eaS"></select></label><button class="btn sm" id="eaGo" style="align-self:end">Tambah</button><button class="btn sm" id="eaAll" style="align-self:end">Tambah satu kelas</button></div>` : ''}
-    <div class="row" style="gap:8px;margin:8px 0"><label class="f">Presensi latihan tanggal<input type="date" id="ekDt" value="${t}"></label><label class="f">Kegiatan<input id="ekKg" value="${esc(P ? P.kegiatan : '')}" style="min-width:220px" ${w ? '' : 'disabled'}></label><span class="small" style="align-self:end">${PR.length} pertemuan tercatat</span></div>
+    <div class="row" style="gap:8px;margin:8px 0"><label class="f">Presensi latihan tanggal<input type="date" id="ekDt" min="${begin}" max="${end}" value="${t}"></label><label class="f">Kegiatan<input id="ekKg" value="${esc(P ? P.kegiatan : '')}" style="min-width:220px" ${w ? '' : 'disabled'}></label><span class="small" style="align-self:end">${PR.length} pertemuan tercatat</span></div>
     <div class="scroll" style="max-height:50vh"><table><thead><tr><th>Nama</th><th>Kelas</th><th class="c">Hadir ${tgl2(t)}</th><th class="c">Kehadiran</th><th>Nilai</th><th>Keterangan</th><th></th></tr></thead><tbody>
     ${A.map(({ a, s }) => `<tr><td>${esc(s.nama)}</td><td>${esc(s.kelas)}</td><td class="c"><input type="checkbox" data-eh="${s.id}" ${hadir.has(s.id) ? 'checked' : ''} ${w ? '' : 'disabled'} style="width:18px;height:18px"></td><td class="c">${hadirN(s.id)}/${PR.length}</td><td>${w ? `<select data-en="${a.id}" style="min-height:30px">${optHtml(['', ...NILAI_EKS], a.nilai || '')}</select>` : esc(a.nilai)}</td><td>${w ? `<input data-ek="${a.id}" value="${esc(a.ket)}" style="width:170px;min-height:30px">` : esc(a.ket)}</td><td>${w ? `<button class="btn sm" data-ex="${a.id}">Keluarkan</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">Belum ada anggota.</td></tr>'}</tbody></table></div></div>`;
-  $('#ekDt').onchange = ev => { LS.set('ekD', ev.target.value); render(); };
+  $('#ekDt').onchange = ev => { if(!ev.target.value||!ev.target.checkValidity()){ev.target.value=t;return toast('Pilih tanggal di tahun pelajaran aktif.');} LS.set('ekD', ev.target.value); render(); };
   $('#ekHp') && ($('#ekHp').onclick = () => { upsertLocal('ekskul', [Object.assign({}, e, { hapus: '1' })], { undoLabel: 'hapus ekskul' }); render(); });
   if (!w) return;
   const simpanP = () => { const h = [...document.querySelectorAll('[data-eh]:checked')].map(c => c.dataset.eh).join(','); upsertLocal('presEks', [Object.assign({ id: e.id + '|' + t, ekskulId: e.id, tanggal: t }, P || {}, { hadir: h, kegiatan: $('#ekKg').value.trim(), hapus: '' })], { undoLabel: 'presensi ekskul' }); toast('Tersimpan', true); };
@@ -87,3 +88,40 @@ VIEWS.kokurikuler = el => {
   $('#ktD').querySelectorAll('[data-kn]').forEach(s => s.onchange = () => simpan(s.dataset.kn, o => o.d[s.dataset.dm] = s.value));
   $('#ktD').querySelectorAll('[data-kc]').forEach(i => i.onchange = () => simpan(i.dataset.kc, o => o.c = i.value.trim()));
 };
+
+function ekEvaluasi(el){
+ const [from,to]=ksWindow(),tp=tpAktif();
+ const all=has('Kesiswaan','OSIS','Kepala Sekolah','Admin Sistem');
+ const members=live('anggotaEks').filter(x=>x.tp===tp);
+ const sessions=live('presEks').filter(x=>x.tanggal>=from&&x.tanggal<=to);
+ const groups=eksSaya().map(e=>{
+   const m=members.filter(x=>x.ekskulId===e.id),ids=new Set(m.map(x=>x.siswaId));
+   const days=new Map(),attended=new Set();
+   for(const p of sessions.filter(x=>x.ekskulId===e.id)){
+     if(!days.has(p.tanggal))days.set(p.tanggal,new Set());
+     for(const id of String(p.hadir||'').split(','))if(ids.has(id)){days.get(p.tanggal).add(id);attended.add(id);}
+   }
+   const total=[...days.values()].reduce((n,set)=>n+set.size,0);
+   return [e.nama,userName(e.pembinaId)||'—',ids.size,days.size,total,ids.size-attended.size,m.filter(x=>!x.nilai).length];
+ });
+ const reports=[['Evaluasi ekskul',['Ekskul','Pembina','Anggota','Hari latihan','Kehadiran','Belum tercatat hadir','Belum dinilai'],groups]];
+ if(all){
+   const proker=live('proker').filter(x=>x.tp===tp);
+   const achievements=psTP().filter(tbOk);
+   const osis=uniq(proker.map(x=>x.sekbid||'Tanpa sekbid')).map(k=>{
+     const group=proker.filter(x=>(x.sekbid||'Tanpa sekbid')===k);
+     return [k,group.length,...['Rencana','Berjalan','Selesai','Batal'].map(s=>group.filter(x=>(x.status||'Rencana')===s).length),
+       group.filter(x=>x.status==='Selesai'&&!String(x.ket||'').trim()).length,group.filter(x=>x.status!=='Batal').reduce((n,x)=>n+(nRp(x.anggaran)||0),0)];
+   });
+   const awards=uniq(achievements.map(x=>x.tingkat||'Lainnya')).map(k=>{
+     const group=achievements.filter(x=>(x.tingkat||'Lainnya')===k);
+     return [k,group.length,uniq(group.map(x=>x.siswaId)).length,uniq(group.map(x=>x.kelas)).length];
+   });
+   reports.push(['Evaluasi OSIS',['Sekbid','Program','Rencana','Berjalan','Selesai','Batal','Selesai tanpa catatan LPJ','Anggaran nonbatal (Rp)'],osis],
+     ['Prestasi terverifikasi',['Tingkat','Catatan','Siswa unik','Kelas'],awards]);
+ }
+ el.innerHTML='<p class="note small">Kehadiran dihitung sekali per anggota per hari latihan pada tahun pelajaran aktif. Belum tercatat hadir tidak berarti alpa. Catatan LPJ belum menunjukkan pengesahan.</p>'+
+ reports.map(([title,h,r],i)=>'<h3>'+esc(title)+'</h3><div class="scroll">'+lwSpTabel(h,r)+'</div>'+(r.length?'<div class="btns"><button class="btn sm" data-evx="'+i+'">Excel</button><button class="btn sm" data-evp="'+i+'">Cetak F4</button></div>':'')).join('');
+ el.querySelectorAll('[data-evx]').forEach(b=>b.onclick=()=>ksXlsRekap(...reports[b.dataset.evx]));
+ el.querySelectorAll('[data-evp]').forEach(b=>b.onclick=()=>ksCetakRekap(...reports[b.dataset.evp]));
+}

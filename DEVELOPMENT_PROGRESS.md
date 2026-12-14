@@ -175,3 +175,8 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Cabang kesiswaan melanjutkan wali-kelas ae5e0f1. Tata Tertib & Prestasi → Monitoring & laporan → Catatan kehadiran berulang. Petugas pengelola dapat membuka rencana aktif atau memulai pemantauan untuk siswa aktif. Pintasan pembuatan disembunyikan bila sudah ada pembinaan Kehadiran terbuka atau data masih dimuat. Tidak ada sanksi otomatis.
 - Pembinaan siswa → filter kelas, nama, kategori, penanggung jawab, status dan tenggat. Urutan mengutamakan target terlewat. Excel dan cetak rinci mengikuti filter. Ringkasan per kelas hanya menghitung catatan tanpa nama siswa. Rujukan BK di sini tetap berupa status pembinaan umum.
 - Lulus sh build.sh, node tests/regression.cjs, node tests/peran.cjs dan uji Chromium tests/kesiswaan.py, tests/wali.py, tests/dashboard_bk.py, tests/alur_bk.py, tests/cetak_bk.py. Belum dirilis. Langkah berikutnya uji alur piket → Kesiswaan → wali kelas → BK dengan akun terpisah pada deployment uji.
+
+## 14 Desember 2026 — Agenda, OSIS, ekskul dan prestasi
+- Lanjutan d11d5c2 di cabang kesiswaan. Panduan dan daftar pemeriksaan di docs/kesiswaan.md. Tabel baru ksAgenda, pengajuan izin otomatis melalui alur lama, validasi status dan versi, evaluasi biaya, peserta, LPJ, laporan Excel dan F4.
+- Evaluasi kegiatan di Ekstrakurikuler & OSIS. Presensi ekskul dibatasi Juli–Juni, ekspor nilai mengikuti pilihan ekskul yang boleh dilihat. Rekap sekbid OSIS dan prestasi terverifikasi per tingkat.
+- Lulus sh build.sh, node tests/regression.cjs, node tests/peran.cjs dan seluruh tests/*.py termasuk kegiatan.py dengan emulator dan Chromium lokal. Belum dirilis. Uji deployment Apps Script dan berkas hasil cetak/Excel di sekolah masih diperlukan.

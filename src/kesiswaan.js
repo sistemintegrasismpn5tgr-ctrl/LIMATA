@@ -21,6 +21,7 @@ const PER_OPS = [['7', '7 hari terakhir'], ['bln', 'Bulan ini'], ['all', 'Tahun 
 VIEWS.kesiswaan = el => {
   if (perluGS(el, 'tatib')) return;
   const TAB = [['catat', 'Catat pelanggaran'], ['riwayat', 'Riwayat & verifikasi'], ['siswa', 'Rekap per siswa'], ['kelas', 'Rekap per kelas'], ['prestasi', 'Prestasi'], ['atur', 'Jenis & poin']].concat(has('Admin Sistem','Kesiswaan','Kurikulum','Kepala Sekolah')?[['monitor','Monitoring & laporan'],['mpls','MPLS']]:[]).concat(has('Admin Sistem','Kesiswaan','Kurikulum','Kepala Sekolah','Wali Kelas','BK')?[['bina','Pembinaan siswa']]:[]).concat(isAdmin() || has('OSIS', 'Kesiswaan') ? [['akunosis', 'Akun pengurus OSIS']] : []);
+  if(!S.as&&has('Admin Sistem','Kesiswaan','Kepala Sekolah'))TAB.push(['agenda','Agenda & evaluasi']);
   let tab = LS.get('ksTab', 'catat'); if (!TAB.some(t => t[0] === tab)) tab = 'catat';
   const L = tbTP().filter(tbLihat).filter(tbOk), hari = L.filter(x => x.tanggal === todayISO()), draft = tbTP().filter(x => (x.status || 'Draft') === 'Draft').length;
   el.innerHTML = `<div class="sheet"><span class="pill">Kesiswaan · TP ${esc(tpAktif())}${tbSemua() ? '' : kelasWali().length ? ' · kelas ' + esc(kelasWali().join(', ')) : ' · catatan saya'}</span>
@@ -30,7 +31,7 @@ VIEWS.kesiswaan = el => {
     <div class="stat"><b>${psTP().filter(tbLihat).filter(x => x.status === 'Terverifikasi').length}</b><span>prestasi terverifikasi</span></div></div>
    <div class="chips" id="ksT2" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div>${has('Kesiswaan','Kurikulum','Kepala Sekolah','BK')&&!S.as?'<a class="btn" href="#bk-terusan">Laporan administratif BK</a>':''}<div id="ksB"></div></div>`;
   $('#ksT2').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('ksTab', b.dataset.k); render(); } };
-  ({ catat: ksCatat, riwayat: ksRiwayat, siswa: ksSiswa, kelas: ksKelas, prestasi: ksPrestasi, atur: ksAtur, akunosis: ksAkunOsis, monitor: ksMonitor, mpls: ksMpls, bina: ksBina })[tab]($('#ksB'));
+  ({ agenda: ksAgenda, catat: ksCatat, riwayat: ksRiwayat, siswa: ksSiswa, kelas: ksKelas, prestasi: ksPrestasi, atur: ksAtur, akunosis: ksAkunOsis, monitor: ksMonitor, mpls: ksMpls, bina: ksBina })[tab]($('#ksB'));
 };
 
 /* Rekap gabungan; catatan ketidakhadiran bukan persentase hadir jika daftar hadir lengkap tidak tersedia. */
@@ -565,4 +566,96 @@ function bkHistory(s,cases,stages,records){
     <p class="small">Riwayat terbaru lebih dulu. Tahap kasus bersama berlaku untuk berkas secara keseluruhan.</p>
     <div class="scroll" style="max-height:38vh;overflow-wrap:anywhere">${events.map(e=>`<p><b>${esc(e.date)} · ${esc(e.label)}</b><br>${esc(e.detail)}
     ${e.id?'<button class="btn sm" data-case="'+esc(e.id)+'">Buka kasus</button>':''}</p>`).join('')||'<p>Belum ada riwayat.</p>'}</div>`;
+}
+
+const ksWindow=()=>{const y=Number(tpAktif().slice(0,4));return [y+'-07-01',(y+1)+'-06-30'];};
+const ksPermits=()=>live('alur').filter(x=>x.jenis==='Izin kegiatan siswa');
+function ksAgenda(el){
+ if(S.as||!has('Kesiswaan','Admin Sistem','Kepala Sekolah'))return;
+ if(!Array.isArray(S.d.ksAgenda)){el.textContent='Perbarui Code.gs untuk membuka agenda.';return;}
+ const write=has('Kesiswaan','Admin Sistem');
+ const items=live('ksAgenda').filter(x=>x.tp===tpAktif()).sort((a,b)=>a.tanggal.localeCompare(b.tanggal));
+ const permits=new Map(ksPermits().map(x=>[x.id,x]));
+ const source=new Map([...live('proker'),...live('ekskul')].map(x=>[x.id,x.nama]));
+ const [start,end]=ksWindow();
+ el.innerHTML=`<h3>Agenda & evaluasi Kesiswaan</h3>
+ <p class="small">Hubungkan rencana dengan izin kegiatan siswa dari <a href="#alur">Pengajuan & Persetujuan</a>. Periksa judul, tanggal dan isi izin sebelum memulai. Status kegiatan terpisah dari program induk.</p>
+ <div class="btns">${write?'<button class="btn pri" id="kaNew">+ Rencana kegiatan</button>':''}
+ <a class="btn" href="#ekskul">Ekskul & OSIS</a><button class="btn" id="kaRefresh">Muat ulang</button></div>
+ <div class="btns">${ksfSel('kaType','Jenis',['OSIS','Ekskul','Kesiswaan'])+ksfSel('kaState','Status',['Rencana','Berjalan','Selesai','Batal'])+ksfInput('kaFrom','Mulai',start,'date')+ksfInput('kaTo','Sampai',end,'date')}</div>
+ <div id="kaResult"></div>`;
+ const H=['Tanggal','Kegiatan','Jenis','Program / ekskul','Penanggung jawab','Izin','Status','Target','Peserta','Anggaran','Realisasi','Hasil','Tindak lanjut','Referensi LPJ','Lokasi'];
+ function draw(){
+   const a=ksfVal('kaFrom'),b=ksfVal('kaTo'),out=$('#kaResult');
+   if(!a||!b||a>b){out.textContent='Periksa rentang tanggal.';return;}
+   const rows=items.filter(x=>x.tanggal>=a&&x.tanggal<=b&&(!ksfVal('kaType')||x.jenis===ksfVal('kaType'))&&(!ksfVal('kaState')||x.status===ksfVal('kaState')));
+   const done=rows.filter(x=>x.status==='Selesai'),sum=k=>done.reduce((n,x)=>n+Number(x[k]||0),0);
+   const metrics=[['Kegiatan',rows.length],['Selesai',done.length],['Lewat tanggal mulai',rows.filter(x=>x.status==='Rencana'&&x.tanggal<todayISO()).length],
+     ['Peserta / target',sum('peserta')+' / '+sum('target')],['Realisasi biaya',rp(sum('biaya'))],['Anggaran',rp(sum('anggaran'))]];
+   const data=rows.map(x=>[x.tanggal,x.judul,x.jenis,source.get(x.sumber)||'—',x.pj,permits.get(x.izin)?.status||(x.izin?'Periksa izin':'Belum ditautkan'),x.status,x.target,x.peserta,x.anggaran,x.biaya,x.hasil,x.lanjut,x.lpj,x.lokasi]);
+   out.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:12px 0">${metrics.map(([l,n])=>'<div class="stat"><b>'+esc(n)+'</b><span>'+l+'</span></div>').join('')}</div>
+   <p class="small mut">Peserta, target dan biaya dihitung untuk kegiatan selesai. Peserta dihitung per kegiatan.</p>
+   <div class="scroll"><table><thead><tr><th>Aksi</th>${H.slice(0,7).map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>
+   ${data.map((r,i)=>'<tr><td><button class="btn sm" data-ag="'+i+'">Buka</button></td>'+r.slice(0,7).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="8">Belum ada kegiatan pada pilihan ini.</td></tr>'}</tbody></table></div>
+   <div class="btns"><button class="btn" id="kaX">Excel lengkap</button><button class="btn" id="kaP">Cetak evaluasi F4</button></div>`;
+   $('#kaX').onclick=()=>ksXlsRekap('Evaluasi Kesiswaan',H,data);
+   $('#kaP').onclick=()=>ksCetakRekap('Evaluasi '+a+' – '+b,['Tanggal','Kegiatan','Status','Target','Peserta','Anggaran','Realisasi'],data.map(r=>[r[0],r[1],...r.slice(6,11)]));
+   out.querySelectorAll('[data-ag]').forEach(btn=>btn.onclick=()=>{
+     const i=Number(btn.dataset.ag),x=rows[i],permit=permits.get(x.izin);
+     dialog('<h2 data-wide>Detail kegiatan</h2>'+H.map((h,j)=>'<p><b>'+h+'</b> · '+esc(data[i][j]||'—')+'</p>').join('')+
+       (permit?'<p><b>Izin</b> · '+esc(permit.judul)+' · '+esc(permit.isi)+'</p>':'')+
+       '<div class="btns">'+(write&&x.status!=='Batal'?'<button id="kaEdit" class="btn pri">Perbarui</button>':'')+
+       (write&&x.status==='Rencana'&&!x.izin?'<button class="btn" id="kaAsk">Ajukan izin</button>':'')+'<button class="btn" id="kaClose">Tutup</button></div>',close=>{
+       $('#kaClose').onclick=close;
+       if($('#kaEdit'))$('#kaEdit').onclick=()=>ksAgendaForm(x);
+       if($('#kaAsk'))$('#kaAsk').onclick=()=>{
+         formAlur(null);$('#faJ').value='Izin kegiatan siswa';$('#faJ').onchange();$('#faJ').disabled=true;
+         const submit=$('#faOk');
+         submit.onclick=async()=>{
+           if(S.as||submit.disabled)return;
+           submit.disabled=true;
+           try{
+             const r=await api('ksAgendaIzin',{id:x.id,versi:x.versi,judul:ksfVal('faT'),isi:ksfVal('faI'),refDok:ksfVal('faD')});
+             if(!r.ok)throw Error(r.error||'Pengajuan belum tersimpan.');
+             close();toast('Izin diajukan dan ditautkan ke agenda.',true);
+             await segarkanTabel('alur');await segarkanTabel('ksAgenda');
+           }catch(e){toast(e.message);submit.disabled=false;}
+         };
+         $('#faT').value=x.judul;$('#faI').value=[x.tanggal,x.lokasi,x.pj,x.target+' peserta',rp(+x.anggaran)].join(' · ');
+       };
+     });
+   });
+ }
+ if(write)$('#kaNew').onclick=()=>ksAgendaForm(null);
+ $('#kaRefresh').onclick=()=>reloadData().catch(e=>toast(e.message));
+ for(const k of ['kaType','kaState','kaFrom','kaTo'])$('#'+k).onchange=draw;
+ draw();
+}
+function ksAgendaForm(x){
+ const o=x||{id:uid('kag'),jenis:'Kesiswaan',tanggal:todayISO(),status:'Rencana',anggaran:'0'};
+ const states=!x?['Rencana']:({Rencana:['Rencana','Berjalan','Batal'],Berjalan:['Berjalan','Selesai','Batal'],Selesai:['Selesai']})[o.status];
+ const inputs=[['judul','Nama kegiatan'],['tanggal','Tanggal','date'],['lokasi','Lokasi'],['pj','Penanggung jawab'],['target','Target peserta','number'],['anggaran','Anggaran (Rp)','number']];
+ const field=([k,l,t])=>ksfInput('ag'+k,l,o[k],t);
+ const izin=ksPermits().map(a=>[a.id,[a.judul,a.tanggal,a.status].join(' · ')]);
+ if(o.izin&&!izin.some(a=>a[0]===o.izin))izin.push([o.izin,'Periksa izin lama']);
+ const body='<p>Rencana dapat disimpan tanpa izin. Mulai setelah disetujui. Data rencana terkunci setelah dimulai.</p><fieldset id="agBase" class="grid2" style="min-width:0;border:0;padding:0">'+
+   ksfSel('agjenis','Jenis',['Kesiswaan','OSIS','Ekskul'],o.jenis)+ksfSel('agsumber','Program / ekskul',[])+inputs.map(field).join('')+
+   ksfSel('agizin','Izin kegiatan siswa',izin,o.izin)+'</fieldset>'+ksfSel('agstatus','Status',states,o.status)+
+   field(['peserta','Peserta aktual','number'])+field(['biaya','Realisasi biaya (Rp)','number'])+
+   ksfArea('aghasil','Hasil, kendala atau alasan batal',o.hasil)+ksfArea('aglanjut','Evaluasi dan tindak lanjut',o.lanjut)+field(['lpj','Referensi LPJ']);
+ ksfForm('Agenda Kesiswaan',body,'ksAgendaSimpan',()=>Object.fromEntries([['id',o.id],['versi',o.versi||''],...['jenis','sumber','izin','status','peserta','biaya','hasil','lanjut','lpj',...inputs.map(r=>r[0])].map(k=>[k,ksfVal('ag'+k)])]),'ksAgenda');
+ const sources=()=>{
+   const j=ksfVal('agjenis'),list=j==='OSIS'?live('proker').filter(p=>p.tp===tpAktif()&&p.status!=='Batal'):j==='Ekskul'?live('ekskul'):[];
+   const opts=list.map(p=>[p.id,p.nama]);
+   if(o.sumber&&o.jenis===j&&!list.some(p=>p.id===o.sumber))opts.push([o.sumber,'Sumber lama']);
+   $('#agsumber').innerHTML=optHtml(['',...opts],o.sumber||'');
+   $('#agsumber').disabled=j==='Kesiswaan';
+   $('#agsumber').onchange=()=>{
+     const p=list.find(v=>v.id===ksfVal('agsumber'));
+     if(!p||x)return;
+     if(j==='OSIS'){$('#agjudul').value=p.nama;$('#agpj').value=p.pj||'';$('#aganggaran').value=p.anggaran||0;}
+     else $('#aglokasi').value=p.tempat||'';
+   };
+ };
+ $('#agjenis').onchange=sources;sources();$('#agBase').disabled=o.status!=='Rencana';
 }

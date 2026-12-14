@@ -46,6 +46,7 @@ const TABLES = {
   suratTU: ['id','arah','tanggal','nomor','pihak','perihal','status','hapus'],
   siswa:     ['id', 'nis', 'nisn', 'nama', 'jk', 'agama', 'tempatLahir', 'tglLahir', 'ortu', 'hpOrtu', 'alamat', 'kelas', 'status', 'batch', 'hapus'],
   rombel:    ['id', 'nama', 'tp', 'waliId', 'hapus'],
+  ksAgenda: ['id','tp','jenis','sumber','judul','tanggal','lokasi','pj','target','anggaran','izin','status','peserta','biaya','hasil','lanjut','lpj','versi','hapus'],
   ksMpls: ['id','tp','jenis','judul','tanggal','jam','lokasi','pj','anggota','status','hasil','versi','hapus'],
   ksBina: ['id','tp','siswaId','kelas','kategori','tanggal','tindakan','target','pj','status','hasil','oleh','versi','hapus'],
   anggota:   ['id', 'siswaId', 'rombelId', 'tp', 'hapus'],
@@ -325,6 +326,14 @@ function handle_(p) {
         const row=withLock_(()=>{const x=ksMplsValidasi_(p.row||{});upsert_('ksMpls',[x],siapa.nama);return x;});catat_(siapa.nama,'administrasi MPLS',row.id);return out_({ok:true,row});
       }
       case 'waliKendali': return out_({ok:true,data:waliKendali_(siapa)});
+      case 'ksAgendaIzin': {
+        const row=withLock_(()=>ksAgendaIzin_(p,siapa));
+        catat_(siapa.nama,'izin agenda kesiswaan',row.id);return out_({ok:true,row});
+      }
+      case 'ksAgendaSimpan': {
+        const row=withLock_(()=>{const x=ksAgendaValidasi_(p.row||{},siapa);upsert_('ksAgenda',[x],siapa.nama);return x;});
+        catat_(siapa.nama,'agenda kesiswaan '+row.status,row.id);return out_({ok:true,row});
+      }
       case 'ksBinaSimpan': {
         const row=withLock_(()=>{const x=ksBinaValidasi_(p.row||{},siapa);upsert_('ksBina',[x],siapa.nama);return x;});catat_(siapa.nama,'tindak lanjut pembinaan',row.id);return out_({ok:true,row});
       }
@@ -700,6 +709,7 @@ function ambil_(siapa, pilih) {
     config: function () { return baca_('config'); },
     siswa: function () { return baca_('siswa').map(function(r){return siswaAman_(r,siapa,rombelNilai,anggotaPrivasi);}); },
     rombel: function () { return baca_('rombel'); },
+    ksAgenda: function () {return ksAgendaAkses_(siapa,false)?baca_('ksAgenda').filter(r=>r.hapus!=='1'):[];},
     ksMpls: function () {return ksBagiAkses_(siapa)?baca_('ksMpls').filter(r=>r.hapus!=='1'):[];},
     ksBina: function () {return baca_('ksBina').filter(r=>r.hapus!=='1'&&ksBinaAkses_(r,siapa,false));},
     anggota: function () { return baca_('anggota'); },
@@ -1850,4 +1860,60 @@ function waliKendali_(s){
    nilai.push({rid:k.id,nama:subjects.get(x.mapelId)||x.mapelId,v,kol:(d.kol?.length?d.kol.map(c=>c.j):['SLM','SLM','STS','SAS']).map(j=>({j}))});
  }
  return {kelas,tp,sem,today,siswa,presensi,tatib,prestasi,bina,nilai};
+}
+
+function ksAgendaAkses_(s,tulis){
+ return s.peran.some(p=>['Admin Sistem','Kesiswaan'].includes(p)||(!tulis&&p==='Kepala Sekolah'));
+}
+function ksAgendaValidasi_(p,s){
+ if(!ksAgendaAkses_(s,true))throw Error('Pengelolaan oleh Kesiswaan.');
+ const {tp}=lwTindakPeriode_(),id=teks_(p.id,80),all=baca_('ksAgenda'),old=all.find(x=>x.id===id);
+ if(!tp||!/^kag[a-z0-9]+$/i.test(id)||old&&(old.tp!==tp||old.hapus==='1'))throw Error('Agenda tidak aktif.');
+ if(String(old?.versi||'')!==String(p.versi||''))throw Error('Agenda berubah. Muat ulang.');
+ const x={id,tp,versi:String(Number(old?.versi||0)+1),hapus:''};
+ for(const k of ['jenis','sumber','judul','tanggal','lokasi','pj','izin','status','hasil','lanjut','lpj'])
+   x[k]=teks_(p[k],['hasil','lanjut'].includes(k)?1500:200);
+ const flow={Rencana:['Rencana','Berjalan','Batal'],Berjalan:['Berjalan','Selesai','Batal'],Selesai:['Selesai'],Batal:['Batal']};
+ if(!(old?flow[old.status]:['Rencana']).includes(x.status))throw Error('Periksa urutan status agenda.');
+ if(!['OSIS','Ekskul','Kesiswaan'].includes(x.jenis)||!x.judul||!x.pj||!x.lokasi||!tanggalSah_(x.tanggal))throw Error('Lengkapi jenis, judul, tanggal, lokasi dan penanggung jawab.');
+ const year=Number(tp.slice(0,4));
+ if(x.tanggal<year+'-07-01'||x.tanggal>(year+1)+'-06-30')throw Error('Tanggal di luar tahun pelajaran aktif.');
+ for(const k of ['target','anggaran','peserta','biaya']){
+   x[k]=teks_(p[k],14);
+   if(x[k]&&!/^\d+$/.test(x[k]))throw Error('Jumlah dan biaya harus bilangan bulat nonnegatif.');
+ }
+ if(!Number(x.target)||!x.anggaran)throw Error('Isi target peserta dan anggaran, termasuk 0 jika tanpa biaya.');
+ const running=['Berjalan','Selesai'].includes(x.status);
+ if(old&&old.status!=='Rencana'&&['jenis','sumber','judul','tanggal','lokasi','pj','target','anggaran','izin'].some(k=>x[k]!==String(old[k]??'')))throw Error('Rencana sudah dikunci.');
+ if(!old||old.status==='Rencana'){
+   if(x.jenis==='Kesiswaan')x.sumber='';
+   else if(!baca_(x.jenis==='OSIS'?'proker':'ekskul').some(r=>r.id===x.sumber&&r.hapus!=='1'&&(x.jenis!=='OSIS'||r.tp===tp&&r.status!=='Batal')))throw Error('Pilih program atau ekskul aktif.');
+ }
+ if(x.izin&&x.status!=='Batal'){
+   const izin=baca_('alur').find(a=>a.id===x.izin&&a.jenis==='Izin kegiatan siswa'&&a.hapus!=='1');
+   if(!izin||running&&izin.status!=='Disetujui')throw Error('Periksa persetujuan izin kegiatan siswa.');
+   if(all.some(a=>a.id!==id&&a.izin===x.izin&&a.hapus!=='1'&&a.status!=='Batal'))throw Error('Izin sudah terhubung ke agenda lain.');
+ }
+ if(running&&(!x.izin||x.tanggal>waktu_().slice(0,10)))throw Error('Perlu izin disetujui dan tanggal pelaksanaan sudah tiba.');
+ if(x.status==='Selesai'&&(!x.peserta||!x.biaya||!x.hasil||!x.lanjut||!x.lpj))throw Error('Lengkapi realisasi, evaluasi, tindak lanjut dan referensi LPJ.');
+ if(x.status==='Batal'&&!x.hasil)throw Error('Isi alasan pembatalan.');
+ return x;
+}
+
+function ksAgendaIzin_(p,s){
+ if(!ksAgendaAkses_(s,true))throw Error('Pengelolaan oleh Kesiswaan.');
+ const x=baca_('ksAgenda').find(r=>r.id===p.id&&r.hapus!=='1');
+ if(!x||x.tp!==lwTindakPeriode_().tp||x.izin||x.status!=='Rencana'||String(x.versi)!==String(p.versi))
+   throw Error('Rencana berubah atau sudah memiliki izin. Muat ulang.');
+ // Kunci stabil mencegah pengajuan ganda jika penulisan tabel kedua perlu diulang.
+ const id='izin-'+x.id+'-'+x.versi,jenis='Izin kegiatan siswa';
+ const prev=baca_('alur').find(r=>r.id===id);
+ if(prev){
+   if(prev.hapus==='1'||prev.jenis!==jenis||prev.pengaju!==s.id)throw Error('Periksa pengajuan terdahulu.');
+ }else{
+   const rows=validasiAlur_([{id,jenis,judul:p.judul,isi:p.isi,refDok:p.refDok}],s);
+   upsert_('alur',rows,s.nama);
+ }
+ const row={...x,izin:id,versi:String(Number(x.versi)+1)};
+ upsert_('ksAgenda',[row],s.nama);return row;
 }
