@@ -153,3 +153,8 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Lanjutan 639fee4 di cabang bk-cetak-f4. Saat membuka lampiran, server memeriksa konselor pada kasus dan lampiran, akses privat folder dan berkas, serta lokasi berkas. Daftar lampiran juga disaring berdasarkan pemilik. Folder yang tidak tersedia tidak dibuat ulang saat membaca. Periksa setelan berbagi bila muncul pesan tidak privat.
 - node tests/peran.cjs lulus dengan Drive simulasi, dua akun BK, pemeriksaan izin setelah unggah, perpindahan berkas, persetujuan, revisi, pengajuan ulang, versi lama dan penolakan. node tests/regression.cjs dan sh build.sh lulus.
 - Langkah berikutnya adalah verifikasi konfigurasi bkFolderPrivat serta izin folder di deployment uji terpisah. Gunakan lampiran fiktif dan dua akun BK. Pastikan pemilik bisa membuka, akun kedua ditolak, dan akses pemilik pulih setelah setelan berbagi dikembalikan ke privat. Belum diuji di Drive asli atau dirilis.
+
+## 14 Desember 2026 — Daftar tindakan laporan BK
+- Lanjutan 0bc143d. Filter Perlu tindakan saya menampilkan draf, revisi, penerusan, keputusan atau penerimaan sesuai peran dan status. Filter tetap aktif saat memuat ulang daftar setelah menyimpan tindakan.
+- Kepala Sekolah memilih keputusan secara eksplisit. Isian catatan kosong diblokir sebelum pengiriman. Catatan revisi terlihat saat guru BK mengedit. Referensi pernyataan orang tua yang tersembunyi tidak dikirim untuk jenis lain.
+- sh build.sh, python tests/alur_bk.py (Chromium dengan API fiktif), python tests/cetak_bk.py (12 skenario), node tests/peran.cjs dan node tests/regression.cjs lulus. Belum ada deployment uji terpisah yang teridentifikasi. Uji Drive asli dan verifikasi format sekolah masih terbuka.
