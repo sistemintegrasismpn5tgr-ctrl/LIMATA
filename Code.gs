@@ -1205,8 +1205,8 @@ function bkTerusanValidasi_(p,s){
  if(!anak||!BKD_JENIS_.includes(jenis)||!BKD_TUJUAN_.includes(tujuan)||!ringkasan||!tindakan||tanggal<c.tanggal)throw Error('Isian dokumen administratif belum lengkap');
  if(status==='Diajukan'&&jenis.startsWith('Pernyataan orang tua')&&!buktiPersetujuan)throw Error('Pernyataan hanya diproses atas permohonan sukarela; isi referensi pernyataan orang tua yang telah ditandatangani');
  if(status==='Diajukan'&&bkNomorWajib_(jenis)&&!nomor)throw Error('Isi nomor dokumen resmi yang sudah dialokasikan TU');
- if(status==='Diajukan'&&/^SP [123]$/.test(jenis)&&p.klarifikasiSah!==true)throw Error('Konfirmasi bahwa klarifikasi dan dasar tata tertib telah diperiksa');
- if(status==='Diajukan'&&/^SP [123]$/.test(jenis)&&['Saksi','Pelapor','Siswa terdampak','Siswa diduga terlibat'].includes(anak.peran))throw Error('SP tidak dapat diajukan atas dasar peran saksi, pelapor, siswa terdampak atau dugaan. Periksa fakta terlebih dahulu.');
+ if(status==='Diajukan'&&/^(SP [123]|Surat peringatan \(SP\))$/.test(jenis)&&p.klarifikasiSah!==true)throw Error('Konfirmasi bahwa klarifikasi dan dasar tata tertib telah diperiksa');
+ if(status==='Diajukan'&&/^(SP [123]|Surat peringatan \(SP\))$/.test(jenis)&&['Saksi','Pelapor','Siswa terdampak','Siswa diduga terlibat'].includes(anak.peran))throw Error('SP tidak dapat diajukan atas dasar peran saksi, pelapor, siswa terdampak atau dugaan. Periksa fakta terlebih dahulu.');
  return {id,kasusId:c.id,tp:c.tp,siswaId:sid,nama:anak.nama,kelas:anak.kelas,jenis,tujuan,tanggal,nomor,ringkasan,tindakan,buktiPersetujuan,status,konselor:s.id,review:old?.review||'',hasilTerima:'',ttdRef:'',versi,hapus:''};
 }
 function bkProgramValidasi_(p,s){
