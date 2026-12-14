@@ -133,7 +133,7 @@ assert.equal(safe.bkKasus,undefined);
 no(sarCall('BK','bkKasusSimpan',{row:{...bkc,versi:'1',status:'Selesai',hasil:'Selesai'}}));
 ok(sarCall('BK','bkTahapSimpan',{row:{id:'bktuji1',kasusId:bkc.id,tanggal:today,jenis:'Penyelesaian',uraian:'Uji',hasil:'Uji hasil'}}));
 ok(sarCall('BK','bkKasusSimpan',{row:{...bkc,versi:'1',status:'Selesai',hasil:'Selesai'}}));
-const bd={id:'bkduji1',kasusId:bkc.id,siswaId:'ks-uji1',tanggal:today,jenis:'Surat peringatan (SP)',tujuan:'TU',nomor:'UJI-SP-1',ringkasan:'Ringkasan administratif uji',tindakan:'Pantau',status:'Diajukan'};
+const bd={id:'bkduji1',kasusId:bkc.id,siswaId:'ks-uji1',tanggal:today,jenis:'Surat peringatan (SP)',tujuan:'TU',nomor:'UJI-SP-1',ringkasan:'Ringkasan administratif uji',tindakan:'Pantau',status:'Diajukan',klarifikasiSah:true};
 ok(sarCall('BK','bkTerusanSimpan',{row:bd}));
 assert.equal(ok(sarCall('TU','bkTerusanData')).rows.length,0);
 no(sarCall('Admin Sistem','bkTerusanData'));
@@ -156,7 +156,7 @@ console.log('BK: kasus privat, penyelesaian, SP, persetujuan dan penerimaan bida
 /* Format surat BK: SP 1–3, verifikasi fakta, nomor, tanda tangan dan kompatibilitas dokumen lama. */
 for(const j of ['SP 1','SP 2','SP 3']){
  const p={...bd,id:'bkdfmt'+j.slice(-1),jenis:j,nomor:'UJI-FMT-'+j.slice(-1)};
- no(sarCall('BK','bkTerusanSimpan',{row:p}));
+ no(sarCall('BK','bkTerusanSimpan',{row:{...p,klarifikasiSah:false}}));
  no(sarCall('BK','bkTerusanSimpan',{row:{...p,klarifikasiSah:true,nomor:''}}));
  ok(sarCall('BK','bkTerusanSimpan',{row:{...p,klarifikasiSah:true}}));
  ok(sarCall('Kepala Sekolah','bkTerusanSimpan',{row:{id:p.id,versi:'1',status:'Disetujui',review:'Uji'}}));
