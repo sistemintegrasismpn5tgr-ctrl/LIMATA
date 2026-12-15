@@ -7,6 +7,9 @@ const pkTgl = () => LS.get('pkD', '') || todayISO();
 const petugasPiket = h => ttAktif().filter(t => t.kategori === 'Piket Harian' && t.jenis === 'Piket Hari ' + h).map(t => t.guruId);
 const bisaPiket = tgl => isAdmin() || has('Kurikulum', 'Kesiswaan', 'Kepala Sekolah') || petugasPiket(hariDari(tgl)).includes(S.id);
 const presHari = t => live('presensi').filter(x => x.tanggal === t);
+const pkPengelola = () => isAdmin() || has('Kurikulum','Kesiswaan','Kepala Sekolah');
+const pkWaliKelas = k => has('Wali Kelas') && kelasWali().includes(k);
+const pkEditHarian = (t,k,p={}) => pkPengelola() || pkWaliKelas(k) || (bisaPiket(t) && (!p.id || (p.pencatat===S.nama && (p.ubahOleh||p.inputOleh||p.pencatat)===S.nama)));
 const agHari = t => live('absenGuru').filter(x => x.tanggal === t);
 const pgHari = t => live('pengganti').filter(x => x.tanggal === t);
 function jamKosong(t, gid) { const PG = {}; pgHari(t).forEach(x => PG[x.rombelId + '|' + x.jam] = x); return agHari(t).filter(a => !gid || a.guruId === gid).reduce((n, a) => n + slotGuru(a.guruId, t).filter(x => { const p = PG[x.rombelId + '|' + x.jam]; return !p || (p.tugas !== 'Ya' && !p.penggantiId); }).length, 0); }
@@ -35,38 +38,68 @@ VIEWS.piket = el => {
   ({ siswa: pkSiswa, guru: pkGuru, rekap: pkRekap })[tab]($('#pkB'), t, w);
 };
 function pkSiswa(el, t, w) {
-  const kls = kelasAll(); if (!kls.length) { el.innerHTML = '<p class="mut">Belum ada siswa berkelas.</p>'; return; }
+  const kls = kelasAll().filter(k=>w||!has('Wali Kelas')||pkWaliKelas(k)); if (!kls.length) { el.innerHTML = '<p class="mut">Belum ada siswa berkelas.</p>'; return; }
   let k = LS.get('pkK', kls[0]); if (!kls.includes(k)) k = kls[0]; const ss = kelasMap()[k] || [], P = {}; presHari(t).forEach(x => P[x.siswaId] = x);
   w = w || (has('Wali Kelas') && kelasWali().includes(k));
   const perK = kk => presHari(t).filter(x => x.kelas === kk).length, tb = LS.get('pkTb', '1') === '1';
-  el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px;flex-wrap:wrap"><label class="f">Kelas<select id="pkK">${kls.map(x => `<option value="${esc(x)}" ${x === k ? 'selected' : ''}>${esc(x)}${perK(x) ? ` (${perK(x)} tercatat)` : ''}</option>`).join('')}</select></label><label class="f cari" style="min-width:240px">Cari siswa (semua kelas)<input id="pkCari" type="search" placeholder="ketik nama / NISN" autocomplete="off"><div id="pkHasil" class="cari-hasil" hidden></div></label>
+  el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px;flex-wrap:wrap"><label class="f">Kelas<select id="pkK">${kls.map(x => `<option value="${esc(x)}" ${x === k ? 'selected' : ''}>${esc(x)}${perK(x) ? ` (${perK(x)} tercatat)` : ''}</option>`).join('')}</select></label><label class="f cari" style="min-width:240px">Cari siswa<input id="pkCari" type="search" placeholder="ketik nama / NISN" autocomplete="off"><div id="pkHasil" class="cari-hasil" hidden></div></label>
     ${w ? `<label class="small" style="align-self:end"><input type="checkbox" id="pkTb" ${tb ? 'checked' : ''}> Siswa terlambat ikut dicatat ke Tata Tertib (Draft, diverifikasi Kesiswaan)</label>` : ''}</div>
-   <p class="small mut">Siswa yang tidak diubah dianggap hadir. Klik status untuk mencatat, klik lagi untuk membatalkan. Tersimpan otomatis.</p>
+   <div class="note small">Wali kelas mencatat terlebih dahulu. Piket melengkapi siswa yang belum tercatat dan hanya mengoreksi catatannya sendiri. Tanpa catatan dianggap hadir sementara. Klik status lagi untuk membatalkan catatan yang boleh diubah. <button class="btn sm" id="pkSegar">Perbarui presensi</button></div>
    <div class="scroll" style="max-height:60vh"><table><thead><tr><th>No</th><th>Nama</th><th>Status</th><th>Jam datang</th><th>Keterangan</th></tr></thead><tbody>
-   ${ss.map((s, i) => { const p = P[s.id] || {}; return `<tr data-sr="${s.id}"><td>${i + 1}</td><td style="min-width:200px"><b>${esc(s.nama)}</b></td><td style="white-space:nowrap">${ST_SIS.map(([kk, l, c]) => w ? `<button class="chip ${p.status === kk ? 'on' : ''}" data-ps="${s.id}" data-k="${kk}" title="${l}" style="min-width:34px;padding:4px 8px">${kk}</button>` : p.status === kk ? `<span class="tag ${c}">${l}</span>` : '').join(' ')}</td>
-    <td>${w && p.status === 'T' ? `<input data-pj="${s.id}" value="${esc(p.jam)}" placeholder="07.15" style="width:80px;min-height:30px">` : esc(p.jam || '')}</td><td>${w && p.status ? `<input data-pk="${s.id}" value="${esc(p.ket)}" style="width:200px;min-height:30px">` : esc(p.ket || '')}</td></tr>`; }).join('')}</tbody></table></div>
+   ${ss.map((s, i) => { const p = P[s.id] || {}, edit = w && pkEditHarian(t,k,p); return `<tr data-sr="${s.id}"><td>${i + 1}</td><td style="min-width:200px"><b>${esc(s.nama)}</b></td><td style="white-space:nowrap">${ST_SIS.map(([kk, l, c]) => edit ? `<button class="chip ${p.status === kk ? 'on' : ''}" data-ps="${s.id}" data-k="${kk}" title="${l}" style="min-width:34px;padding:4px 8px">${kk}</button>` : p.status === kk ? `<span class="tag ${c}">${l}</span>` : '').join(' ')}${p.id?'<div class="small mut">'+esc(p.pencatat||'Catatan sebelumnya')+(edit?'':' · terkunci')+'</div>':''}</td>
+    <td>${edit && p.status === 'T' ? `<input data-pj="${s.id}" value="${esc(p.jam)}" placeholder="07.15" style="width:80px;min-height:30px">` : esc(p.jam || '')}</td><td>${edit && p.status ? `<input data-pk="${s.id}" value="${esc(p.ket)}" style="width:200px;min-height:30px">` : esc(p.ket || '')}</td></tr>`; }).join('')}</tbody></table></div>
    <p class="small mut" style="margin-top:6px">T = Terlambat · S = Sakit · I = Izin · A = Alpa · D = Dispensasi</p>`;
   $('#pkK').onchange = e => { LS.set('pkK', e.target.value); render(); };
   { const inp = $('#pkCari'), out = $('#pkHasil'); let L = [];
     const pilih = s => { LS.set('pkK', s.kelas); LS.set('pkSorot', s.id); render(); };
-    inp.oninput = () => { const q = inp.value.trim(); L = q.replace(/\s/g, '').length < 2 ? [] : cariOrang(q).filter(x => x.tipe === 'siswa').map(x => siswaAktifAll().find(s => s.id === x.id)).filter(s => s && s.kelas);
+    inp.oninput = () => { const q = inp.value.trim(); L = q.replace(/\s/g, '').length < 2 ? [] : cariOrang(q).filter(x => x.tipe === 'siswa').map(x => siswaAktifAll().find(s => s.id === x.id)).filter(s => s && kls.includes(s.kelas));
       out.innerHTML = L.length ? L.map((s, i) => `<button type="button" data-i="${i}"><b>${esc(s.nama)}</b><span>Kelas ${esc(s.kelas)}${s.nisn ? ' · NISN ' + esc(s.nisn) : ''}</span></button>`).join('') : `<div class="kosong">${q ? 'Tidak ketemu.' : ''}</div>`; out.hidden = !q; };
     inp.onkeydown = e => { if (e.key === 'Enter' && L[0]) { e.preventDefault(); pilih(L[0]); } if (e.key === 'Escape') { inp.value = ''; out.hidden = true; } };
     out.onmousedown = e => e.preventDefault(); out.onclick = e => { const b = e.target.closest('[data-i]'); if (b) pilih(L[+b.dataset.i]); };
     inp.addEventListener('blur', () => setTimeout(() => out.hidden = true, 150)); }
   { const sid = LS.get('pkSorot', ''); if (sid) { LS.set('pkSorot', ''); const tr = el.querySelector(`tr[data-sr="${CSS.escape(sid)}"]`); if (tr) { tr.style.background = '#fff4c2'; setTimeout(() => tr.scrollIntoView({ block: 'center' }), 50); setTimeout(() => tr.style.background = '', 4000); } } }
+  const sesi=S.id; let busy=false;
+  async function segar(){
+    if(S.as||S.id!==sesi)return false;
+    if(Object.keys(Q.presensi||{}).length)throw Error('Ada antrean presensi lama. Selesaikan sinkronisasi sebelum memperbarui.');
+    const r=await api('getAll',{tabel:['presensi']});
+    if(!r.ok||!Array.isArray(r.data?.presensi))throw Error(r.error||'Gagal memuat presensi');
+    if(S.id!==sesi||S.as)return false;
+    S.d.presensi=r.data.presensi;
+    return true;
+  }
+  $('#pkSegar').onclick=async()=>{if(busy)return;busy=true;try{if(await segar()&&el.isConnected)render();}catch(e){toast(e.message);}finally{busy=false;}};
   if (!w) return;
   $('#pkTb').onchange = e => LS.set('pkTb', e.target.checked ? '1' : '0');
-  const id = sid => t + '|' + sid, simpan = (sid, o, lbl) => { const lama = P[sid] || { id: id(sid), tanggal: t, siswaId: sid, kelas: k, jam: '', ket: '' }; upsertLocal('presensi', [Object.assign({}, lama, o, { pencatat: S.nama })], { undoLabel: lbl }); };
-  el.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { const sid = b.dataset.ps, kk = b.dataset.k, cur = (P[sid] || {}).status, batal = cur === kk;
-    const parts = []; simpan(sid, batal ? { status: '', hapus: '1' } : { status: kk, hapus: '' }, 'x'); parts.push(UNDO.pop());
-    /* terlambat → tata tertib (sekali per siswa per tanggal) */
-    const tid = 'tbp|' + t + '|' + sid, lamaTb = live('tatib').find(x => x.id === tid);
-    if (kk === 'T' && !batal && LS.get('pkTb', '1') === '1' && !lamaTb) { upsertLocal('tatib', [{ id: tid, tp: tpAktif(), tanggal: t, jam: '', siswaId: sid, kelas: k, jenis: 'Terlambat datang', poin: String(((TB().jenis.find(j => /terlambat/i.test(j[0])) || [, 2])[1])), ket: 'dicatat guru piket', pencatat: S.nama, status: bisaVerif() ? 'Terverifikasi' : 'Draft', verifikator: bisaVerif() ? S.nama : '', hapus: '' }], { undoLabel: 'x' }); parts.push(UNDO.pop()); }
-    if ((batal || kk !== 'T') && cur === 'T' && lamaTb) { upsertLocal('tatib', [Object.assign({}, lamaTb, { hapus: '1' })], { undoLabel: 'x' }); parts.push(UNDO.pop()); }
-    pushUndo(`${batal ? 'batalkan' : stNama(kk).toLowerCase()} ${sNama(sid)}`, () => parts.reverse().forEach(u => u.fn())); render(); });
-  el.querySelectorAll('[data-pj]').forEach(i => i.onchange = () => { simpan(i.dataset.pj, { jam: i.value.trim() }, 'ubah jam datang'); const tb = live('tatib').find(x => x.id === 'tbp|' + t + '|' + i.dataset.pj); if (tb) upsertLocal('tatib', [Object.assign({}, tb, { jam: i.value.trim() })]); toast('Tersimpan', true); });
-  el.querySelectorAll('[data-pk]').forEach(i => i.onchange = () => { simpan(i.dataset.pk, { ket: i.value.trim() }, 'ubah keterangan'); toast('Tersimpan', true); });
+  async function simpan(sid,o,setelah){
+    if(busy||S.as||S.id!==sesi||!pkEditHarian(t,k,P[sid]))return;
+    busy=true;
+    el.querySelectorAll('[data-ps],[data-pj],[data-pk]').forEach(x=>x.disabled=true);
+    try{
+      if(Object.keys(Q.presensi||{}).length)throw Error('Ada antrean presensi lama. Selesaikan sinkronisasi terlebih dahulu.');
+      const lama=P[sid]||{id:t+'|'+sid,tanggal:t,siswaId:sid,kelas:k,jam:'',ket:''};
+      const row=Object.assign({},lama,o,{pencatat:S.nama});
+      const r=await api('upsert',{table:'presensi',rows:[row]});
+      if(S.id!==sesi||S.as)return;
+      if(!r.ok||r.n!==1)throw Error(r.error||'Presensi belum tersimpan');
+      if(setelah)setelah();
+      toast('Presensi tersimpan',true);
+    }catch(e){toast(e.message||'Presensi belum tersimpan');}
+    finally{
+      if(S.id===sesi&&!S.as){try{await segar();}catch(e){toast('Gagal memperbarui presensi: '+e.message);}if(el.isConnected)render();}
+      busy=false;
+    }
+  }
+  el.querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{
+    const sid=b.dataset.ps,kk=b.dataset.k,cur=(P[sid]||{}).status,batal=cur===kk;
+    simpan(sid,batal?{status:'',hapus:'1'}:{status:kk,hapus:'',jam:kk==='T'?(P[sid]?.jam||''):''},()=>{
+      const tid='tbp|'+t+'|'+sid,lamaTb=live('tatib').find(x=>x.id===tid);
+      if(kk==='T'&&!batal&&LS.get('pkTb','1')==='1'&&!lamaTb)upsertLocal('tatib',[{id:tid,tp:tpAktif(),tanggal:t,jam:'',siswaId:sid,kelas:k,jenis:'Terlambat datang',poin:String((TB().jenis.find(j=>/terlambat/i.test(j[0]))||[,2])[1]),ket:'dicatat dari presensi harian',pencatat:S.nama,status:'Draft',verifikator:'',hapus:''}]);
+      if((batal||kk!=='T')&&cur==='T'&&lamaTb&&lamaTb.status==='Draft'&&lamaTb.pencatat===S.nama)upsertLocal('tatib',[{...lamaTb,hapus:'1'}]);
+    });
+  });
+  el.querySelectorAll('[data-pj]').forEach(i=>i.onchange=()=>simpan(i.dataset.pj,{jam:i.value.trim()}));
+  el.querySelectorAll('[data-pk]').forEach(i=>i.onchange=()=>simpan(i.dataset.pk,{ket:i.value.trim()}));
 }
 /* slot mengajar guru pada tanggal itu, dari jadwal pelajaran */
 function slotGuru(gid, t) { if (hariLibur(t)) return []; const h = hariDari(t), W = baris_waktu(h); return jadwalAktif().filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }

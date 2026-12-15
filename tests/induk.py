@@ -6,6 +6,31 @@ root=Path(__file__).resolve().parents[1]
 lib=Path(os.getenv('XLSX_JS',root.parent/'xlsx.js'))
 url='http://localhost/index.html'
 hook="""
+window.ujiAntrean=async()=>{
+ clearTimeout(flushT); Q={};
+ const check=(v,m)=>{if(!v)throw Error(m)};
+ const row=S.d.jadwal[0], edit=guruId=>upsertLocal('jadwal',[{...row,guruId}]);
+ const simpan=api, tanya=ask;
+ let jawab;
+ api=()=>new Promise(resolve=>jawab=resolve);
+ edit('a');
+ const kirim=flush();
+ edit('b');
+ jawab({ok:true,n:1});await kirim;
+ check(Q.jadwal[row.id]._jadwalBase===jadwalSnapshot({...row,guruId:'a'}),'Basis edit kedua');
+ const tolak=flush();
+ upsertLocal('jadwal',[{...row,id:'baru'}]);
+ jawab({ok:false,error:'Konflik uji'});await tolak;
+ check(!Q.jadwal.baru._jadwalTolak && !dapatDikirim('jadwal'),'Antrean campuran');
+ ask=async()=>true;
+ const muat=jdPulihkanAntrean();
+ await Promise.resolve();
+ edit('c');
+ jawab({ok:true,data:{jadwal:[]}});await muat;
+ check(LS.get(qKey(),{}).jadwal[row.id].guruId==='c','Draf baru hilang');
+ check(S.d.jadwal[0].guruId==='c','Tampilan tertimpa');
+ clearTimeout(flushT);api=simpan;ask=tanya;
+};
 window.indukUji=()=>{
  const tp='2026/2027',sem='Ganjil';
  const rombel=Array.from({length:24},(_,i)=>({tp,id:'r'+i,nama:(7+Math.floor(i/8))+String.fromCharCode(65+i%8)}));
@@ -48,7 +73,7 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     def file(rows):
         data=p.evaluate("""rows=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Hari','Jam','Kelas','Mapel','Guru'],...rows]),'Daftar');return [...new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'}))]}""",rows)
         q('#jiFile').set_input_files(dict(name='uji.xlsx',mimeType='application/octet-stream',buffer=bytes(data)))
-    for w in (1440,390,320):
+    for w in (1440,1280,390,320):
         p.set_viewport_size({'width':w,'height':1000})
         p.goto(url)
         p.evaluate('localStorage.clear();indukUji()')
@@ -68,7 +93,9 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
         at(0,1).click();at(0,3).click()
         expect(q('#jiHint')).to_contain_text('Bentrok')
         expect(at(0,1)).to_contain_text('MTK')
-        if w==1440:at(0,7).drag_to(at(0,8))
+        if w==1440:
+            at(0,8).scroll_into_view_if_needed()
+            at(0,7).drag_to(at(0,8),steps=12)
         else:at(0,7).click();at(0,8).click()
         expect(at(0,8)).to_contain_text('BIN')
         q('#jiUndo').click()
@@ -126,6 +153,19 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
                 assert abs(float(info.split('Page size:')[1].split()[0])-(935 if paper=='F4' else 1191))<2
                 p.evaluate("window.dispatchEvent(new Event('afterprint'))")
                 q('#pvC').click()
+        q('#jdT [data-k=batas]').click()
+        q('#jbG').select_option('g1')
+        expect(q('#jbGMax')).to_be_visible()
+        q('#jdT [data-k=kunci]').click()
+        expect(q('#jkKelas')).to_be_visible()
+        q('#jdT [data-k=piket]').click()
+        expect(q('#jpkApply')).to_be_disabled()
+        q('#jdT [data-k=susun]').click()
+        q('#jsAll').click();q('#jaOk').click()
+        expect(q('#jsNo')).to_be_visible(timeout=15000)
+        q('#jsNo').click()
+        q('#jdT [data-k=induk]').click()
+        p.evaluate('ujiAntrean()')
         p.evaluate('cekRole()')
         expect(q('#jiFile')).to_have_count(0)
         expect(q('.jiSlot[draggable=true]')).to_have_count(0)

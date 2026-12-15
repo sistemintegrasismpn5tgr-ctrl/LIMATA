@@ -62,18 +62,24 @@ function upsertLocal(t, rows, { undoLabel } = {}) {
 }
 function scheduleFlush(ms) { clearTimeout(flushT); flushT = setTimeout(flush, ms); }
 const pending = () => Object.values(Q).reduce((s, o) => s + Object.keys(o).length, 0);
+function dapatDikirim(t) {
+  const rows=Object.values(Q[t]||{});
+  return rows.length>0 && (t!=='jadwal'||!rows.some(b=>b._jadwalTolak));
+}
 async function flush() {
-  if (S.as || flushing) return; const ts = Object.keys(Q).filter(t => Object.keys(Q[t]).length); if (!ts.length) { setSync(); return; }
+  if (S.as || flushing) return; const ts = Object.keys(Q).filter(dapatDikirim); if (!ts.length) { setSync(); return; }
+  const antrean=Q, sesi=S.id;
   flushing = true; setSync('busy');
   try {
     for (const t of ts) {
-      if(t==='jadwal'&&Object.values(Q[t]).some(b=>b._jadwalTolak))continue;
+      if(!dapatDikirim(t))continue;
       const batch = Object.values(Q[t]).slice(0, t === 'jadwal' ? 3000 : 300);
       const r = await api('upsert', { table: t, rows: batch });
+      if(Q!==antrean||S.id!==sesi||S.as)return;
       if (!r.ok) {
         if(t==='jadwal'){
           const msg=String(r.error||'Server menolak perubahan jadwal');
-          Object.values(Q[t]).forEach(b=>b._jadwalTolak=msg);
+          batch.forEach(b=>{if(Q[t][b.id])Q[t][b.id]._jadwalTolak=msg;});
           LS.set(qKey(),Q);toast('Jadwal belum tersimpan: '+msg);
           continue;
         }
@@ -87,7 +93,7 @@ async function flush() {
       LS.set(qKey(), Q);
     }
     setSync();
-    if(Object.entries(Q).some(([t,v])=>Object.values(v).some(b=>t!=='jadwal'||!b._jadwalTolak)))scheduleFlush(300);
+    if(Object.keys(Q).some(dapatDikirim))scheduleFlush(300);
   } catch (e) { setSync('err'); scheduleFlush(8000); }
   finally { flushing = false; }
 }

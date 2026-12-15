@@ -37,14 +37,18 @@ function jdTerpasang() { const P = {}; jadwalAktif().forEach(x => { const k = x.
 // Pemulihan eksplisit, tidak menimpa data server atau membuang draf tanpa persetujuan.
 async function jdPulihkanAntrean(){
   if(S.as||flushing)return toast('Tunggu proses simpan selesai.');
-  const sesi=S.id, jumlah=Object.keys(Q.jadwal||{}).length;
+  const sesi=S.id, antrean=Q, draf=Object.entries(Q.jadwal||{}), jumlah=draf.length;
+  const berubah=()=>Q!==antrean||Object.keys(Q.jadwal||{}).length!==jumlah||draf.some(([id,row])=>Q.jadwal[id]!==row);
+  const batal=()=>toast('Draf berubah. Muat ulang dibatalkan agar perubahan terbaru tetap tersimpan di perangkat.');
   if(!jumlah)return toast('Tidak ada antrean jadwal.');
   if(!await ask('Muat jadwal terbaru?',jumlah+' perubahan lokal belum dikonfirmasi. Unduh draf bila diperlukan; tindakan ini membatalkan antrean jadwal lokal, bukan menghapus jadwal di server.','Batalkan draf dan muat ulang'))return;
   if(S.id!==sesi||S.as||flushing)return;
+  if(berubah())return batal();
   flushing=true;clearTimeout(flushT);
   try{
     const r=await api('getAll',{tabel:['jadwal']});
     if(S.id!==sesi||S.as)return;
+    if(berubah())return batal();
     if(!r.ok||!Array.isArray(r.data?.jadwal))throw Error(r.error||'Gagal memuat jadwal');
     const next={...Q,jadwal:{}};
     if(!LS.set(qKey(),next))throw Error('Gagal memperbarui antrean perangkat');
