@@ -232,3 +232,9 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 - Sumber tanggal libur dan cuti 2026 serta 2027 dari Kemenko PMK, tautan di kalSumber dalam src/jurnal.js. Tambahkan SKB berikutnya secara manual ke hariNasional_ di Code.gs dan kalSumber lalu jalankan sh build.sh. Build menyertakan blok KALENDER RI yang sama ke browser. Tahun lain menampilkan peringatan dan tanggal tetap.
 - Agenda nasional hanya baca, ekspor di lembar kedua. Kalender terhubung dengan beranda, pengingat, jurnal, laporan, jadwal dan validasi konfirmasi JP.
 - Uji lokal lulus dengan data fiktif melalui tests/kalender.py (1280, 390, 320), regression.cjs, peran.cjs, paket9.cjs, kurikulum.py, presensi.py dan integrasi.py. Belum diuji di perangkat fisik atau server sekolah.
+
+## Poster jadwal per guru
+- Cabang `jadwal-tematik` melanjutkan kalender-nasional f82c07a. Belum diterapkan ke sekolah.
+- Jadwal Pelajaran → Per guru menampilkan poster dari jadwal semester aktif, dilanjutkan tabel rinci. Pilih mapel atau seluruh mapel dan ubah tema bila perlu. Cetak formal lama tetap tersedia.
+- src/poster.js menggunakan Canvas 2400 × 1560, logo sekolah dan font lokal Lilita One (OFL). Ekspor PNG dan pratinjau F4 mendatar. Jadwal contoh anonim di docs/poster-ipa.png.
+- sh build.sh, python tests/poster.py (1280, 390, 320), python tests/kurikulum.py dan node tests/regression.cjs lulus lokal. Cetak fisik belum diuji.

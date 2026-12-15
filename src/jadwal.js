@@ -76,7 +76,8 @@ function jdGuru(el) {
   if (!gid) { el.innerHTML = '<p class="mut">Belum ada guru di pembagian tugas.</p>'; return; }
   const { byGuru } = jdIndex(), rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), n = jadwalAktif().filter(x => x.guruId === gid).length;
   el.innerHTML = `<div class="row" style="margin-bottom:10px"><label class="f">Guru<select id="jdG">${optHtml(gs.map(g => [g.id, g.nama]), gid)}</select></label><span class="small mut">${n} JP terpasang · target ${tugasAktif().filter(t => t.guruId === gid).reduce((a, t) => a + nNum(t.jp), 0)} JP</span></div>
-   ${jdGrid((h, j) => { const a = byGuru[gid + '|' + h + '|' + j] || []; return a.map(x => `<b>${esc(rbN[x.rombelId] || '?')}</b> <span class="small">${esc(kodeMapel(x.mapelId))}</span>`).join('<br>') + (a.length > 1 ? ' <span class="tag no">bentrok</span>' : ''); })}`;
+   <div id="jdPoster"></div><h3>Rincian jam mengajar</h3>${jdGrid((h, j) => { const a = byGuru[gid + '|' + h + '|' + j] || []; return a.map(x => `<b>${esc(rbN[x.rombelId] || '?')}</b> <span class="small">${esc(kodeMapel(x.mapelId))}</span>`).join('<br>') + (a.length > 1 ? ' <span class="tag no">bentrok</span>' : ''); })}`;
+  posterGuru($("#jdPoster"), gs.find(g=>g.id===gid));
   $('#jdG').onchange = e => { LS.set('jdG', e.target.value); render(); };
 }
 function jdHarian(el) {
