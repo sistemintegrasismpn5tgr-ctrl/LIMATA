@@ -257,8 +257,12 @@ function lembarKelas(canvas,rombel,rows,tema,logo,acuan){
     const items=daftar[i], tinggi=35+dy*items.length;
     c.save();c.beginPath();c.roundRect(43,y,1154,tinggi,12);c.clip();
     box(43,y,1154,35,0,ink);
-    for(const [judul,x] of [['WAKTU',66],[h.toUpperCase(),185],['JP',316],['MATA PELAJARAN',394],['GURU PENGAJAR',663],['KETERANGAN',1035]])
-      tulis(judul,x,y+18,x===185?21:16,230,'white');
+    // Nama hari menaungi kolom mapel dan nama guru.
+    for(const x of [282,374,1014]) box(x,y+3,1.5,32,0,'#b6c8ea');
+    tulis('WAKTU',162.5,y+18,16,220,'white',true,'center');
+    tulis('JAM KE',328,y+18,15,82,'white',true,'center');
+    tulis(h.toUpperCase(),694,y+18,21,620,'white',true,'center');
+    tulis('KETERANGAN',1105.5,y+18,16,165,'white',true,'center');
     y+=35;
     for(const b of items){
       const yy=y+dy/2+1, jp=b.j, awal=b===items[0]&&!jp;
