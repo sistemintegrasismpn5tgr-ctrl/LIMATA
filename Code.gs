@@ -2105,6 +2105,28 @@ function jbAudit(rows,raw,hari){
   for(const [k,n] of count){const [g,h]=k.split('|');if(n>M.cap(h))hard.push({g,h,jenis:'Minimal JP kosong tidak terpenuhi'});}
   return {hard,soft};
 }
+// Pola pertemuan wajib pada alokasi mingguan 3–6 JP per kelas, guru, mapel.
+function jbPola(n){return ({3:[3],4:[2,2],5:[3,2],6:[3,3]})[Number(n)]||null;}
+// Pertemuan lama yang utuh dapat dipertahankan. Pertemuan parsial tidak
+// dianggap selesai; penyusun meminta perbaikan/penyusunan ulang.
+function jbSisaPola(n,rows){
+  const pola=jbPola(n);if(!pola)return null;
+  const per=new Map();
+  for(const x of rows){if(x.hapus==='1')continue;const a=per.get(x.hari)||[];a.push(Number(x.jam));per.set(x.hari,a);}
+  const sisa=pola.slice();
+  for(const a of per.values()){
+    a.sort((a,b)=>a-b);
+    const i=sisa.indexOf(a.length);
+    if(i<0||a.some((j,k)=>!Number.isInteger(j)||j!==a[0]+k))return {ok:false,sisa:[],hari:[...per.keys()]};
+    sisa.splice(i,1);
+  }
+  return {ok:true,sisa,hari:[...per.keys()]};
+}
+function jbPolaAudit(rows,T){
+  const group=new Map();
+  for(const x of rows){if(x.hapus==='1')continue;const k=[x.rombelId,x.guruId,x.mapelId].join('|');if(!jbPola(T[k]))continue;const a=group.get(k)||[];a.push(x);group.set(k,a);}
+  return Object.entries(T).filter(([k,n])=>jbPola(n)).map(([k,n])=>{const p=jbSisaPola(n,group.get(k)||[]);return {k,n,pola:jbPola(n),ok:p.ok,sisa:p.sisa,complete:p.ok&&!p.sisa.length};});
+}
 // END JADWAL BATAS
 
 // Snapshot isi slot, tanpa migrasi kolom. Baris terhapus diperlakukan kosong.

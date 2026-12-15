@@ -17,6 +17,7 @@ jobs:
       - run: |
           node tests/jadwal-server.cjs
           node tests/jadwal-batas.cjs
+          node tests/jadwal-pola.cjs
           node tests/regression.cjs
           node tests/peran.cjs
           sh build.sh
