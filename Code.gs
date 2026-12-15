@@ -261,7 +261,7 @@ function handle_(p) {
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { if(['presensi','pengganti','absenGuru'].includes(t)) cekPiketJP_(t,rows,siapa); if(t==='jadwal') validasiJadwalInduk_(rows); if(t==='config')for(const x of rows)if(x.id.startsWith('jadwalBatas|')){const a=lwTindakPeriode_();if(x.id!==jbKunci(a.tp,a.sem))throw Error('Batasan hanya untuk semester aktif.');jbNormal(JSON.parse(x.value));} return upsert_(t, t === 'lapWali' ? validasiLapWali_(rows, siapa) : t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { if(['presensi','pengganti','absenGuru'].includes(t)) cekPiketJP_(t,rows,siapa); if(t==='jadwal') validasiJadwalInduk_(rows); if(t==='config')for(const x of rows)if(x.id.startsWith('jadwalBatas|')){const a=lwTindakPeriode_();if(x.id!==jbKunci(a.tp,a.sem))throw Error('Batasan hanya untuk semester aktif.');const b=jbNormal(JSON.parse(x.value));jbLockedRows(baca_('jadwal').filter(z=>z.tp===a.tp&&z.sem===a.sem),b);} return upsert_(t, t === 'lapWali' ? validasiLapWali_(rows, siapa) : t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -2073,6 +2073,8 @@ function jbNormal(raw){
   if(typeof raw!=='object'||Array.isArray(raw))throw Error('Format batasan jadwal tidak valid.');
   const min=raw.minKosong==null?1:Number(raw.minKosong);
   if(!Number.isInteger(min)||min<0||min>12)throw Error('Minimal JP kosong harus 0–12.');
+  const batas=(v,label)=>{const n=v==null?0:Number(v);if(!Number.isInteger(n)||n<0||n>12)throw Error(label+' harus 0–12.');return n;};
+  const maxHarian=batas(raw.maxHarian,'Maksimal JP harian'),maxUrut=batas(raw.maxUrut,'Maksimal JP berturut-turut');
   const daftar=raw.guru==null?[]:raw.guru;
   if(!Array.isArray(daftar)||daftar.length>500)throw Error('Daftar guru tidak valid.');
   const ids=new Set(),guru=daftar.map(r=>{
@@ -2082,28 +2084,50 @@ function jbNormal(raw){
       if(!Array.isArray(a)||a.length!==3||!['Senin','Selasa','Rabu','Kamis','Jumat'].includes(a[0])||!Number.isInteger(a[1])||a[1]<1||a[1]>12||!['wajib','preferensi'].includes(a[2]))throw Error('Batasan hari/JP tidak valid.');
       const k=a[0]+'|'+a[1];if(seen.has(k))throw Error('Slot batasan ganda.');seen.add(k);return a.slice();
     });
-    return {id:r.id,slot};
+    return {id:r.id,slot,maxHarian:batas(r.maxHarian,'Maksimal JP harian guru'),maxUrut:batas(r.maxUrut,'Maksimal JP berturut-turut guru')};
   });
-  return {minKosong:min,guru};
+  const locks=raw.kunci==null?[]:raw.kunci;
+  if(!Array.isArray(locks)||locks.length>1500)throw Error('Daftar slot terkunci tidak valid.');
+  const ls=new Set(),kunci=locks.map(x=>{
+    if(!Array.isArray(x)||x.length!==5||typeof x[0]!=='string'||!x[0]||!['Senin','Selasa','Rabu','Kamis','Jumat'].includes(x[1])||!Number.isInteger(x[2])||x[2]<1||x[2]>12||x.slice(3).some(v=>typeof v!=='string'||!v)||x.some(v=>String(v).length>150))throw Error('Slot terkunci tidak valid.');
+    const k=x.slice(0,3).join('|');if(ls.has(k))throw Error('Slot terkunci ganda.');ls.add(k);return x.slice();
+  });
+  return {minKosong:min,maxHarian,maxUrut,guru,kunci};
 }
 function jbKunci(tp,sem){return 'jadwalBatas|'+tp+'|'+sem;}
 function jbModel(raw,hari){
-  const r=jbNormal(raw),m=new Map();
+  const r=jbNormal(raw),m=new Map(),gmap=new Map(r.guru.map(g=>[g.id,g]));
   for(const g of r.guru)for(const a of g.slot)m.set([g.id,a[0],a[1]].join('|'),a[2]);
-  return {r,hari,mode:(g,h,j)=>m.get([g,h,j].join('|'))||'',cap:h=>Math.max(0,(hari[h]||0)-r.minKosong)};
+  return {r,hari,mode:(g,h,j)=>m.get([g,h,j].join('|'))||'',cap:(h,g)=>Math.min(Math.max(0,(hari[h]||0)-r.minKosong),r.maxHarian||Infinity,gmap.get(g)?.maxHarian||Infinity),urut:g=>Math.min(r.maxUrut||Infinity,gmap.get(g)?.maxUrut||Infinity)};
 }
 function jbAudit(rows,raw,hari){
-  const M=jbModel(raw,hari),count=new Map(),hard=[],soft=[];
+  const M=jbModel(raw,hari),count=new Map(),slots=new Map(),hard=[],soft=[];
   for(const x of rows){
     if(x.hapus==='1')continue;
     const g=x.guruId,h=x.hari,j=Number(x.jam),k=g+'|'+h;
-    count.set(k,(count.get(k)||0)+1);
+    count.set(k,(count.get(k)||0)+1);const seq=slots.get(k)||[];seq.push(j);slots.set(k,seq);
     if(!hari[h]||j<1||j>hari[h])hard.push({g,h,j,jenis:'JP di luar waktu aktif'});
     else if(M.mode(g,h,j)==='wajib')hard.push({g,h,j,jenis:'Wajib kosong'});
     else if(M.mode(g,h,j)==='preferensi')soft.push({g,h,j,jenis:'Diusahakan kosong'});
   }
-  for(const [k,n] of count){const [g,h]=k.split('|');if(n>M.cap(h))hard.push({g,h,jenis:'Minimal JP kosong tidak terpenuhi'});}
+  for(const [k,n] of count){const [g,h]=k.split('|');
+    if(n>Math.max(0,(hari[h]||0)-M.r.minKosong))hard.push({g,h,jenis:'Minimal JP kosong tidak terpenuhi'});
+    if(n>M.cap(h,g)&&n<=Math.max(0,(hari[h]||0)-M.r.minKosong))hard.push({g,h,jenis:'Melebihi batas JP harian'});
+    if(jbRun(slots.get(k))>M.urut(g))hard.push({g,h,jenis:'Melebihi batas JP berturut-turut'});
+  }
   return {hard,soft};
+}
+function jbRun(js){let best=0,n=0,prev=-99;for(const j of [...new Set(js)].sort((a,b)=>a-b)){n=j===prev+1?n+1:1;best=Math.max(best,n);prev=j;}return best;}
+function jbSlotKey(r){return [r.rombelId,r.hari,Number(r.jam)].join('|');}
+function jbLockMap(raw){return new Map(jbNormal(raw).kunci.map(a=>[a.slice(0,3).join('|'),a.slice(3).join('|')]));}
+function jbLockedRows(rows,raw){
+  const m=jbLockMap(raw),found=new Set(),out=[];
+  for(const x of rows){const k=jbSlotKey(x);if(x.hapus==='1'||!m.has(k))continue;
+    if(found.has(k)||m.get(k)!==[x.guruId,x.mapelId].join('|'))throw Error('Isi jadwal terkunci tidak sesuai. Periksa kunci terlebih dahulu.');
+    found.add(k);out.push(x);
+  }
+  if(found.size!==m.size)throw Error('Ada slot terkunci yang hilang. Periksa kunci terlebih dahulu.');
+  return out;
 }
 // Pola pertemuan wajib pada alokasi mingguan 3–6 JP per kelas, guru, mapel.
 function jbPola(n){return ({3:[3],4:[2,2],5:[3,2],6:[3,3]})[Number(n)]||null;}
@@ -2161,7 +2185,8 @@ function validasiJadwalInduk_(rows){
   const jamCfg=cfgJson_('jadwalWaktu'),def={Senin:8,Selasa:8,Rabu:8,Kamis:8,Jumat:6};
   const days=Array.isArray(jamCfg.hari)?jamCfg.hari:Object.keys(def),jam={};
   for(const h of Object.keys(def))if(days.includes(h)){const n=Number(jamCfg.per?.[h]?.jp??def[h]);if(Number.isInteger(n)&&n>=0&&n<=12)jam[h]=n;}
-  const audit=jbAudit([...next.values()],cfgJson_(jbKunci(tp,sem)),jam);
+  const batas=cfgJson_(jbKunci(tp,sem));jbLockedRows([...next.values()],batas);
+  const audit=jbAudit([...next.values()],batas,jam);
   const changed=new Set(affected.map(x=>x.guruId+'|'+x.hari));
   const violation=audit.hard.find(x=>changed.has(x.g+'|'+x.h));
   if(violation)throw Error('Batasan jadwal: '+violation.jenis+' ('+violation.h+(violation.j?' JP '+violation.j:'')+').');

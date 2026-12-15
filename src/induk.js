@@ -19,6 +19,7 @@ function jiRencana(usulan){
     if(r.hapus==='1')baru.delete(k);else baru.set(k,isi);
     beda.push(isi);
   }
+  jbLockedRows([...baru.values()],jbAturan());
   const guru=new Map();
   for(const r of baru.values()){
     const k=jiGuru(r);
@@ -43,7 +44,7 @@ function jiTabel(h,jam,kelas,sel,cetak=false){
     <tbody>${jam.map((t,i)=>`<tr><th scope="row">JP ${t.j}<small>${esc(t.w)}</small></th>${kelas.map(x=>sel(x.slots[i])).join('')}</tr>`).join('')}</tbody></table>`;
 }
 function jdInduk(el,w){
-  const hari=hariAktif(), rb=rombelTP(), rows=jadwalAktif(), {byGuru}=jdIndex();
+  const hari=hariAktif(), rb=rombelTP(), rows=jadwalAktif(), {byGuru}=jdIndex(),locks=jbLockMap(jbAturan());
   if(!hari.length){el.innerHTML='<p>Atur hari dan jam aktif di Waktu pelajaran.</p>';return}
   const key='jiFilter|'+S.id+'|'+tpAktif()+'|'+semAktif();
   const f=LS.get(key,{hari:hari[0]}), map=new Map(rows.map(r=>[jiKey(r),r]));
@@ -72,10 +73,10 @@ function jdInduk(el,w){
   const bisaUndo=UNDO.at(-1)?.label.startsWith('jadwal induk · ');
   const nama=id=>rb.find(r=>r.id===id)?.nama||'?';
   function kotak(s){
-    const r=s.isi, lain=f.guru&&r&&r.guruId!==f.guru;
+    const r=s.isi, lain=f.guru&&r&&r.guruId!==f.guru, locked=locks.has(jbSlotKey(s));
     const ket=[nama(s.rombelId),s.hari,'JP '+s.jam,jiNama(r)].join(' · ');
-    return `<td><button class="jiSlot${s.bt?' jiBad':lain?' jiDim':''}" style="--bg:${r?jiWarna(r.mapelId):'#fafbff'}" data-slot="${esc(s.id)}" draggable="${!!(w&&r)}" title="${esc(ket)}" aria-label="${esc(ket)}${s.bt?' bentrok':''}">
-      ${r?`<b>${s.bt?'⚠ ':''}${esc(kodeMapel(r.mapelId))}</b><small>${esc(userName(r.guruId)||'–')}</small>`:'<span>–</span>'}</button></td>`;
+    return `<td><button class="jiSlot${s.bt?' jiBad':lain?' jiDim':''}" style="--bg:${r?jiWarna(r.mapelId):'#fafbff'}" data-slot="${esc(s.id)}" draggable="${!!(w&&r&&!locked)}" title="${esc(ket)}" aria-label="${esc(ket)}${s.bt?' bentrok':''}">
+      ${r?`<b>${locked?'🔒 ':s.bt?'⚠ ':''}${esc(kodeMapel(r.mapelId))}</b><small>${esc(userName(r.guruId)||'–')}</small>`:'<span>–</span>'}</button></td>`;
   }
   el.innerHTML=`<section class="ji">
     <div class="jiBar">${pilih('hari','Hari',hari)}${pilih('tingkat','Tingkat',grup)}${pilih('kelas','Kelas',kelas.map(r=>[r.id,r.nama]))}${pilih('guru','Guru',guru)}
@@ -115,7 +116,7 @@ function jdInduk(el,w){
     const s=indeks.get(b.dataset.slot);
     function pilihSlot(){batal(b.title+' · Pilih tujuan atau tekan Esc untuk batal.');asal=s;b.classList.add('jiPilih')}
     b.onclick=()=>{
-      if(!w)return batal(b.title);
+      if(!w)return batal(b.title);if(locks.has(jbSlotKey(s)))return batal('JP terkunci. Buka kunci di tab Kunci pertemuan terlebih dahulu.');
       if(asal)return pindah(s);
       if(s.isi)pilihSlot();else batal(b.title+' · Isi jam baru melalui Per kelas.');
     };
