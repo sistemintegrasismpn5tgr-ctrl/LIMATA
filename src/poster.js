@@ -223,6 +223,18 @@ function waktuKelas(h,acuan){
   return bagian;
 }
 
+// Perluas singkatan pada lembar cetak tanpa mengubah data master.
+const namaMapelCetak=new Map(MAPEL_STD.map(([kode,nama])=>[kode,nama]));
+for(const [alias,kode] of Object.entries({BIND:'BIN',BINDO:'BIN',BING:'BIG',BINGGRIS:'BIG',MAT:'MTK',PPANCASILA:'PP',SENI:'SB'}))
+  namaMapelCetak.set(alias,namaMapelCetak.get(kode));
+namaMapelCetak.set('BK','Bimbingan dan Konseling');
+namaMapelCetak.set('PPKN','Pendidikan Pancasila dan Kewarganegaraan');
+namaMapelCetak.set('KKA','Koding dan Kecerdasan Artifisial');
+function mapelLengkap(id){
+  const nama=String(mapelOf(id).nama||kodeMapel(id)).trim();
+  return namaMapelCetak.get(nama.toUpperCase().replace(/[.\s]/g,''))||nama;
+}
+
 function lembarKelas(canvas,rombel,rows,tema,logo,acuan){
   const [,,mint,pink,lilac]=tema;
   const c=canvas.getContext('2d'), ink='#1e315d',mut='#425779',W=1240,H=Math.round(W*330/215);
@@ -232,6 +244,8 @@ function lembarKelas(canvas,rombel,rows,tema,logo,acuan){
   }
   function tulis(t,x,y,size,max,color=ink,bold=true,align='left'){
     c.fillStyle=color;c.font=(bold?'bold ':'')+size+'px Arial, sans-serif';
+    const lebar=c.measureText(t).width;
+    if(lebar>max)c.font=(bold?'bold ':'')+(size*max/lebar)+'px Arial, sans-serif';
     c.textBaseline='middle';c.textAlign=align;c.fillText(t,x,y,max);
   }
   const hari=acuan?HARI_ALL:hariAktif();
@@ -258,25 +272,25 @@ function lembarKelas(canvas,rombel,rows,tema,logo,acuan){
     c.save();c.beginPath();c.roundRect(43,y,1154,tinggi,12);c.clip();
     box(43,y,1154,35,0,ink);
     // Nama hari menaungi kolom mapel dan nama guru.
-    for(const x of [282,374,1014]) box(x,y+3,1.5,32,0,'#b6c8ea');
+    for(const x of [282,374,1090]) box(x,y+3,1.5,32,0,'#b6c8ea');
     tulis('WAKTU',162.5,y+18,16,220,'white',true,'center');
     tulis('JAM KE',328,y+18,15,82,'white',true,'center');
-    tulis(h.toUpperCase(),694,y+18,21,620,'white',true,'center');
-    tulis('KETERANGAN',1105.5,y+18,16,165,'white',true,'center');
+    tulis(h.toUpperCase(),732,y+18,21,696,'white',true,'center');
+    tulis('KET',1143.5,y+18,16,97,'white',true,'center');
     y+=35;
     for(const b of items){
       const yy=y+dy/2+1, jp=b.j, awal=b===items[0]&&!jp;
       const warna=awal?lilac:/MBG/.test(b.ket)?mint: pink;
       box(43,y,1154,dy+.2,0,jp?(jp%2?'#ffffff':'#f5f7fc'):warna);
-      tulis(b.w,66,yy,Math.min(19,dy*.83),209,mut);
+      tulis(b.w,162.5,yy,Math.min(19,dy*.83),209,mut,true,'center');
       if(jp){
         const data=rows.filter(r=>r.hari===h && +r.jam===jp);
         tulis(jp,328,yy,19,54,ink,true,'center');
-        tulis(data.map(r=>mapelOf(r.mapelId).nama||kodeMapel(r.mapelId)).join(' / ')||'–',394,yy,18,245);
-        tulis(data.map(r=>userName(r.guruId)).join(' / ')||'–',663,yy,18,508,ink,false);
+        tulis(data.map(r=>mapelLengkap(r.mapelId)).join(' / ')||'–',394,yy,18,330);
+        tulis(data.map(r=>userName(r.guruId)).join(' / ')||'–',744,yy,18,330,ink,false);
       }else{
         tulis(b.ket||'Istirahat',394,yy,18,596);
-        tulis(awal?b.ket.split(' ')[0]==='Upacara'?'Upacara':b.ket:/MBG/.test(b.ket)?'MBG':'Istirahat',1035,yy,15,150,mut);
+        tulis(awal?b.ket.split(' ')[0]==='Upacara'?'Upacara':b.ket:/MBG/.test(b.ket)?'MBG':'Istirahat',1143.5,yy,15,97,mut,true,'center');
       }
       y+=dy;
     }

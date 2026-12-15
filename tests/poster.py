@@ -24,7 +24,7 @@ window.ujiPoster=()=>{
    S.d.profil=[];
    kode.forEach((k,i)=>{
      const id='u'+i;
-     S.d.users.push({id,nama:'Pengajar '+i});
+     S.d.users.push({id,nama:['Anisa Maharani, S.Pd.','Dimas Pradana, S.Pd.','Ayu Puspitasari, S.Pd., M.Pd.','Raka Surya, S.Pd.','Muhammad Aditya Pratama Wijaya, S.Pd., M.Or.','Dian Lestari, S.Pd.','Arif Rahman, S.Pd.I.','Indah Permata, S.Sn.','Rina Aprilia, S.Pd.','Bayu Saputra, S.Kom.','Nia Anggraini, S.Pd.'][i]});
      S.d.profil.push({id,data:JSON.stringify({kode:'G'+String(i+1).padStart(2,'0')})});
      S.d.mapel.push({id:k,nama:k,kode:k});
      S.d.tugas.push({...x,rombelId,guruId:id,mapelId:k,jp:4});
@@ -74,8 +74,22 @@ with sync_playwright() as pw:
             expect(q('#psInfo')).to_contain_text('Tema '+v)
         assert p.evaluate("waktuKelas('Jumat',true).map(b=>b.w)") == ['07.00–07.40','07.40–08.15','08.15–08.50','08.50–09.25','09.25–09.50','09.50–10.15','10.15–10.50','10.50–11.25']
         assert p.evaluate("waktuKelas('Kamis',true).slice(-7).map(b=>b.w)") == ['10.20–10.55','10.55–11.30','11.30–12.05','12.05–12.40','12.40–13.15','13.15–13.50','13.50–14.25']
-        p.evaluate('contohKelas()')
+        p.evaluate("""()=>{
+          window.cetakTeks=[];
+          const asli=CanvasRenderingContext2D.prototype.fillText;
+          CanvasRenderingContext2D.prototype.fillText=function(t,x,y,max){
+            if(this.canvas.closest('#jdPoster'))cetakTeks.push([t,x,this.textAlign,this.font,this.measureText(t).width,max]);
+            return asli.apply(this,arguments);
+          };
+          contohKelas();
+        }""")
         expect(q('#psInfo')).to_contain_text('Ruang kelas · 41 JP')
+        teks=p.evaluate('cetakTeks')
+        assert sum(t[0]=='KET' for t in teks)==5
+        assert all(t[1:3]==[162.5,'center'] for t in teks if '–' in str(t[0]) and '.' in str(t[0]))
+        assert any(t[0]=='Bahasa Indonesia' and '18px' in t[3] for t in teks)
+        for nama in ('Pendidikan Jasmani, Olahraga, dan Kesehatan','Muhammad Aditya Pratama Wijaya, S.Pd., M.Or.'):
+            assert any(t[0]==nama and ' 18px ' not in ' '+t[3] and t[4]<=t[5]+1 for t in teks)
         expect(q('#jdPoster canvas')).to_have_attribute('aria-label','Jadwal Kelas 7E. Rincian ada di tabel berikut.')
         assert p.evaluate('document.body.scrollWidth<=innerWidth'),w
         with p.expect_download() as dl:q('#psPNG').click()
