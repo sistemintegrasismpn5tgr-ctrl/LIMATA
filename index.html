@@ -3035,6 +3035,7 @@ namaMapelCetak.set('PPKN','Pendidikan Pancasila dan Kewarganegaraan');
 namaMapelCetak.set('KKA','Koding dan Kecerdasan Artifisial');
 function mapelLengkap(id){
   const nama=String(mapelOf(id).nama||kodeMapel(id)).trim();
+  if(/^PJOK$/i.test(mapelOf(id).kode)||/^(PJOK|PENJAS(?:KES)?|OLAHRAGA|PENDIDIKANJASMANI(?:DAN)?OLAHRAGA(?:DAN)?KESEHATAN)$/i.test(nama.replace(/[.,\s]/g,'')))return 'PJOK';
   return namaMapelCetak.get(nama.toUpperCase().replace(/[.\s]/g,''))||nama;
 }
 
