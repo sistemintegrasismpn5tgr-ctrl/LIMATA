@@ -2,6 +2,14 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Tahap 17–20 — Pemantauan pembelajaran
+- Cabang tahap-17-20-pantauan dari 2940c9f, belum ke main atau produksi. Tahap 17 mengikuti usulan terakhir. Urutan 18–20 dipilih sebagai kelanjutan pemantauan, belum ada spesifikasi terpisah dari sekolah.
+- 17. Dashboard Kurikulum → Pemantauan pembelajaran → Sehari penuh. Matriks kelas horizontal dan JP vertikal, mengikuti kalender sekolah, 9/5 JP. Menunggu konfirmasi tidak berarti kelas kosong. Tidak ada input baru bagi guru.
+- 18. Tindak lanjut per tanggal dan kelas, termasuk tugas tanpa guru, bentrok dan pengganti berhalangan. Tautan ke Piket membawa tanggal pilihan. Filter kelas dan tab dipertahankan saat status diperbarui.
+- 19. Rekap mingguan Senin–Jumat per hari dan kelas, dibatasi semester aktif. Jadwal aktif menjadi acuan termasuk untuk tanggal lampau dan mendatang. Tidak menyimpan arsip jadwal historis. Kolom konfirmasi mencakup guru pengganti.
+- 20. Unduh Excel berisi Kelas, Harian, Rincian. Cetak rekap per kelas pada F4 mendatar sesuai filter. Data fiktif di docs/pantauan-*.png.
+- Sumber src/pantauan.js dan src/presensi-jp.js. Uji lokal sh build.sh, PM_PREVIEW=1 python tests/pantauan.py, python tests/presensi.py, python tests/kurikulum.py, node tests/peran.cjs dan node tests/regression.cjs. Akun sekolah serta printer fisik belum diuji.
+
 ## Tahap 16 — Guru berhalangan dan pengganti
 - Cabang tahap-16-pengganti dari 0bbb401. Belum diterapkan ke sekolah. Pratinjau data fiktif di docs/piket-1280.png dan docs/piket-390.png.
 - Jadwal induk → Pengganti hari ini membuka tab Guru tidak hadir & pengganti di Piket. Pilih tanggal di Piket dan catat ketidakhadiran sekali untuk sehari penuh.
