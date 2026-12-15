@@ -17,7 +17,8 @@ ctx.upsert_('tugas',Object.entries(T).map(([k,jp])=>{const [rombelId,guruId,mape
 ctx.upsert_('jadwal',rows.map(x=>({...x,tp,sem,id:[tp,sem,x.rombelId,x.hari,x.jam].join('|')})),'uji');
 ctx.upsert_('tt',[{id:'lain',tp,sem,guruId:'g0',kategori:'Wali Kelas',jenis:'Wali Kelas 7A'}],'uji');
 const team=q.days.flatMap(d=>d.team.map(g=>({id:g.id,h:d.h})));
-const req=team=>call({user:'UJI K',pin,action:'simpanPiketJadwal',tp,sem,base:'',team});
+const jadwalBase=ctx.jbPiketSnapshot(ctx.baca_('jadwal'));
+const req=team=>call({user:'UJI K',pin,action:'simpanPiketJadwal',tp,sem,base:'',jadwalBase,team});
 a.equal(req([...team.slice(0,-1),team[0]]).ok,false);
 a.equal(req(team).ok,true);
 ctx.MEMO_={};const tt=ctx.baca_('tt').filter(x=>x.hapus!=='1');a.equal(tt.filter(x=>x.kategori==='Piket Harian').length,25);a(tt.some(x=>x.id==='lain'));

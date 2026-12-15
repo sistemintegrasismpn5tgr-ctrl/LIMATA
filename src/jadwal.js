@@ -70,12 +70,15 @@ VIEWS.jadwal = el => {
   const TAB = [['induk', 'Jadwal induk'], ['kelas', 'Per kelas'], ['guru', 'Per guru'], ['harian', 'Rekap harian'], ['cek', 'Bentrok & kekurangan'], ['susun', 'Susun otomatis'], ['batas', 'Batasan jadwal'], ['kunci', 'Kunci pertemuan'], ['piket', 'Susun piket'], ['waktu', 'Waktu pelajaran'], ['cetak', 'Cetak & Excel'], ...(isAdmin()||has('Kurikulum','Kepala Sekolah')?[['laporan','Laporan Kurikulum']]:[])];
   let tab = LS.get('jdTab', 'kelas'); if (!TAB.some(t => t[0] === tab)) tab = 'kelas';
   const B = jdBentrok(), T = jdTarget(), P = jdTerpasang(), kurang = Object.keys(T).filter(k => (P[k] || 0) < T[k]).reduce((a, k) => a + T[k] - (P[k] || 0), 0);
+  const pkAudit=jdPiketAuditAktif();
   el.innerHTML = `<div class="sheet"><span class="pill">Jadwal pelajaran · TP ${esc(tpAktif())} · Semester ${esc(semAktif())}</span>
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0">
     <div class="stat"><b>${jadwalAktif().length}</b><span>JP terpasang</span></div><div class="stat"><b>${Object.values(T).reduce((a, b) => a + b, 0)}</b><span>JP dari pembagian tugas</span></div>
     <div class="stat"><b${kurang ? ' style="color:var(--bad)"' : ''}>${kurang}</b><span>JP belum terpasang</span></div><div class="stat"><b${B.length ? ' style="color:var(--bad)"' : ''}>${B.length}</b><span>bentrok guru</span></div></div>
    ${w&&Object.keys(Q.jadwal||{}).length?'<div class="note small">Ada perubahan jadwal lokal yang belum dikonfirmasi. Jika server menolak, jangan gunakan draf ini sebagai jadwal resmi. <button class="btn sm" id="jdDraft">Unduh draf</button> <button class="btn sm" id="jdRecover">Muat jadwal server</button></div>':''}
+   ${jdPiketWarning(pkAudit)}
    <div class="chips" id="jdT" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="jdB"></div></div>`;
+  el.querySelectorAll('[data-jpiket]').forEach(x=>x.onclick=e=>{e.preventDefault();LS.set('jdTab','piket');render()});
   if($('#jdDraft'))$('#jdDraft').onclick=jdUnduhAntrean;
   if($('#jdRecover'))$('#jdRecover').onclick=jdPulihkanAntrean;
   $('#jdT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('jdTab', b.dataset.k); render(); } };
@@ -212,7 +215,7 @@ function jdSusun(el, w) {
       const r=jdAuto(ulang),fixed=ulang?jbLockedRows(jadwalAktif(),jbAturan()):jadwalAktif();
       const candidates=(r.alternatif||[r]).map(v=>{
         const hasil=fixed.concat(v.add.map(x=>({rombelId:x.r,guruId:x.g,mapelId:x.m,hari:x.h,jam:x.j})));
-        return {...v,hasil,audit:jbAudit(hasil,jbAturan(),jbHari()),pola:jbPolaAudit(hasil,jdTarget())};
+        return {...v,hasil,audit:jbAudit(hasil,{...jbAturan(),piketAktif:jdPiketAktif()},jbHari()),pola:jbPolaAudit(hasil,jdTarget())};
       }).filter(v=>!v.audit.hard.length&&v.pola.every(x=>x.ok));
       if(!candidates.length)return toast('Jadwal lama melanggar batasan atau pola pertemuan. Perbaiki atau pilih susun ulang.');
       if(!candidates[0].add.length&&candidates[0].gagal)return toast('Tidak ada slot yang memenuhi semua batasan.');
@@ -226,6 +229,13 @@ function jdSusun(el, w) {
 }
 
 
+function jdPiketAktif(){return typeof ttAktif==='function'?jbPiketRoster(ttAktif()):[];}
+function jdPiketAuditAktif(){return jbPiketAudit(jadwalAktif(),jdPiketAktif(),jbAturan(),jbHari(),jdTarget());}
+function jdPiketWarning(q){
+  if(!q.days.some(d=>d.team.length))return '<p class="small mut">Jadwal piket belum ditetapkan.</p>';
+  const msg=q.hard.length+' pelanggaran · '+q.short+' petugas kurang · '+q.uncovered+' JP tanpa petugas bebas · '+q.noFree+' hari tanpa guru bebas mengajar';
+  return '<p class="'+(q.hard.length||q.short||q.uncovered?'note ':'')+'small">Piket saat ini: '+msg+'. <a href="#jadwal" data-jpiket>Lihat pemeriksaan</a></p>';
+}
 function jdPiketCandidates(){
   const duk=new Map(dukData().pend.map((g,i)=>[g.id,i+1]));
   return guruKegiatan().filter(g=>!isKepsek(g)).map(g=>({id:g.id,duk:duk.get(g.id)||0}));
@@ -235,11 +245,11 @@ function jdPiketTable(plan){
 }
 function jdPiket(el,w){
   const rules=jbAturan(),people=jdPiketCandidates(),all=guruList(),T=jdTarget(),P=jdTerpasang(),ready=Object.keys(T).length>0&&Object.keys({...T,...P}).every(k=>(T[k]||0)===(P[k]||0));
-  const plan=jbPiketPlan(jadwalAktif(),people,rules,jbHari(),T),current=ttAktif().filter(x=>x.kategori==='Piket Harian');
+  const plan=jbPiketPlan(jadwalAktif(),people,rules,jbHari(),T),current=ttAktif().filter(x=>x.kategori==='Piket Harian'),audit=jdPiketAuditAktif(),jadwalBase=jbPiketSnapshot(jadwalAktif());
   el.innerHTML=`<h3>Susun jadwal piket</h3><p class="small">5 guru per hari, maksimal 5 JP mengajar pada hari piket dan satu hari piket per minggu. Utamakan cakupan setiap JP, minimal satu guru bebas mengajar, beban di bawah 30 JP/minggu dan nomor DUK besar. Guru agama non-Islam yang dipisahkan dari kegiatan dan kepala sekolah tidak diusulkan otomatis.</p>
   <details><summary>Pengecualian khusus (${rules.piketKecuali.length} guru)</summary><div class="pick" style="max-height:45vh;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${all.map(g=>'<label><input type="checkbox" data-pkex="'+esc(g.id)+'" '+(rules.piketKecuali.includes(g.id)?'checked':'')+' '+(w?'':'disabled')+'> '+esc(g.nama)+'</label>').join('')}</div></details>
   <p class="note small">${ready?'Jadwal mengajar lengkap.':'Jadwal mengajar belum lengkap. Usulan sementara belum dapat diterapkan.'} · ${plan.short} petugas kurang · ${plan.uncovered} JP tanpa petugas bebas · ${plan.noFree} hari tanpa guru bebas mengajar · ${plan.high} petugas dengan ≥30 JP/minggu.</p>
-  ${jdPiketTable(plan)}
+  <details ${audit.hard.length||audit.uncovered&&current.length?'open':''}><summary>Evaluasi piket resmi saat ini</summary>${jdPiketTable(audit)}${audit.hard.map(x=>'<p class="small note">'+esc(userName(x.g)||x.g||'')+' '+esc(x.h||'')+' · '+esc(x.jenis)+'</p>').join('')}</details><h3>Usulan pengganti</h3>${jdPiketTable(plan)}
   <p class="small mut">Jadwal piket resmi saat ini: ${current.length} penugasan. Usulan tidak otomatis menggantinya. Terapkan untuk memperbarui Tugas Tambahan dan Dasbor Guru Piket.</p>
   ${w?'<button class="btn pri" id="jpkApply" '+(ready&&!plan.short?'':'disabled')+'>Terapkan jadwal piket</button>':''}`;
   if(!w)return;
@@ -248,7 +258,7 @@ function jdPiket(el,w){
     if(S.as||flushing||pending())return toast('Selesaikan semua penyimpanan dahulu.');
     if(!await ask('Terapkan jadwal piket?','Usulan mengganti penugasan Piket Harian semester aktif saja. Tugas tambahan lainnya tetap.','Terapkan'))return;
     if(S.as||flushing||pending())return toast('Ada perubahan belum tersimpan.');
-    try{const r=await api('simpanPiketJadwal',{tp:tpAktif(),sem:semAktif(),base:current.map(x=>[x.id,x.guruId,x.jenis].join('|')).sort().join(';'),team:plan.days.flatMap(d=>d.team.map(g=>({id:g.id,h:d.h})))});
+    try{const r=await api('simpanPiketJadwal',{tp:tpAktif(),sem:semAktif(),jadwalBase,base:current.map(x=>[x.id,x.guruId,x.jenis].join('|')).sort().join(';'),team:plan.days.flatMap(d=>d.team.map(g=>({id:g.id,h:d.h})))});
       if(!r.ok)throw Error(r.error);await reloadData();toast('Jadwal piket disimpan.');
     }catch(e){toast(e.message)}
   };
@@ -257,7 +267,7 @@ function jdPiket(el,w){
 function jdPilihAlternatif(candidates,ulang){
   let pilih=0;
   const h=hariAktif();
-  dialog(`<h2>Bandingkan alternatif jadwal</h2><p class="small">Urutan: kelengkapan JP, kelengkapan tim piket dan cakupan JP, guru piket bebas mengajar, prioritas beban/DUK, kemudian preferensi dan kualitas jadwal. Hasil pencarian terbatas, bukan jaminan optimum.</p><div class="scroll"><table><thead><tr><th>Pilih</th><th>JP baru</th><th>JP kurang</th><th>Preferensi belum terpenuhi</th><th>Jeda JP</th><th>Skor kualitas</th><th>Piket kurang / JP tanpa petugas</th></tr></thead><tbody>${candidates.map((v,i)=>'<tr><td><label><input type="radio" name="jsAlt" value="'+i+'" '+(i===0?'checked':'')+'> Alternatif '+(i+1)+(i===0?' (rekomendasi)':'')+'</label></td><td>'+v.add.length+'</td><td>'+v.gagal+'</td><td>'+v.penalti+'</td><td>'+v.kualitas.jeda+'</td><td>'+v.kualitas.skor+'</td><td>'+(v.piket?v.piket.short+' / '+v.piket.uncovered:'—')+'</td></tr>').join('')}</tbody></table></div><div id="jsRincian"></div><div class="btns"><button class="btn" id="jsNo">Batal</button><button class="btn pri" id="jsApply">Terapkan pilihan</button></div>`,close=>{
+  dialog(`<h2>Bandingkan alternatif jadwal</h2><p class="small">Penugasan piket resmi dipertahankan (maks. 5 JP pada hari piket). Urutan: kelengkapan JP, kelengkapan tim piket dan cakupan JP, guru piket bebas mengajar, prioritas beban/DUK, kemudian preferensi dan kualitas jadwal. Hasil pencarian terbatas, bukan jaminan optimum.</p><div class="scroll"><table><thead><tr><th>Pilih</th><th>JP baru</th><th>JP kurang</th><th>Preferensi belum terpenuhi</th><th>Jeda JP</th><th>Skor kualitas</th><th>Piket kurang / JP tanpa petugas</th></tr></thead><tbody>${candidates.map((v,i)=>'<tr><td><label><input type="radio" name="jsAlt" value="'+i+'" '+(i===0?'checked':'')+'> Alternatif '+(i+1)+(i===0?' (rekomendasi)':'')+'</label></td><td>'+v.add.length+'</td><td>'+v.gagal+'</td><td>'+v.penalti+'</td><td>'+v.kualitas.jeda+'</td><td>'+v.kualitas.skor+'</td><td>'+(v.piket?v.piket.short+' / '+v.piket.uncovered:'—')+'</td></tr>').join('')}</tbody></table></div><div id="jsRincian"></div><div class="btns"><button class="btn" id="jsNo">Batal</button><button class="btn pri" id="jsApply">Terapkan pilihan</button></div>`,close=>{
     function rincian(){
       const v=candidates[pilih],q=v.kualitas;
       $('#jsRincian').innerHTML=`<p class="note small">${v.gagal?'Jadwal belum lengkap: '+v.gagal+' JP. ':''}Tidak ada pelanggaran batasan wajib/pola blok pada alternatif ini. Jeda terpanjang ${q.jedaMax} JP di satu hari, beban tertinggi ${q.bebanMax} JP.</p><details><summary>Distribusi JP dan jeda per guru</summary><div class="scroll"><table><thead><tr><th>Guru</th>${h.map(x=>'<th>'+esc(x)+'</th>').join('')}<th>Total JP</th><th>Total jeda</th></tr></thead><tbody>${q.guru.slice().sort((a,b)=>String(userName(a.g)||a.g).localeCompare(String(userName(b.g)||b.g))).map(g=>'<tr><td>'+esc(userName(g.g)||g.g)+'</td>'+h.map(day=>{const x=g.harian.find(x=>x.h===day);return '<td>'+ (x?.n||0)+(x?.jeda?' (jeda '+x.jeda+')':'')+'</td>'}).join('')+'<td>'+g.total+'</td><td>'+g.gaps+'</td></tr>').join('')}</tbody></table></div></details>${v.piket?'<details><summary>Usulan piket · '+v.piket.noFree+' hari tanpa guru bebas mengajar</summary>'+jdPiketTable(v.piket)+'</details>':''}<details><summary>Preferensi yang belum terpenuhi</summary>${v.audit.soft.map(x=>'<p>'+esc(userName(x.g)||x.g)+' · '+esc(x.h)+(x.j?' JP '+x.j:'')+' · '+esc(x.jenis||'')+'</p>').join('')||'<p>Semua terpenuhi.</p>'}</details>`;
@@ -268,7 +278,7 @@ function jdPilihAlternatif(candidates,ulang){
 }
 
 function jdAuto(ulang) {
-  const W = JW(), H = hariAktif(), maxH = nNum(W.maxHarian) || 2, blok = +W.blok, M=jbModel(jbAturan(),jbHari());
+  const W = JW(), H = hariAktif(), maxH = nNum(W.maxHarian) || 2, blok = +W.blok, M=jbModel({...jbAturan(),piketAktif:typeof jdPiketAktif==='function'?jdPiketAktif():[]},jbHari());
   const all=jadwalAktif(),locked=jbLockedRows(all,M.r),tetap=ulang?locked:all, T = jdTarget();
   const P0 = {}, existing={}; tetap.forEach(x => { const k = x.rombelId + '|' + x.guruId + '|' + x.mapelId; P0[k] = (P0[k] || 0) + 1;(existing[k]||(existing[k]=[])).push(x); });
   const tugas = Object.keys(T).map(k => { const [r, g, m] = k.split('|'); const p=jbSisaPola(T[k],existing[k]||[]);return { k, r, g, m, n: Math.max(0, T[k] - (P0[k] || 0)), p }; });

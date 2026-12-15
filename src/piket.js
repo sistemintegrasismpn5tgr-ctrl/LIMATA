@@ -19,12 +19,14 @@ VIEWS.piket = el => {
   let tab = LS.get('pkTab', 'siswa'); if (!TAB.some(x => x[0] === tab)) tab = 'siswa';
   const diluar=jpRekap().filter(x=>x.tanggal===t&&x.status==='X');
   const n = k => P.filter(x => x.status === k).length, kosong = jamKosong(t);
+  const cover=('jadwal' in S.d && 'tt' in S.d && !hariLibur(t))?jdPiketAuditAktif().days.find(d=>d.h===h):null;
   el.innerHTML = `<div class="sheet"><span class="pill">Dasbor guru piket · ${esc(tglID(t))}</span>
    <div class="row" style="gap:10px;margin:10px 0"><label class="f">Tanggal<input type="date" id="pkD" value="${t}"></label><button class="btn sm" id="pkH" style="align-self:end">Hari ini</button>
     <div style="align-self:end" class="small">Petugas piket ${esc(h)}: <b>${PT.map(id => esc(userName(id))).join(', ') || '<span class="mut">belum diatur (Tugas Tambahan → Jadwal Piket)</span>'}</b>${w ? '' : has('Wali Kelas')?' · Anda dapat mengubah kehadiran siswa kelas binaan.':' · <span class="mut">Anda hanya bisa melihat.</span>'}</div></div>
    ${'kalender' in S.d && hariLibur(t) ? `<p class="note small">Menurut kalender akademik: <b>${esc(hariLibur(t).nama)}</b>.</p>` : ''}
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px">${ST_SIS.map(([k, l]) => `<div class="stat"><b>${n(k)}</b><span>siswa ${l.toLowerCase()}</span></div>`).join('')}
     <div class="stat"><b${G.length ? ' style="color:var(--bad)"' : ''}>${G.length}</b><span>guru tidak hadir</span></div><div class="stat"><b${kosong ? ' style="color:var(--bad)"' : ''}>${kosong}</b><span>jam kosong tanpa tugas/pengganti</span></div></div>
+   ${cover?'<p class="small '+(cover.uncovered.length||cover.team.length!==5?'note':'mut')+'">Cakupan piket berdasarkan jadwal mengajar: '+cover.team.length+'/5 petugas · '+(cover.uncovered.length?'JP tanpa petugas bebas: '+cover.uncovered.join(', '):'semua JP tercakup')+' · '+cover.noTeach+' guru tanpa kelas. Belum menghitung ketidakhadiran aktual.</p>':''}
    ${diluar.length?`<details class="note"><summary>Tidak di kelas · ${diluar.length} catatan per jam</summary>${diluar.map(x=>'<p>'+esc(sNama(x.siswaId))+' · Jam '+esc(x.jam)+' · '+esc(mapelOf(x.mapelId).nama||'')+'</p>').join('')}<small>Periksa bersama wali kelas atau BK. Status harian tidak berubah.</small></details>`:''}
    <div class="chips" id="pkT"  style="margin-bottom:12px">${TAB.map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div><div id="pkB"></div></div>`;
   $('#pkD').onchange = e => { LS.set('pkD', e.target.value === todayISO() ? '' : e.target.value); render(); };
