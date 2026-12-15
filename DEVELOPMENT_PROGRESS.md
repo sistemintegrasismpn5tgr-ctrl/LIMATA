@@ -247,3 +247,7 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 - Tampilan utama Per kelas menjadi satu lembar A4 tegak dengan subbagian harian, jam, JP, nama mapel dan guru, pembiasaan, istirahat, MBG dan Ishoma. Per guru tetap mendatar.
 - Acuan waktu dari PDF dipilih otomatis hanya untuk 7A Genap 2026/2027. Kelas lain memakai pengaturan sekolah, dapat memilih acuan 7A untuk cetak. Tidak ada penulisan jadwal atau perubahan jam operasional.
 - Cetak Chromium 1 halaman A4 dan waktu 41 JP dicocokkan dengan berkas sumber. Uji kelas dan guru di 1280/390/320, kurikulum dan regresi lokal. Data asli hanya untuk verifikasi lokal, docs/poster-kelas.png memakai data fiktif. Belum diterapkan ke sekolah.
+
+## Format pilihan untuk jadwal per kelas — Folio/F4
+- Menggantikan A4 pada Per kelas. Gunakan desain contoh 7E, Folio 215 × 330 mm tegak, jarak baris lebih lega. PNG mengikuti rasio F4. Jam, kegiatan dan data guru tetap sesuai sumber masing-masing.
+- PDF 7A dan contoh 7E diuji satu halaman per kelas di Chromium. Uji poster tiga ukuran layar dan 107 pemeriksaan regresi lulus. Hanya contoh fiktif yang masuk GitHub. Belum diterapkan ke sekolah.

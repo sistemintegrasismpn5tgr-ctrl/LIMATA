@@ -22,12 +22,12 @@ function posterJadwal(el,g,kelas=false) {
     return;
   }
   const semesterDua=/^2026[/-]2027$/.test(tpAktif()) && /^(genap|2|II)$/i.test(semAktif());
-  const temaKey='temaKelas|'+tpAktif()+'|'+g.id;
+  const temaKey='temaFolioKelas|'+tpAktif()+'|'+g.id;
   const pilihan=kelas?[temaKelas,...temaGuru]:[['Otomatis'],...temaGuru];
   const awal=kelas?LS.get(temaKey,temaKelas[0]):'Otomatis';
   const ids=uniq(semua.map(r=>r.mapelId)), nama=id=>mapelOf(id).nama||kodeMapel(id);
   el.innerHTML=`<div class="row" style="gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:12px">
-    ${kelas?`<label class="f">Waktu pada lembar A4<select id="psJam">${optHtml([['aktif','Pengaturan sekolah'],['pdf','Semester 2 · 2026/2027 (7A)']],semesterDua&&/^7\s*A$/i.test(g.nama)?'pdf':'aktif')}</select></label>`:`<label class="f" style="max-width:100%">Poster mengajar<select id="psMapel" style="max-width:100%">${optHtml([...(ids.length>1?[['','Semua mapel']]:[]),...ids.map(id=>[id,nama(id)])],ids.length>1?'':ids[0])}</select></label>`}
+    ${kelas?`<label class="f">Waktu pada Folio/F4<select id="psJam">${optHtml([['aktif','Pengaturan sekolah'],['pdf','Semester 2 · 2026/2027 (7A)']],semesterDua&&/^7\s*A$/i.test(g.nama)?'pdf':'aktif')}</select></label>`:`<label class="f" style="max-width:100%">Poster mengajar<select id="psMapel" style="max-width:100%">${optHtml([...(ids.length>1?[['','Semua mapel']]:[]),...ids.map(id=>[id,nama(id)])],ids.length>1?'':ids[0])}</select></label>`}
     <label class="f">Tema<select id="psTema">${optHtml(pilihan.map(([n])=>[n,n]),awal)}</select></label>
     <button class="btn pri" id="psPNG" disabled>Unduh PNG</button><button class="btn" id="psPrint" disabled>Cetak / PDF</button></div>
     <div class="small" id="psInfo" role="status"></div><canvas role="img" style="width:100%;display:block;border-radius:14px;margin:10px 0 20px"></canvas>`;
@@ -60,7 +60,7 @@ function posterJadwal(el,g,kelas=false) {
     if(kelas) lembarKelas(c,g,rows,gaya,logo,acuan);
     else lukisPoster(c,sub,mapel,rows,gaya,logo);
     png.onclick=()=>c.toBlob(b=>b?saveFile(judul.replace(/[\\/:*?"<>|]/g,'-')+'.png',b):toast('Gambar gagal disimpan'));
-    if(kelas) print.onclick=()=>pratinjau(judul,[`<div class="rp-page dk a4" style="padding:0"><img alt="${esc(judul)}" style="display:block;width:210mm;height:296.8mm" src="${c.toDataURL()}"></div>`]);
+    if(kelas) print.onclick=()=>pratinjau(judul,[`<div class="rp-page dk folio-kelas" style="padding:0"><img alt="${esc(judul)}" style="display:block;width:215mm;height:329mm;object-fit:contain" src="${c.toDataURL()}"></div>`]);
     else print.onclick=()=>pratinjau(judul,[halaman(`<img alt="${esc(judul)}" style="display:block;width:100%;max-height:196mm;object-fit:contain" src="${c.toDataURL()}">`,true)]);
     print.disabled=png.disabled=false;
   }
@@ -225,7 +225,7 @@ function waktuKelas(h,acuan){
 
 function lembarKelas(canvas,rombel,rows,tema,logo,acuan){
   const [,,mint,pink,lilac]=tema;
-  const c=canvas.getContext('2d'), ink='#1e315d',mut='#425779',W=1240,H=1754;
+  const c=canvas.getContext('2d'), ink='#1e315d',mut='#425779',W=1240,H=Math.round(W*330/215);
   canvas.width=W*2;canvas.height=H*2;c.scale(2,2);
   function box(x,y,w,h,r,f){
     c.fillStyle=f;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
@@ -251,7 +251,7 @@ function lembarKelas(canvas,rombel,rows,tema,logo,acuan){
   tulis(userName(rombel.waliId)||'–',186,195,22,547);
   if(acuan && sem==='2' && /^2026[/-]2027$/.test(tpAktif()))
     tulis('Berlaku mulai Senin, 4 Januari 2027',1187,195,21,449,mut,true,'right');
-  const dy=(1677-220-45*hari.length)/daftar.flat().length;
+  const dy=(H-77-220-45*hari.length)/daftar.flat().length;
   let y=220;
   hari.forEach((h,i)=>{
     const items=daftar[i], tinggi=35+dy*items.length;
@@ -278,6 +278,6 @@ function lembarKelas(canvas,rombel,rows,tema,logo,acuan){
     }
     c.restore();c.strokeStyle='#c7d1e2';c.lineWidth=1;c.strokeRect(45,y-1,1150,1);y+=10;
   });
-  tulis('Waktu dalam WIB',50,1705,18,200,mut);
-  tulis('Jalan Daan Mogot No. 82, Kota Tangerang 15119    •    (021) 5523230    •    NPSN 20606754',1189,1705,18,900,mut,false,'right');
+  tulis('Waktu dalam WIB',50,H-49,18,200,mut);
+  tulis('Jalan Daan Mogot No. 82, Kota Tangerang 15119    •    (021) 5523230    •    NPSN 20606754',1189,H-49,18,900,mut,false,'right');
 }
