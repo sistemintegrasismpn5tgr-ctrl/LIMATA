@@ -2046,18 +2046,32 @@ function simpanJP_(p,s) {
 
 function cekPiketJP_(t,rows,s){
   if(t==='pengganti')validasiPenggantiKur_(rows);
-  if(s.peran.some(k=>['Admin Sistem','Kurikulum','Kesiswaan','Kepala Sekolah'].includes(k)))return;
+  const pengelola=s.peran.some(k=>['Admin Sistem','Kurikulum','Kesiswaan','Kepala Sekolah'].includes(k));
+  if(t!=='presensi'&&pengelola)return;
   const {tp,sem}=lwTindakPeriode_();
   const tugas=baca_('tt').filter(a=>a.hapus!=='1'&&a.tp===tp&&a.sem===sem&&a.guruId===s.id&&a.kategori==='Piket Harian');
   const kelas=new Set(baca_('rombel').filter(a=>a.hapus!=='1'&&a.tp===tp&&a.waliId===s.id).map(a=>a.nama));
   const siswa=new Map(baca_('siswa').filter(a=>a.hapus!=='1').map(a=>[a.id,a.kelas]));
+  const lama=t==='presensi'?new Map(baca_('presensi').map(x=>[x.id,x])):new Map(), seen=new Set();
   for(const a of rows){
     const hari=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(a.tanggal+'T00:00:00Z').getUTCDay()];
     const piket=tugas.some(x=>x.jenis==='Piket Hari '+hari);
     const wali=t==='presensi'&&s.peran.includes('Wali Kelas')&&kelas.has(siswa.get(a.siswaId))&&siswa.get(a.siswaId)===a.kelas;
     const id=t==='presensi'?a.siswaId:t==='pengganti'?a.rombelId+'|'+a.jam:a.guruId;
-    if(!/^\d{4}-\d\d-\d\d$/.test(a.tanggal)||a.id!==a.tanggal+'|'+id||(!wali&&!piket))throw Error('Di luar tugas piket atau kelas binaan.');
-    if(t==='presensi'&&a.hapus!=='1'&&!['A','S','I','D','T'].includes(a.status))throw Error('Status harian tidak valid.');
+    if(!/^\d{4}-\d\d-\d\d$/.test(a.tanggal)||a.id!==a.tanggal+'|'+id||(!pengelola&&!wali&&!piket))throw Error('Di luar tugas piket atau kelas binaan.');
+    if(t==='presensi'){
+      if(!tanggalSah_(a.tanggal)||!siswa.has(a.siswaId)||siswa.get(a.siswaId)!==a.kelas||seen.has(a.id))throw Error('Siswa, kelas, tanggal atau ID presensi tidak valid.');
+      seen.add(a.id);
+      if(a.hapus!=='1'&&!['A','S','I','D','T'].includes(a.status))throw Error('Status harian tidak valid.');
+      const old=lama.get(a.id);
+      // Petugas piket hanya melengkapi catatan kosong atau memperbaiki catatannya sendiri.
+      // Wali kelas berwenang mengoreksi kelas binaan; pengelola berwenang untuk koreksi resmi.
+      if(!pengelola&&!wali&&old&&old.hapus!=='1'&&
+        (old.pencatat!==s.nama||(old.ubahOleh||old.inputOleh)!==s.nama))
+        throw Error('Presensi sudah dicatat petugas lain atau wali kelas. Muat ulang; koordinasikan koreksi dengan wali kelas.');
+      if(!pengelola&&!wali&&a.hapus==='1'&&(!old||old.hapus==='1'))throw Error('Tidak ada catatan piket yang dapat dibatalkan.');
+      a.pencatat=s.nama; // identitas dari autentikasi, bukan input klien
+    }
   }
 }
 

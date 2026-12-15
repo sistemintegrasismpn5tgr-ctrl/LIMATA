@@ -15,7 +15,10 @@ jobs:
         with:
           node-version: '22'
       - name: Rantai integrasi tanpa akses database sekolah
-        run: node tests/integrasi-bidang.cjs
+        run: |
+          node tests/integrasi-bidang.cjs
+          node tests/prioritas-wali.cjs
+          sh build.sh
       - name: Regresi dan hak akses
         run: |
           node tests/regression.cjs
