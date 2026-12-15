@@ -261,7 +261,7 @@ function handle_(p) {
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { if(['presensi','pengganti','absenGuru'].includes(t)) cekPiketJP_(t,rows,siapa); if(t==='jadwal') validasiJadwalInduk_(rows); return upsert_(t, t === 'lapWali' ? validasiLapWali_(rows, siapa) : t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { if(['presensi','pengganti','absenGuru'].includes(t)) cekPiketJP_(t,rows,siapa); if(t==='jadwal') validasiJadwalInduk_(rows); if(t==='config')for(const x of rows)if(x.id.startsWith('jadwalBatas|')){const a=lwTindakPeriode_();if(x.id!==jbKunci(a.tp,a.sem))throw Error('Batasan hanya untuk semester aktif.');jbNormal(JSON.parse(x.value));} return upsert_(t, t === 'lapWali' ? validasiLapWali_(rows, siapa) : t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -2065,6 +2065,48 @@ function cekPiketJP_(t,rows,s){
 
 // Validasi satu permintaan utuh, di dalam kunci penulisan. Konflik lama di luar slot
 // yang diubah tetap dapat dibenahi bertahap; tidak membuat konflik baru.
+
+// BEGIN JADWAL BATAS
+// Fungsi murni bersama Apps Script dan browser. Tidak mengakses data siswa.
+function jbNormal(raw){
+  if(raw==null)raw={};
+  if(typeof raw!=='object'||Array.isArray(raw))throw Error('Format batasan jadwal tidak valid.');
+  const min=raw.minKosong==null?1:Number(raw.minKosong);
+  if(!Number.isInteger(min)||min<0||min>12)throw Error('Minimal JP kosong harus 0–12.');
+  const daftar=raw.guru==null?[]:raw.guru;
+  if(!Array.isArray(daftar)||daftar.length>500)throw Error('Daftar guru tidak valid.');
+  const ids=new Set(),guru=daftar.map(r=>{
+    if(!r||typeof r.id!=='string'||!r.id||r.id.length>100||ids.has(r.id)||!Array.isArray(r.slot)||r.slot.length>60)throw Error('Batasan guru tidak valid atau ganda.');
+    ids.add(r.id);const seen=new Set();
+    const slot=r.slot.map(a=>{
+      if(!Array.isArray(a)||a.length!==3||!['Senin','Selasa','Rabu','Kamis','Jumat'].includes(a[0])||!Number.isInteger(a[1])||a[1]<1||a[1]>12||!['wajib','preferensi'].includes(a[2]))throw Error('Batasan hari/JP tidak valid.');
+      const k=a[0]+'|'+a[1];if(seen.has(k))throw Error('Slot batasan ganda.');seen.add(k);return a.slice();
+    });
+    return {id:r.id,slot};
+  });
+  return {minKosong:min,guru};
+}
+function jbKunci(tp,sem){return 'jadwalBatas|'+tp+'|'+sem;}
+function jbModel(raw,hari){
+  const r=jbNormal(raw),m=new Map();
+  for(const g of r.guru)for(const a of g.slot)m.set([g.id,a[0],a[1]].join('|'),a[2]);
+  return {r,hari,mode:(g,h,j)=>m.get([g,h,j].join('|'))||'',cap:h=>Math.max(0,(hari[h]||0)-r.minKosong)};
+}
+function jbAudit(rows,raw,hari){
+  const M=jbModel(raw,hari),count=new Map(),hard=[],soft=[];
+  for(const x of rows){
+    if(x.hapus==='1')continue;
+    const g=x.guruId,h=x.hari,j=Number(x.jam),k=g+'|'+h;
+    count.set(k,(count.get(k)||0)+1);
+    if(!hari[h]||j<1||j>hari[h])hard.push({g,h,j,jenis:'JP di luar waktu aktif'});
+    else if(M.mode(g,h,j)==='wajib')hard.push({g,h,j,jenis:'Wajib kosong'});
+    else if(M.mode(g,h,j)==='preferensi')soft.push({g,h,j,jenis:'Diusahakan kosong'});
+  }
+  for(const [k,n] of count){const [g,h]=k.split('|');if(n>M.cap(h))hard.push({g,h,jenis:'Minimal JP kosong tidak terpenuhi'});}
+  return {hard,soft};
+}
+// END JADWAL BATAS
+
 // Snapshot isi slot, tanpa migrasi kolom. Baris terhapus diperlakukan kosong.
 function jadwalSnapshot_(r){
   return !r||r.hapus==='1'?'':JSON.stringify([String(r.tp||''),String(r.sem||''),String(r.rombelId||''),String(r.hari||''),String(r.jam||''),String(r.guruId||''),String(r.mapelId||'')]);
@@ -2094,6 +2136,13 @@ function validasiJadwalInduk_(rows){
     if(!kelas.has(x.rombelId)||!x.guruId||!x.mapelId||!tugas.has([x.rombelId,x.guruId,x.mapelId].join('|')))throw Error('Jadwal tidak sesuai pembagian tugas aktif.');
     next.set(x.id,x);affected.push(x);
   }
+  const jamCfg=cfgJson_('jadwalWaktu'),def={Senin:8,Selasa:8,Rabu:8,Kamis:8,Jumat:6};
+  const days=Array.isArray(jamCfg.hari)?jamCfg.hari:Object.keys(def),jam={};
+  for(const h of Object.keys(def))if(days.includes(h)){const n=Number(jamCfg.per?.[h]?.jp??def[h]);if(Number.isInteger(n)&&n>=0&&n<=12)jam[h]=n;}
+  const audit=jbAudit([...next.values()],cfgJson_(jbKunci(tp,sem)),jam);
+  const changed=new Set(affected.map(x=>x.guruId+'|'+x.hari));
+  const violation=audit.hard.find(x=>changed.has(x.g+'|'+x.h));
+  if(violation)throw Error('Batasan jadwal: '+violation.jenis+' ('+violation.h+(violation.j?' JP '+violation.j:'')+').');
   const nc=new Map(),ng=new Map();
   for(const x of next.values()){
     nc.set(cell(x),(nc.get(cell(x))||0)+1);

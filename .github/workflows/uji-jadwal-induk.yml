@@ -16,6 +16,7 @@ jobs:
           node-version: '22'
       - run: |
           node tests/jadwal-server.cjs
+          node tests/jadwal-batas.cjs
           node tests/regression.cjs
           node tests/peran.cjs
           sh build.sh
