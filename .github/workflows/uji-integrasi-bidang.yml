@@ -1,0 +1,22 @@
+name: Uji integrasi lintas bidang LIMATA
+on:
+  push:
+    branches: [uji-integrasi-tahap12]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrasi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Rantai integrasi tanpa akses database sekolah
+        run: node tests/integrasi-bidang.cjs
+      - name: Regresi dan hak akses
+        run: |
+          node tests/regression.cjs
+          node tests/peran.cjs
