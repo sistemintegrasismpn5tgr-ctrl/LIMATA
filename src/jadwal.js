@@ -62,11 +62,13 @@ function jdKelas(el, w) {
   const ts = tugasAktif().filter(t => t.rombelId === rid), opsi = uniq(ts.map(t => t.guruId + '|' + t.mapelId)), { byCell, byGuru } = jdIndex(), T = jdTarget(), P = jdTerpasang();
   const lbl = k => { const [g, m] = k.split('|'); return `${kodeMapel(m)} · ${userName(g)}`; };
   el.innerHTML = `<div class="row" style="margin-bottom:10px"><label class="f">Kelas<select id="jdK">${optHtml(rb.map(r => [r.id, r.nama]), rid)}</select></label><span class="small mut">Wali kelas: ${esc(userName(R.waliId) || '–')}. ${w ? 'Pilih mapel di tiap jam; tersimpan otomatis. Tanda ⚠ = guru sudah mengajar kelas lain di jam itu.' : ''}</span></div>
+   <div id="jdPoster"></div><h3>Rincian jam pelajaran</h3>
    ${jdGrid((h, j) => { const c = byCell[rid + '|' + h + '|' + j], cur = c ? c.guruId + '|' + c.mapelId : '', bt = c && (byGuru[c.guruId + '|' + h + '|' + j] || []).length > 1;
      if (!w) return c ? `<b>${esc(kodeMapel(c.mapelId))}</b><div class="small">${esc(userName(c.guruId))}</div>${bt ? '<span class="tag no">bentrok</span>' : ''}` : '';
      return `<select data-c="${h}|${j}" style="width:100%;min-height:30px;padding:2px;font-size:.78rem;${bt ? 'border-color:var(--bad);background:#fdecea' : ''}"><option value="">—</option>${opsi.map(k => { const [g] = k.split('|'), lain = (byGuru[g + '|' + h + '|' + j] || []).filter(x => x.rombelId !== rid); return `<option value="${k}" ${k === cur ? 'selected' : ''}>${lain.length ? '⚠ ' : ''}${esc(lbl(k))}</option>`; }).join('')}</select>`; })}
    <h3 style="margin-top:14px">Kebutuhan JP kelas ${esc(R.nama)}</h3><div class="scroll"><table><thead><tr><th>Mapel</th><th>Guru</th><th class="c">Target</th><th class="c">Terpasang</th><th class="c">Sisa</th></tr></thead><tbody>
    ${opsi.map(k => { const [g, m] = k.split('|'), kk = rid + '|' + k, s = (T[kk] || 0) - (P[kk] || 0); return `<tr><td>${esc(mapelOf(m).nama || '')}</td><td>${esc(userName(g))}</td><td class="c">${T[kk] || 0}</td><td class="c">${P[kk] || 0}</td><td class="c">${s ? `<span class="tag ${s > 0 ? 'wait' : 'no'}">${s > 0 ? s : 'lebih ' + -s}</span>` : '<span class="tag ok">pas</span>'}</td></tr>`; }).join('')}</tbody></table></div>`;
+  posterJadwal($('#jdPoster'), R, true);
   $('#jdK').onchange = e => { LS.set('jdK', e.target.value); render(); };
   el.querySelectorAll('[data-c]').forEach(s => s.onchange = () => { const [h, j] = s.dataset.c.split('|'), [g, m] = s.value.split('|');
     upsertLocal('jadwal', [{ id: jdId(rid, h, j), tp: tpAktif(), sem: semAktif(), hari: h, jam: j, rombelId: rid, guruId: g || '', mapelId: m || '', hapus: s.value ? '' : '1' }], { undoLabel: `ubah jadwal ${R.nama} ${h} jam ${j}` }); render(); });
@@ -77,7 +79,7 @@ function jdGuru(el) {
   const { byGuru } = jdIndex(), rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), n = jadwalAktif().filter(x => x.guruId === gid).length;
   el.innerHTML = `<div class="row" style="margin-bottom:10px"><label class="f">Guru<select id="jdG">${optHtml(gs.map(g => [g.id, g.nama]), gid)}</select></label><span class="small mut">${n} JP terpasang · target ${tugasAktif().filter(t => t.guruId === gid).reduce((a, t) => a + nNum(t.jp), 0)} JP</span></div>
    <div id="jdPoster"></div><h3>Rincian jam mengajar</h3>${jdGrid((h, j) => { const a = byGuru[gid + '|' + h + '|' + j] || []; return a.map(x => `<b>${esc(rbN[x.rombelId] || '?')}</b> <span class="small">${esc(kodeMapel(x.mapelId))}</span>`).join('<br>') + (a.length > 1 ? ' <span class="tag no">bentrok</span>' : ''); })}`;
-  posterGuru($("#jdPoster"), gs.find(g=>g.id===gid));
+  posterJadwal($("#jdPoster"), gs.find(g=>g.id===gid));
   $('#jdG').onchange = e => { LS.set('jdG', e.target.value); render(); };
 }
 function jdHarian(el) {

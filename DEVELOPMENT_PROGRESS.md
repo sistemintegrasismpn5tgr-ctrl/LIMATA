@@ -238,3 +238,7 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 - Jadwal Pelajaran → Per guru menampilkan poster dari jadwal semester aktif, dilanjutkan tabel rinci. Pilih mapel atau seluruh mapel dan ubah tema bila perlu. Cetak formal lama tetap tersedia.
 - src/poster.js menggunakan Canvas 2400 × 1560, logo sekolah dan font lokal Lilita One (OFL). Ekspor PNG dan pratinjau F4 mendatar. Jadwal contoh anonim di docs/poster-ipa.png.
 - sh build.sh, python tests/poster.py (1280, 390, 320), python tests/kurikulum.py dan node tests/regression.cjs lulus lokal. Cetak fisik belum diuji.
+
+## Poster per kelas
+- Cabang jadwal-tematik juga mencakup Per Kelas. Poster muncul setelah ada JP terpasang. Tema awal Ruang kelas, pilihan disimpan di perangkat per rombel dan tahun pelajaran. Kode mapel dan guru mengikuti data aktif. Tabel penyuntingan dan cetak resmi tetap tersedia.
+- Contoh fiktif 7E di docs/poster-kelas.png. Uji poster guru dan kelas pada lebar 1280, 390, 320, uji kurikulum serta 107 pemeriksaan regresi lulus lokal. Cetak fisik belum diuji. Belum diterapkan ke produksi.

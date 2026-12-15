@@ -1,4 +1,4 @@
-// Poster per guru. Seluruh gambar dirender di perangkat pengguna.
+// Poster per kelas dan per guru. Seluruh gambar dirender di perangkat pengguna.
 const temaGuru = [
   ['Sains',/\b(ipa|ipas|sains|biologi|kimia|fisika)\b|pengetahuan alam/,'#c6eee5','#ffdce4','#d9c5f8',['planet','atom','lab','mikroskop','dna','molekul']],
   ['Matematika',/matematika|\b(mtk|mat)\b/,'#cce6ff','#ffe4af','#c7d3ff',['segitiga','π','√x','kalkulator','÷','∑']],
@@ -14,13 +14,20 @@ const temaGuru = [
   ['Sekolah',/.*/,'#ccedf6','#ffdfdf','#d8c8f7',['bumi','★','Aa','pena','A+','♥']]
 ];
 let mediaPoster;
-function posterGuru(el,g) {
-  const semua=jadwalAktif().filter(r=>r.guruId===g.id);
-  if(!semua.length) return;
+const temaKelas = ['Ruang kelas',null,'#c6eee5','#ffdce4','#d9c5f8',['planet','palet','buku','pena','dna','segitiga','bumi','atom']];
+function posterJadwal(el,g,kelas=false) {
+  const semua=jadwalAktif().filter(r=>(kelas?r.rombelId:r.guruId)===g.id);
+  if(!semua.length) {
+    if(kelas) el.innerHTML='<p class="small mut">Poster kelas akan tampil setelah jam pelajaran pertama diisi.</p>';
+    return;
+  }
+  const temaKey='temaKelas|'+tpAktif()+'|'+g.id;
+  const pilihan=kelas?[temaKelas,...temaGuru]:[['Otomatis'],...temaGuru];
+  const awal=kelas?LS.get(temaKey,temaKelas[0]):'Otomatis';
   const ids=uniq(semua.map(r=>r.mapelId)), nama=id=>mapelOf(id).nama||kodeMapel(id);
   el.innerHTML=`<div class="row" style="gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:12px">
-    <label class="f" style="max-width:100%">Poster mengajar<select id="psMapel" style="max-width:100%">${optHtml([...(ids.length>1?[['','Semua mapel']]:[]),...ids.map(id=>[id,nama(id)])],ids.length>1?'':ids[0])}</select></label>
-    <label class="f">Tema<select id="psTema">${optHtml([['','Otomatis'],...temaGuru.map(([n])=>[n,n])],'')}</select></label>
+    ${kelas?'<b style="align-self:center">Poster kelas</b>':`<label class="f" style="max-width:100%">Poster mengajar<select id="psMapel" style="max-width:100%">${optHtml([...(ids.length>1?[['','Semua mapel']]:[]),...ids.map(id=>[id,nama(id)])],ids.length>1?'':ids[0])}</select></label>`}
+    <label class="f">Tema<select id="psTema">${optHtml(pilihan.map(([n])=>[n,n]),awal)}</select></label>
     <button class="btn pri" id="psPNG" disabled>Unduh PNG</button><button class="btn" id="psPrint" disabled>Cetak / PDF</button></div>
     <div class="small" id="psInfo" role="status"></div><canvas role="img" style="width:100%;display:block;border-radius:14px;margin:10px 0 20px"></canvas>`;
   const c=el.querySelector('canvas'), select=$('#psMapel'), tema=$('#psTema'), info=$('#psInfo'), png=$('#psPNG'), print=$('#psPrint');
@@ -33,26 +40,30 @@ function posterGuru(el,g) {
     print.disabled=png.disabled=true;
     const [logo]=await mediaPoster;
     if(!el.isConnected)return;
-    const id=select.value, mapel=id?nama(id):'', rows=semua.filter(r=>!id||r.mapelId===id);
-    const gaya=temaGuru.find(([n,re])=>tema.value?n===tema.value:re.test((mapel+' '+(id?kodeMapel(id):'')).toLowerCase()));
-    const bentrok=semua.some(r=>semua.some(x=>x!==r && r.hari===x.hari && +r.jam===+x.jam));
+    const id=select?.value, mapel=id?nama(id):'', rows=semua.filter(r=>!id||r.mapelId===id);
+    const gaya=pilihan.find(([n,re])=>tema.value!=='Otomatis'?n===tema.value:re && re.test((mapel+' '+(id?kodeMapel(id):'')).toLowerCase()));
+    const indeks=kelas?jdIndex().byGuru:{};
+    const bentrok=(kelas && semua.some(r=>indeks[r.guruId+'|'+r.hari+'|'+r.jam]?.length>1)) || semua.some(r=>semua.some(x=>x!==r && r.hari===x.hari && +r.jam===+x.jam));
     const invalid=rows.some(r=>!hariAktif().includes(r.hari)||!(+r.jam>=1&&+r.jam<=jpHari(r.hari)&&Number.isInteger(+r.jam)));
     info.textContent=invalid?'Ada JP di luar jam aktif. Periksa pengaturan waktu pelajaran.':
       (bentrok?'Ada jadwal bentrok. Periksa rincian sebelum mencetak. ':'')+'Tema '+gaya[0]+' · '+rows.length+' JP per minggu · Warna biru menandai jam di luar jadwal sekolah.';
     c.style.display=invalid?'none':'block';
     if(invalid)return;
-    c.setAttribute('aria-label','Jadwal mengajar '+mapel+' '+g.nama+'. Rincian ada di tabel berikut.');
-    lukisPoster(c,g.nama,mapel,rows,gaya,logo);
-    const judul=['Jadwal',mapel,g.nama].filter(Boolean).join(' ');
+    const judul=kelas?'Jadwal Kelas '+g.nama:['Jadwal',mapel,g.nama].filter(Boolean).join(' ');
+    c.setAttribute('aria-label',judul+'. Rincian ada di tabel berikut.');
+    const wali=kelas && userName(g.waliId);
+    const sub=kelas?(wali?'Wali kelas · '+wali:'Semester '+semAktif()+' · '+tpAktif()):g.nama;
+    lukisPoster(c,sub,mapel,rows,gaya,logo,kelas?judul:'');
     png.onclick=()=>c.toBlob(b=>b?saveFile(judul.replace(/[\\/:*?"<>|]/g,'-')+'.png',b):toast('Gambar gagal disimpan'));
-    print.onclick=()=>pratinjau(judul,[halaman(`<img alt="Jadwal mengajar" style="display:block;width:100%;max-height:196mm;object-fit:contain" src="${c.toDataURL()}">`,true)]);
+    print.onclick=()=>pratinjau(judul,[halaman(`<img alt="${esc(judul)}" style="display:block;width:100%;max-height:196mm;object-fit:contain" src="${c.toDataURL()}">`,true)]);
     print.disabled=png.disabled=false;
   }
-  select.onchange=()=>{tema.value='';gambar()};
-  tema.onchange=gambar; gambar();
+  if(select) select.onchange=()=>{tema.value='Otomatis';gambar()};
+  tema.onchange=()=>{if(kelas) LS.set(temaKey,tema.value);gambar()};
+  gambar();
 }
 
-function lukisPoster(canvas,guru,mapel,rows,[, ,mint,pink,lilac,ikon],logo){
+function lukisPoster(canvas,guru,mapel,rows,[, ,mint,pink,lilac,ikon],logo,judulKelas){
   canvas.width=2400;canvas.height=1560;
   const c=canvas.getContext('2d'), ink='#39264f', garis='#534465', putih='#fffdf8', emas='#ffcf77';
   c.scale(2,2); c.lineJoin=c.lineCap='round'; c.textAlign='center';c.textBaseline='middle';
@@ -133,16 +144,16 @@ function lukisPoster(canvas,guru,mapel,rows,[, ,mint,pink,lilac,ikon],logo){
     posisi(x,y,.25,1,()=>path('M0 -13L4 -4L14 0L4 4L0 13L-4 4L-14 0L-4 -4Z',emas,null));
     bulat(x-20,y+18,4,4,'#ee9db5',null);bulat(x+9,y+23,3,3,'#72b5a8',null);
   }
-  [[1088,78,-.35,1.11],[984,172,.16,.96],[1143,221,.22,1.03],[49,373,.28,1.26],[601,726,-.09,1],[394,713,-.04,1.1]].forEach((p,i)=>gambarIkon(ikon[i],...p));
+  [[1088,78,-.35,1.11],[984,172,.16,.96],[1143,221,.22,1.03],[49,373,.28,1.26],[601,726,-.09,1],[394,720,-.04,.93]].forEach((p,i)=>gambarIkon(ikon[i],...p));
   for(let i=0;i<3;i++)posisi(43,703-i*54,-.14,1,()=>{
     kotak(-74,-23,145,52,12,[lilac,pink,mint][i]);kotak(-72,-15,133,35,8,putih);
     path('M-58 -3H48 M-58 8H42',null,'#d6bbc2',2);
   });
-  gambarIkon(ikon[2],1137,571,-.24,1.18);
-  gambarIkon(ikon[1],815,733,.12,.73);
+  gambarIkon(ikon[6]||ikon[2],1137,571,-.24,1.18);
+  gambarIkon(ikon[7]||ikon[1],815,733,.12,.73);
   if(logo)c.drawImage(logo,65,21,173,181);
   path('M289 76Q610 32 913 73',null,pink,79);
-  const title=('Jadwal Mengajar '+mapel).trim().toUpperCase();
+  const title=(judulKelas||'Jadwal Mengajar '+mapel).trim().toUpperCase();
   c.font='76px PosterLima, sans-serif';
   const width=c.measureText(title).width, factor=Math.min(1,660/width);
   let pos=0;
@@ -164,6 +175,8 @@ function lukisPoster(canvas,guru,mapel,rows,[, ,mint,pink,lilac,ikon],logo){
   teks('JAM PELAJARAN',x+(W+L)/2,y+A/2,43,520,ink,5);
   for(const d of [-1,1])for(const b of [-1,1])posisi(x+(W+L)/2+d*182,y+A/2+b*8,-d*b*.44,1,()=>bulat(0,0,10,3,'#a770b6',null));
   const line=(a,b,u,v,w=1.6)=>path('M'+a+' '+b+'L'+u+' '+v,null,garis,w);
+  const warna=['#e1f6ef','#fce5eb','#eee8ff','#ffefcf','#e7efff','#f8e5ff','#f5f5d7','#ffe8db','#d8f0f3','#fde6f0','#e4f2da','#f4e7dc'];
+  const urutan=uniq(rows.map(r=>r.mapelId)).sort();
   HARI_ALL.forEach((h,i)=>{
     const top=y+A+B+i*dy, tengah=top+dy/2, n=hariAktif().includes(h)?jpHari(h):0;
     if(n<N)kotak(x+L+n*dx,top,(N-n)*dx,dy,0,'#c3eaf5',null);
@@ -171,12 +184,22 @@ function lukisPoster(canvas,guru,mapel,rows,[, ,mint,pink,lilac,ikon],logo){
     for(let j=1;j<=N;j++){
       const a=rows.filter(r=>r.hari===h && +r.jam===j), mid=x+L+(j-.5)*dx;
       if(!a.length)continue;
+      if(judulKelas){
+        const bg=warna[urutan.indexOf(a[0].mapelId)%warna.length];
+        kotak(mid-dx/2,top,dx,dy,0,a.length>1?'#ffd2d9':bg,null);
+        const pel=a.map(r=>kodeMapel(r.mapelId)).join(' / ');
+        const pengajar=a.map(r=>r.guruId?kodeGuru(r.guruId):'–').join(' / ');
+        teks(pel,mid,tengah-10,25,dx-10,ink);
+        teks(pengajar,mid,tengah+15,18,dx-10,'#63517b');
+        continue;
+      }
       const label=a.map(r=>kelas[r.rombelId]||'?').join(' / '), color=a.length>1?'#ba2447':ink;
       teks(label,mid,tengah-(mapel?0:9),mapel?32:26,dx-9,color);
       if(!mapel)teks(a.map(r=>kodeMapel(r.mapelId)).join(' / '),mid,tengah+15,17,dx-7,'#695585');
     }
-    line(x,top,x+W,top,i?1.25:3);
+
   });
+  for(let i=0;i<5;i++)line(x,y+A+B+i*dy,x+W,y+A+B+i*dy,i?1.25:3);
   for(let j=0;j<N;j++){
     const left=x+L+j*dx;
     line(left,y+(j?A:0),left,y+H,j?1.3:2.5);

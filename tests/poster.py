@@ -16,6 +16,25 @@ window.ujiPoster=()=>{
  users:[{id:guruId,nama:'Guru Contoh, S.Pd.'},{id:'b',nama:'Guru Dua'}],siswa:[],kalender:[],
  rombel:['I','J','H'].map(id=>({id,nama:'9'+id,tp})),mapel:[{id:'ipa',nama:'IPA'},{id:'m',nama:'Matematika',kode:'MTK'}],
  tugas:[{...x,jp:15},{...x,guruId:'b',jp:1}],jadwal:[...jadwal,{...jadwal[0],guruId:'b',mapelId:'m'}, {...jadwal[1],guruId:'b'}]}});
+ window.contohKelas=()=>{
+   const kode=['MTK','IPA','B.Ind','IPS','PJOK','B.Ing','PAI','Seni','PPKn','TIK','BK'];
+   const rombelId='7E';
+   S.d.rombel.push({id:rombelId,nama:'7E',tp,waliId:'g'},{id:'kosong',nama:'7F',tp});
+   S.d.profil=[];
+   kode.forEach((k,i)=>{
+     const id='u'+i;
+     S.d.users.push({id,nama:'Pengajar '+i});
+     S.d.profil.push({id,data:JSON.stringify({kode:'G'+String(i+1).padStart(2,'0')})});
+     S.d.mapel.push({id:k,nama:k,kode:k});
+     S.d.tugas.push({...x,rombelId,guruId:id,mapelId:k,jp:4});
+   });
+   const hariJP=['002221155','444330077','661115599','888223377','0022a'];
+   hariJP.forEach((urutan,i)=>Array.from(urutan).forEach((v,j)=>{
+     const n=parseInt(v,16),hari=HARI_ALL[i];
+     S.d.jadwal.push({...x,id:jdId(rombelId,hari,j+1),hari,jam:String(j+1),rombelId,guruId:'u'+n,mapelId:kode[n]});
+   }));
+   LS.set('jdK',rombelId);LS.set('jdTab','kelas');render();
+ };
  LS.set('jdTab','guru');LS.set('jdG','g');history.replaceState(null,'','#jadwal');startApp();
 };
 """
@@ -52,5 +71,21 @@ with sync_playwright() as pw:
         for v in q('#psTema option').all_text_contents()[1:]:
             q('#psTema').select_option(v)
             expect(q('#psInfo')).to_contain_text('Tema '+v)
+        p.evaluate('contohKelas()')
+        expect(q('#psInfo')).to_contain_text('Ruang kelas · 41 JP')
+        expect(q('#jdPoster canvas')).to_have_attribute('aria-label','Jadwal Kelas 7E. Rincian ada di tabel berikut.')
+        assert p.evaluate('document.body.scrollWidth<=innerWidth'),w
+        with p.expect_download() as dl:q('#psPNG').click()
+        assert dl.value.suggested_filename=='Jadwal Kelas 7E.png'
+        if w==1280 and os.getenv('KELAS'):dl.value.save_as(os.environ['KELAS'])
+        q('#psPrint').click()
+        expect(q('#pv .rp-page.land img')).to_have_count(1)
+        q('#pvC').click()
+        q('#psTema').select_option('Sains')
+        expect(q('#psInfo')).to_contain_text('Sains · 41 JP')
+        q('#jdK').select_option('kosong')
+        expect(q('#psPNG')).to_have_count(0)
+        q('#jdK').select_option('7E')
+        expect(q('#psInfo')).to_contain_text('Sains · 41 JP')
         assert not errors,errors
         print(w,'OK')
