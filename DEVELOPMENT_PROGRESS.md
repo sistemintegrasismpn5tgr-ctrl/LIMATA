@@ -2,6 +2,13 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Tahap 16 — Guru berhalangan dan pengganti
+- Cabang tahap-16-pengganti dari 0bbb401. Belum diterapkan ke sekolah. Pratinjau data fiktif di docs/piket-1280.png dan docs/piket-390.png.
+- Jadwal induk → Pengganti hari ini membuka tab Guru tidak hadir & pengganti di Piket. Pilih tanggal di Piket dan catat ketidakhadiran sekali untuk sehari penuh.
+- Panel di src/piket.js merangkum JP tanpa tugas atau pengganti, hanya tugas, dan pengganti tersedia. Petugas memilih pengganti untuk rangkaian JP berurutan satu kelas dan mapel, atau mengatur per JP. Rekomendasi mengikuti kurKandidat untuk setiap JP. Pengganti yang kemudian berhalangan perlu dipilih ulang. Catatan tugas per JP tetap tersimpan saat pengganti berubah pada jadwal yang sama.
+- Penugasan memakai antrean pengganti dan validasi server yang sudah ada. Tidak mengubah jadwal induk. Hanya data yang sudah masuk aplikasi yang digunakan untuk menilai ketersediaan guru.
+- Uji lokal PIKET_PREVIEW=1 python tests/kurikulum.py, python tests/induk.py, python tests/presensi.py, node tests/peran.cjs dan node tests/regression.cjs. Belum ada uji akun produksi.
+
 ## Tahap 15 — Pemerataan jam mengajar guru
 - Cabang tahap-15-pemerataan dari 07821b2, belum diterapkan ke sekolah. Menu Jadwal Pelajaran → Pemerataan JP bagi Admin, Kurikulum dan Kepala Sekolah. Pratinjau data fiktif di docs/pemerataan-1440.png dan docs/pemerataan-390.png.
 - src/pemerataan.js menghitung kekurangan dan kelebihan terpisah per tugas kelas/mapel semester aktif. Batas mingguan memakai pengaturan Susun otomatis. JP bentrok dihitung sekali untuk sebaran waktu, masing-masing penugasan tetap dihitung untuk target. Sela hanya di antara JP pertama dan terakhir setiap hari.

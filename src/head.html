@@ -365,6 +365,11 @@ body.kurikulum-jp:has(#app:not([hidden])){--bg:#f7f7fe;--ink:#272449;--muted:#68
 .jiInfo{align-items:center;font-size:.83rem;color:#5546ad}.jiInfo b{background:#efedff;padding:6px 11px;border-radius:12px}
 .jiInfo .jiRed,.jiAlert{color:#a42441;background:#ffedf1}.jiAlert{padding:9px;border-radius:10px;font-size:.84rem;margin:6px 0}
 .jiScroll{overflow:auto;max-height:65vh;border:1px solid var(--line);border-radius:14px}
+#pkPanel:not(:empty){margin:16px 0 22px}
+.pkBlok{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:13px;background:#f4f3ff;border-radius:14px;margin-top:8px;color:#322e69}
+.pkPilih{display:flex;gap:8px;flex-wrap:wrap;max-width:100%;min-width:0}
+.pkPilih select{width:340px;max-width:100%;min-width:0}
+@media(max-width:640px){.pkPilih,.pkPilih>*{width:100%!important}}
 #rtList{margin-top:16px}
 .rtGuru{border-top:1px solid var(--line)}
 .rtGuru summary{display:grid;grid-template-columns:1fr minmax(240px,35%) 1fr auto;align-items:center;gap:14px;padding:13px 8px;cursor:pointer}

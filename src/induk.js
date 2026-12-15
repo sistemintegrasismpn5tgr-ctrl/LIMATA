@@ -83,7 +83,8 @@ function jdInduk(el,w){
     <div class="jiBar">${pilih('hari','Hari',hari)}${pilih('tingkat','Tingkat',grup)}${pilih('kelas','Kelas',kelas.map(r=>[r.id,r.nama]))}${pilih('guru','Guru',guru)}
     <button class="btn sm" id="jiReset">Atur ulang</button></div>
     <div class="jiTools">${w?`<button class="btn sm" id="jiUndo" ${bisaUndo?'':'disabled'}>↶ Urungkan</button><label class="btn sm" style="cursor:pointer">Impor Excel<input hidden type="file" id="jiFile" accept=".xlsx,.xls"></label>`:''}
-    <button class="btn sm" id="jiX" title="Semua kelas dan hari, termasuk yang disembunyikan filter">Ekspor semua ke Excel</button><select aria-label="Ukuran kertas" id="jiPaper"><option>F4</option><option>A3</option></select><button class="btn pri sm" id="jiPrint" ${sel.length?'':'disabled'}>Cetak / PDF</button></div>
+    <button class="btn sm" id="jiX" title="Semua kelas dan hari, termasuk yang disembunyikan filter">Ekspor semua ke Excel</button><select aria-label="Ukuran kertas" id="jiPaper"><option>F4</option><option>A3</option></select><button class="btn pri sm" id="jiPrint" ${sel.length?'':'disabled'}>Cetak / PDF</button>
+    ${boleh('piket')?'<a class="btn sm" href="#piket" id="jiPiket">Pengganti hari ini</a>':''}</div>
     ${w?'<details class="small jiHelp"><summary>Cara mengimpor jadwal</summary>Unduh Excel, lalu sunting lembar <b>Daftar</b>. Gunakan satu baris per kelas, hari, dan jam dengan nama guru sesuai Pembagian Tugas. Ekspor dan impor mencakup seluruh semester aktif. Baris yang dihapus dari file tidak menghapus jam di aplikasi. Gunakan Per kelas untuk mengosongkan jam.</details>':''}
     <div class="jiInfo"><b>${tampil.length} JP ditampilkan</b> <b class="${konflik.length?'jiRed':''}">${konflik.length} bentrok</b></div>
     <p class="small" role="status" id="jiHint">${w?'Seret atau pilih pelajaran, lalu pilih tujuan di kelas yang sama. Dua jam terisi akan bertukar.':'Pilih jam untuk melihat rincian.'}${f.guru?' Mapel guru lain diredupkan.':''}</p>
@@ -93,6 +94,7 @@ function jdInduk(el,w){
     f[e.dataset.ji]=e.value;if(e.dataset.ji==='tingkat')f.kelas='';LS.set(key,f);render();
   });
   $('#jiReset').onclick=()=>{LS.set(key,{hari:hari[0]});render()};
+  if($('#jiPiket'))$('#jiPiket').onclick=()=>{LS.set('pkD','');LS.set('pkTab','guru')};
   $('#jiX').onclick=jadwalExcel;
   $('#jiPrint').onclick=()=>jiCetak(blok,$('#jiPaper').value,f.guru);
   const hint=$('#jiHint'), awal=hint.textContent, indeks=new Map(sel.map(s=>[s.id,s]));
