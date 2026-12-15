@@ -42,7 +42,7 @@ function pmPanel(el,t,state={}){
   const total=pmRekap(detail);
   const perKelas=dipilih.filter(r=>tab!=='aksi'||detail.some(x=>x.rid===r.id)).map(r=>[r.nama,...pmRekap(detail.filter(x=>x.rid===r.id))]);
   const harian=tanggal.map(d=>[d,hariLibur(d)?.nama||hariDari(d),...pmRekap(detail.filter(x=>x.t===d))]);
-  const catatan='Jadwal semester aktif. Konfirmasi mencakup pengganti. Menunggu konfirmasi tidak berarti kelas kosong.';
+  const catatan=(evVersi().length?'Sesuai versi jadwal. ':'Mengikuti jadwal kerja. ')+' Konfirmasi mencakup pengganti. Menunggu konfirmasi tidak berarti kelas kosong.';
   el.pmState={tab,rid};
   el.innerHTML=`<div class="btns"><h3>Pemantauan pembelajaran</h3>
     <select aria-label="Kelas pantauan">${optHtml([['','Semua kelas'],...kelas.map(r=>[r.id,r.nama])],rid)}</select></div>

@@ -386,6 +386,7 @@ body.kurikulum-jp:has(#app:not([hidden])){--bg:#f7f7fe;--ink:#272449;--muted:#68
 .rtGuru summary strong,.rtHari{grid-column:1/-1;text-align:center}
 }
 .jiScroll table,.jiPage table{width:100%;table-layout:fixed;border-spacing:0;border-collapse:separate}
+.ev .btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}.evLog{margin:10px 0;border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}.evLog summary{cursor:pointer;font-weight:600;color:#5145ae}.evLog .scroll{margin-top:10px;max-height:55vh}.ev [hidden]{display:none!important}.ev .scroll td,.ev .scroll th{white-space:nowrap}.ev h3{margin-top:15px}
 .pmAngka{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .pmAngka span{background:#f2f0ff;border-radius:9px;padding:7px 10px;font-size:13px}
 .pmAngka b{color:#5145ae;font-size:16px}
@@ -456,6 +457,17 @@ body.kurikulum-jp:has(#app:not([hidden])){--bg:#f7f7fe;--ink:#272449;--muted:#68
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>{
 // BEGIN KALENDER RI
+function paketJadwal_(rows){
+  return JSON.stringify(rows.map(x=>[x.hari,String(x.jam),x.rombelId,x.mapelId,x.guruId]).sort((a,b)=>JSON.stringify(a)<JSON.stringify(b)?-1:JSON.stringify(a)>JSON.stringify(b)?1:0));
+}
+function pilihVersi_(arsip,tp,sem,t){
+  const list=arsip.filter(x=>x.tp===tp&&x.sem===sem&&x.mulai<=t).sort((a,b)=>b.mulai.localeCompare(a.mulai)||b.no-a.no||a.urut-b.urut);
+  if(!list.length)return null;
+  const top=list[0], rows=list.filter(x=>x.no===top.no).flatMap(x=>JSON.parse(x.data));
+  if(rows.length!==+top.jumlah)throw Error('Arsip jadwal tidak lengkap. Periksa versi '+top.no);
+  return rows.map(([hari,jam,rombelId,mapelId,guruId])=>({tp,sem,hari,jam,rombelId,mapelId,guruId}));
+}
+
 // Disertakan juga oleh build.sh. Sumber SKB Kemenko PMK ditautkan di kalender.
 function hariNasional_(tahun) {
   const tetap = {'01-01':'Tahun Baru Masehi','05-01':'Hari Buruh Internasional','06-01':'Hari Lahir Pancasila','08-17':'Hari Kemerdekaan RI','12-25':'Natal'};
@@ -834,7 +846,7 @@ const anggotaTP = (tp = tpAktif()) => live('anggota').filter(a => a.tp === tp);
 const siswaAktif = () => live('siswa').filter(s => (s.status || 'Aktif') === 'Aktif');
 function berandaHariIni() {
   if (!S.d || !('presensi' in S.d)) return '';
-  const t = todayISO(), h = hariDari(t), libur = hariLibur(t), piketSaya = !libur && petugasPiket(h).includes(S.id), ajar = libur ? [] : jadwalAktif().filter(x => x.guruId === S.id && x.hari === h).sort((a, b) => a.jam - b.jam), ganti = libur ? [] : pgHari(t).filter(x => x.penggantiId === S.id);
+  const t = todayISO(), h = hariDari(t), libur = hariLibur(t), piketSaya = !libur && petugasPiket(h).includes(S.id), ajar = libur ? [] : jadwalPada(t).filter(x => x.guruId === S.id && x.hari === h).sort((a, b) => a.jam - b.jam), ganti = libur ? [] : pgHari(t).filter(x => x.penggantiId === S.id);
   const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), P = presHari(t), G = agHari(t), lihatSemua = isAdmin() || has('Kepala Sekolah', 'Kurikulum', 'Kesiswaan');
   const bag = [];
   if (piketSaya) bag.push(`<div class="note warn">Hari ini Bapak/Ibu bertugas <b>piket</b>. <a href="#piket">Buka Dasbor Guru Piket</a> untuk mencatat kehadiran siswa dan guru.</div>`);
@@ -2626,7 +2638,8 @@ function baris_waktu(h){
 }
 const jdId = (rid, h, j) => `${tpAktif()}|${semAktif()}|${rid}|${h}|${j}`;
 const jadwalSemester = () => live('jadwal').filter(x => x.tp === tpAktif() && x.sem === semAktif() && x.mapelId);
-const jadwalAktif = () => jadwalSemester().filter(x=>jpSah_(x.hari,x.jam));
+const jadwalDraf = () => jadwalSemester().filter(x=>jpSah_(x.hari,x.jam));
+const jadwalAktif = () => can('jadwal') ? jadwalDraf() : jadwalPada(todayISO());
 function jdIndex() { const byCell = {}, byGuru = {}; jadwalAktif().forEach(x => { byCell[x.rombelId + '|' + x.hari + '|' + x.jam] = x; const k = x.guruId + '|' + x.hari + '|' + x.jam; (byGuru[k] = byGuru[k] || []).push(x); }); return { byCell, byGuru }; }
 const kodeGuru = g => { const p = prof(g.id || g); return p.kode || String(userName(g.id || g)).split(/[ ,.]+/).filter(w => w && w === w.toUpperCase() && w.length > 1).slice(0, 2).map(w => w[0]).join('') || '?'; };
 const mapelOf = id => live('mapel').find(m => m.id === id) || {};
@@ -2639,12 +2652,15 @@ function jdTerpasang() { const P = {}; jadwalAktif().forEach(x => { const k = x.
 VIEWS.jadwal = el => {
   if (perluGS(el, 'jadwal')) return;
   const rb = rombelTP(), w = can('jadwal');
+  if(LS.get('jdTab','')==='evaluasi'&&evBoleh()&&(!rb.length||!tugasAktif().length)){
+    el.innerHTML='<div class="sheet"><div id="jdB"></div></div>';evPanel($('#jdB'));return;
+  }
   if(LS.get('jdTab','')==='laporan'&&(isAdmin()||has('Kurikulum','Kepala Sekolah'))&&(!rb.length||!tugasAktif().length)){
     el.innerHTML='<div class="sheet"><h2>Laporan Kurikulum</h2><button class="btn" id="kuBack">Kembali ke jadwal</button><div id="kuBody"></div></div>';
     $('#kuBack').onclick=()=>{LS.set('jdTab','kelas');render()};kurLaporan($('#kuBody'));return;
   }
   if (!rb.length || !tugasAktif().length) { el.innerHTML = '<div class="sheet"><p class="mut">Jadwal disusun dari <a href="#tugas">Pembagian Tugas</a>. Lengkapi rombel dan pembagian tugas semester ini dulu.</p></div>'; return; }
-  const TAB = [['induk', 'Jadwal induk'], ['kelas', 'Per kelas'], ['guru', 'Per guru'], ['harian', 'Rekap harian'], ['cek', 'Bentrok & kekurangan'], ['susun', 'Susun otomatis'], ['waktu', 'Waktu pelajaran'], ['cetak', 'Cetak & Excel'], ...(isAdmin()||has('Kurikulum','Kepala Sekolah')?[['rata','Pemerataan JP'],['laporan','Laporan Kurikulum']]:[])];
+  const TAB = [['induk', 'Jadwal induk'], ['kelas', 'Per kelas'], ['guru', 'Per guru'], ['harian', 'Rekap harian'], ['cek', 'Bentrok & kekurangan'], ['susun', 'Susun otomatis'], ['waktu', 'Waktu pelajaran'], ['cetak', 'Cetak & Excel'], ...(isAdmin()||has('Kurikulum','Kepala Sekolah')?[['evaluasi','Evaluasi semester'],['rata','Pemerataan JP'],['laporan','Laporan Kurikulum']]:[])];
   let tab = LS.get('jdTab', 'kelas'); if (!TAB.some(t => t[0] === tab)) tab = 'kelas';
   const luar=jadwalSemester().filter(x=>!jpSah_(x.hari,x.jam));
   const B = jdBentrok(), T = jdTarget(), P = jdTerpasang(), kurang = Object.keys(T).filter(k => (P[k] || 0) < T[k]).reduce((a, k) => a + T[k] - (P[k] || 0), 0);
@@ -2653,9 +2669,10 @@ VIEWS.jadwal = el => {
     <div class="stat"><b>${jadwalAktif().length}</b><span>JP terpasang</span></div><div class="stat"><b>${Object.values(T).reduce((a, b) => a + b, 0)}</b><span>JP dari pembagian tugas</span></div>
     <div class="stat"><b${kurang ? ' style="color:var(--bad)"' : ''}>${kurang}</b><span>JP belum terpasang</span></div><div class="stat"><b${B.length ? ' style="color:var(--bad)"' : ''}>${B.length}</b><span>bentrok guru</span></div></div>
    ${luar.length?`<details class="note warn"><summary>${luar.length} jam lama di luar aturan sekolah. Data tetap tersimpan dan tidak dihitung.</summary>${luar.map(x=>esc([x.hari,'JP '+x.jam,rb.find(r=>r.id===x.rombelId)?.nama,kodeMapel(x.mapelId),userName(x.guruId)].join(' · '))).join('<br>')}</details>`:''}
+   ${evVersi().length?w?'<p class="note small">Editor dan cetak jadwal menampilkan draf. Piket dan presensi mengikuti versi yang berlaku. Lihat Evaluasi semester untuk riwayat.</p>':'<p class="note small">Jadwal mengikuti versi yang berlaku hari ini.</p>':''}
    <div class="chips" id="jdT" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="jdB"></div></div>`;
   $('#jdT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('jdTab', b.dataset.k); render(); } };
-  ({ rata: jdRata, induk: jdInduk, kelas: jdKelas, guru: jdGuru, harian: jdHarian, cek: jdCek, susun: jdSusun, waktu: jdWaktu, cetak: jdCetak, laporan: kurLaporan })[tab]($('#jdB'), w);
+  ({ evaluasi: evPanel, rata: jdRata, induk: jdInduk, kelas: jdKelas, guru: jdGuru, harian: jdHarian, cek: jdCek, susun: jdSusun, waktu: jdWaktu, cetak: jdCetak, laporan: kurLaporan })[tab]($('#jdB'), w);
 };
 function jdGrid(rowsFn) { const H = hariAktif(), mx = maxJP();
   const rowsW = {}; H.forEach(h => rowsW[h] = baris_waktu(h));
@@ -4374,7 +4391,7 @@ function spJurnal(el, u, w) {
   const L = live('jurnalLab').filter(x => x.unit === u).sort((a, b) => String(b.tanggal).localeCompare(a.tanggal) || String(b.jam).localeCompare(a.jam)), isi = w || has('Guru');
   const bln = L.filter(x => periodeOk(x.tanggal, 'bln')), rbN = Object.fromEntries(rombelTP().map(r => [r.nama, 1]));
   /* usulan dari jadwal: mapel IPA/TIK hari ini */
-  const h = hariDari(todayISO()), kode = u === 'Lab IPA' ? /IPA/i : /TIK|INFORMATIKA/i, usul = jadwalAktif().filter(x => x.hari === h && kode.test(kodeMapel(x.mapelId) + ' ' + (mapelOf(x.mapelId).nama || ''))).sort((a, b) => a.jam - b.jam);
+  const h = hariDari(todayISO()), kode = u === 'Lab IPA' ? /IPA/i : /TIK|INFORMATIKA/i, usul = jadwalPada(todayISO()).filter(x => x.hari === h && kode.test(kodeMapel(x.mapelId) + ' ' + (mapelOf(x.mapelId).nama || ''))).sort((a, b) => a.jam - b.jam);
   el.innerHTML = `${isi ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><label class="f">Tanggal<input type="date" id="jlD" value="${todayISO()}"></label><label class="f">Jam ke-<input id="jlJ" placeholder="mis. 3-4" style="width:80px"></label><label class="f">Kelas<select id="jlK">${optHtml(kelasAll(), '')}</select></label>
     <label class="f">Guru<select id="jlG">${optHtml(guruList().map(g => [g.id, g.nama]), S.id)}</select></label><label class="f">Kegiatan / judul praktikum<input id="jlT" style="min-width:220px"></label><label class="f">Alat & bahan dipakai<input id="jlA" style="min-width:200px"></label><label class="f">Catatan (kerusakan, kebersihan)<input id="jlC" style="min-width:180px"></label><button class="btn pri" id="jlGo" style="align-self:end">Catat</button></div>` : ''}
    ${usul.length ? `<p class="small mut">Menurut jadwal hari ini (${esc(h)}): ${usul.map(x => `jam ${x.jam} ${esc((rombelTP().find(r => r.id === x.rombelId) || {}).nama || '')} – ${esc(userName(x.guruId))}`).join(' · ')}</p>` : ''}
@@ -4542,7 +4559,7 @@ function pkSiswa(el, t, w) {
   el.querySelectorAll('[data-pk]').forEach(i => i.onchange = () => { simpan(i.dataset.pk, { ket: i.value.trim() }, 'ubah keterangan'); toast('Tersimpan', true); });
 }
 /* slot mengajar guru pada tanggal itu, dari jadwal pelajaran */
-function slotGuru(gid, t) { if (hariLibur(t)) return []; const h = hariDari(t), W = baris_waktu(h); return jadwalAktif().filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }
+function slotGuru(gid, t) { if (hariLibur(t)) return []; const h = hariDari(t), W = baris_waktu(h); return jadwalPada(t).filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }
 // Penugasan harian tidak mengubah jadwal induk.
 function pkRencana(t,gid,ringkas=false){
   const grup=[], pg=new Map(pgHari(t).map(p=>[p.id,p]));
@@ -5017,7 +5034,7 @@ VIEWS.kepsek = el => {
   if (ada('konfirmasiJP')) {
     const slots=jpSlots(t), selesai=live('supervisi').filter(x=>x.tp===tpAktif()&&x.sem===semAktif()&&x.status==='Selesai');
     K.push(kartu('Pembelajaran hari ini',angka(slots.filter(x=>x.status==='Dikonfirmasi').length+'/'+slots.length,'jam dikonfirmasi')+angka(jpRekap().filter(p=>p.tanggal===t).length,'catatan tidak hadir per jam')+angka(uniq(selesai.map(x=>x.guruId)).length+'/'+guruList().length,'guru sudah disupervisi semester ini'),'#jurnal'));
-  } else if (ada('jurnal')) { const J = jadwalAktif().filter(x => x.hari === h), isi = live('jurnal').filter(j => j.tanggal === t).length, sp = live('supervisi').filter(x => x.tp === tpAktif() && x.sem === semAktif());
+  } else if (ada('jurnal')) { const J = jadwalPada(todayISO()).filter(x => x.hari === h), isi = live('jurnal').filter(j => j.tanggal === t).length, sp = live('supervisi').filter(x => x.tp === tpAktif() && x.sem === semAktif());
     K.push(kartu('Pembelajaran hari ini', angka(`${isi}/${J.length}`, 'jurnal mengajar terisi', J.length && isi < J.length / 2) + angka(live('presMapel').filter(p => p.tanggal === t && p.status).length, 'catatan tidak hadir per jam') + angka(`${uniq(sp.filter(x => x.status === 'Selesai').map(x => x.guruId)).length}/${guruList().length}`, 'guru sudah disupervisi semester ini'), '#jurnal')); }
   { const KI = pkOrang().map(g => kinerja(g.id).akhir).filter(v => v != null); K.push(kartu('Kinerja tugas tambahan', angka(KI.length ? r1(KI.reduce((a, b) => a + b, 0) / KI.length) : '–', 'rata-rata nilai akhir') + angka(KI.length, `dari ${pkOrang().length} sudah dinilai`), '#tt')); }
   { const B = hitungBeban(), kurang = B.filter(b => b.total < MIN_JTM).length; K.push(kartu('Beban kerja guru', angka(kurang, `guru di bawah ${MIN_JTM} JTM`, kurang), '#abk')); }
@@ -5048,10 +5065,10 @@ VIEWS.jurnal = el => {
 const jrId = (t, rid, jam) => `${t}|${rid}|${jam}`;
 function jrIsi(el) {
   const t = jrTgl(), h = hariDari(t), adm = isAdmin() || has('Kurikulum');
-  const gs = adm ? uniq(jadwalAktif().map(x => x.guruId)).map(id => (S.d.users || []).find(u => u.id === id)).filter(Boolean).sort(urutNama) : [];
+  const gs = adm ? uniq(jadwalPada(t).map(x => x.guruId)).map(id => (S.d.users || []).find(u => u.id === id)).filter(Boolean).sort(urutNama) : [];
   const gid = adm ? (LS.get('jrG', '') || S.id) : S.id, rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), W = baris_waktu(h);
   /* jadwal sendiri + jam saat menjadi guru pengganti */
-  const sl = hariLibur(t) ? [] : jadwalAktif().filter(x => x.guruId === gid && x.hari === h).map(x => ({ rid: x.rombelId, mid: x.mapelId, jam: x.jam, ganti: false }))
+  const sl = hariLibur(t) ? [] : jadwalPada(t).filter(x => x.guruId === gid && x.hari === h).map(x => ({ rid: x.rombelId, mid: x.mapelId, jam: x.jam, ganti: false }))
     .concat(('pengganti' in S.d ? pgHari(t) : []).filter(x => x.penggantiId === gid).map(x => ({ rid: x.rombelId, mid: x.mapelId, jam: x.jam, ganti: true, asal: x.guruId })))
     .sort((a, b) => a.jam - b.jam);
   let cur = LS.get('jrS', ''); if (!sl.some(x => x.rid + '|' + x.jam === cur)) cur = sl[0] ? sl[0].rid + '|' + sl[0].jam : '';
@@ -5097,7 +5114,7 @@ function jrRiwayat(el) {
 }
 function jrPantau(el) {
   if('konfirmasiJP' in S.d)return jpDashboard(el);
-  const t = jrTgl(), h = hariDari(t), J = hariLibur(t) ? [] : jadwalAktif().filter(x => x.hari === h), isi = new Set(live('jurnal').filter(j => j.tanggal === t).map(j => j.rombelId + '|' + j.jam)), by = {};
+  const t = jrTgl(), h = hariDari(t), J = hariLibur(t) ? [] : jadwalPada(t).filter(x => x.hari === h), isi = new Set(live('jurnal').filter(j => j.tanggal === t).map(j => j.rombelId + '|' + j.jam)), by = {};
   J.forEach(x => { const o = by[x.guruId] = by[x.guruId] || { n: 0, isi: 0 }; o.n++; if (isi.has(x.rombelId + '|' + x.jam)) o.isi++; });
   const R = Object.entries(by).sort((a, b) => (a[1].isi / a[1].n) - (b[1].isi / b[1].n));
   el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Tanggal<input type="date" id="jpD" value="${t}"></label><span class="small" style="align-self:end">${esc(h)} · ${J.length} jam terjadwal · ${[...isi].length} jurnal terisi</span></div>
@@ -5238,7 +5255,7 @@ function jpSlots(t) {
   const h=hariDari(t);
   if(hariLibur(t)) return [];
   const ab=new Set(agHari(t).map(x=>x.guruId)), pg=pgHari(t);
-  const jadwal=jadwalAktif().filter(x=>x.hari===h);
+  const jadwal=jadwalPada(t).filter(x=>x.hari===h);
   const sibuk=new Set(jadwal.map(x=>x.guruId+'|'+x.jam));
   const aktif=new Set(guruList().map(g=>g.id)), hitung=new Map();
   for(const p of pg)if(p.penggantiId){
@@ -5357,7 +5374,7 @@ function jpDashboard(el,t=todayISO(),jam=0,filter='Semua',tingkat=''){
   el.innerHTML=`<div class="jp-dash">
     <div class="btns"><h2>Dashboard Kurikulum</h2><input type="date" aria-label="Tanggal pantauan" value="${esc(t)}">
     ${jam?`<select aria-label="Jam pelajaran">${optHtml(pilihan.map(j=>[String(j),'Jam '+j+' · '+(W.find(a=>a.j===j)?.w||'')]),String(jam))}</select>`:''}
-    <button class="btn sm" data-today>Hari ini</button>${boleh('jadwal')?'<a class="btn sm" href="#jadwal" data-kur-report>Laporan Kurikulum</a>':''}</div>
+    ${evBoleh()&&boleh('jadwal')?'<a class="btn sm" href="#jadwal" data-ev>Evaluasi semester</a>':''}<button class="btn sm" data-today>Hari ini</button>${boleh('jadwal')?'<a class="btn sm" href="#jadwal" data-kur-report>Laporan Kurikulum</a>':''}</div>
     ${hariIni&&!S.as?`<div class="jp-sync"><span role="status" data-jp-info></span><button class="btn sm" data-jp-refresh>Perbarui</button></div>`:''}
     <div class="jp-grid"><section class="jp-banner"><b>${esc(h)} · ${jam?'Jam ke-'+jam:'Jadwal kelas'}</b>
       <h2>${title}</h2><p>${list.length?ok+' dari '+list.length+' kelas terjadwal sudah dikonfirmasi.':'Tidak ada konfirmasi yang diperlukan.'}</p>
@@ -5383,6 +5400,7 @@ function jpDashboard(el,t=todayISO(),jam=0,filter='Semua',tingkat=''){
   const pilihanJam=otomatis?0:jam;
   if(q('[data-jp-info]'))jpAwasi(el,t,pilihanJam,jam,filter,tingkat);
   q('input').onchange=e=>jpDashboard(el,e.target.value||todayISO());
+  if(q('[data-ev]'))q('[data-ev]').onclick=()=>LS.set('jdTab','evaluasi');
   if(q('[data-kur-report]'))q('[data-kur-report]').onclick=()=>LS.set('jdTab','laporan');
   q('[data-today]').onclick=()=>jpDashboard(el);
   if(jam)q('select[aria-label="Jam pelajaran"]').onchange=e=>jpDashboard(el,t,+e.target.value);
@@ -5538,7 +5556,7 @@ function pmPanel(el,t,state={}){
   const total=pmRekap(detail);
   const perKelas=dipilih.filter(r=>tab!=='aksi'||detail.some(x=>x.rid===r.id)).map(r=>[r.nama,...pmRekap(detail.filter(x=>x.rid===r.id))]);
   const harian=tanggal.map(d=>[d,hariLibur(d)?.nama||hariDari(d),...pmRekap(detail.filter(x=>x.t===d))]);
-  const catatan='Jadwal semester aktif. Konfirmasi mencakup pengganti. Menunggu konfirmasi tidak berarti kelas kosong.';
+  const catatan=(evVersi().length?'Sesuai versi jadwal. ':'Mengikuti jadwal kerja. ')+' Konfirmasi mencakup pengganti. Menunggu konfirmasi tidak berarti kelas kosong.';
   el.pmState={tab,rid};
   el.innerHTML=`<div class="btns"><h3>Pemantauan pembelajaran</h3>
     <select aria-label="Kelas pantauan">${optHtml([['','Semua kelas'],...kelas.map(r=>[r.id,r.nama])],rid)}</select></div>
@@ -6247,7 +6265,7 @@ function kurKandidat(t,x){
   const jumlah=new Map(), [awal,akhir]=kurRentang();
   const blokir=new Set(agHari(t).map(a=>a.guruId));
   blokir.add(x.guruId);
-  for(const a of jadwalAktif()){
+  for(const a of jadwalPada(t)){
     if(a.mapelId===x.mapelId)sama.add(a.guruId);
     if(a.hari===hariDari(t)&&+a.jam===+x.jam)blokir.add(a.guruId);
   }
@@ -6376,7 +6394,7 @@ function kurLaporan(el){
   if(ready.some(x=>!x||BELUM.has(x))){el.textContent='Menunggu data kurikulum. Pastikan versi server sudah sesuai.';return}
   const tanggal=(id,label,v)=>`<label class="f">${label}<input type="date" id="${id}" min="${awal}" max="${akhir}" value="${v}"></label>`;
   el.innerHTML=`<div class="btns">${tanggal('kuMulai','Dari',sampai.slice(0,8)+'01')}${tanggal('kuAkhir','Sampai',sampai)}</div>
-    <p class="small mut">JP terjadwal dihitung dari jadwal aktif tanpa hari libur. Konfirmasi mencakup jam pengganti. Perangkat dan supervisi mengikuti semester aktif. Jadwal lama yang sudah diubah tidak diarsipkan.</p><div id="kuHasil"></div>`;
+    <p class="small mut">JP terjadwal dihitung dari jadwal aktif tanpa hari libur. Konfirmasi mencakup jam pengganti. Perangkat dan supervisi mengikuti semester aktif. Tanggal tanpa versi menggunakan jadwal kerja.</p><div id="kuHasil"></div>`;
   function hitung(){
     const a=$('#kuMulai').value,b=$('#kuAkhir').value,out=$('#kuHasil');
     if(!a||!b||a<awal||a>b||b>akhir){out.textContent='Pilih rentang tanggal dalam semester aktif.';return}
@@ -6384,11 +6402,11 @@ function kurLaporan(el){
     const jumlah=new Map();
     for(let d=new Date(a+'T00:00:00Z');d.toISOString().slice(0,10)<=b;d.setUTCDate(d.getUTCDate()+1)){
       const iso=d.toISOString().slice(0,10), h=hariDari(iso);
-      if(!hariLibur(iso))jumlah.set(h,(jumlah.get(h)||0)+1);
+      if(!hariLibur(iso))for(const x of jadwalPada(iso))if(x.hari===h)jumlah.set(x.guruId,(jumlah.get(x.guruId)||0)+1);
     }
     const guru=guruList(), by=new Map(guru.map(g=>[g.id,[g.nama,0,0,0,0]]));
     const tambah=(g,i,n=1)=>{if(by.has(g))by.get(g)[i]+=n};
-    for(const j of jadwalAktif())tambah(j.guruId,1,jumlah.get(j.hari)||0);
+    for(const [id,n] of jumlah)tambah(id,1,n);
     const pg=new Map(live('pengganti').filter(x=>rentang(x)&&x.penggantiId).map(x=>[x.id,x]));
     for(const x of pg.values())tambah(x.penggantiId,3);
     for(const x of live('konfirmasiJP').filter(rentang)){
@@ -6418,6 +6436,229 @@ function kurLaporan(el){
     };
   }
   $('#kuMulai').onchange=$('#kuAkhir').onchange=hitung;hitung();
+}
+// Versi berlaku pada tanggal kegiatan, draf tetap bisa disunting terpisah.
+const evBoleh=()=>isAdmin()||has('Kurikulum','Kepala Sekolah');
+const evVersi=()=>live('versiJadwal').filter(x=>x.tp===tpAktif()&&x.sem===semAktif()&&+x.urut===0)
+  .sort((a,b)=>b.mulai.localeCompare(a.mulai)||b.no-a.no);
+const evCache=new WeakMap();
+function jadwalPada(t){
+  const v=evVersi().find(x=>x.mulai<=t);
+  if(!v)return jadwalDraf();
+  if(!evCache.has(v))evCache.set(v,pilihVersi_(live('versiJadwal'),v.tp,v.sem,t));
+  return evCache.get(v);
+}
+function evRiwayat(out){
+  const list=evVersi(), [awal,akhir]=kurRentang(), draft=jadwalDraf();
+  const no=Math.max(0,...list.map(x=>+x.no)), mulai=list.length?([awal,todayISO(),akhir].sort()[1]):awal;
+  const terbit=can('jadwal')&&'versiJadwal' in S.d;
+  const aktif=list.find(x=>x.mulai<=todayISO());
+  out.innerHTML=`<h3>Riwayat jadwal</h3>
+    <p>${aktif?'Hari ini menggunakan versi '+esc(aktif.no):'Belum ada versi yang berlaku hari ini.'} Draf saat ini memuat <b>${draft.length} JP</b> per minggu.</p>
+    <p class="small mut">Versi awal mewakili seluruh semester sampai ada revisi. Tetapkan sebelum menyunting jadwal berikutnya. Versi terbaru pada tanggal yang sama menggantikan versi sebelumnya. Setelah terbit, muat ulang di perangkat lain.</p>
+    ${terbit?`<div class="btns"><label class="f">Berlaku mulai<input type="date" id="evMulai" min="${awal}" max="${akhir}" value="${mulai}" ${no?'':'disabled'}></label>
+    <button class="btn pri" id="evTerbit">${no?'Terbitkan revisi':'Tetapkan versi awal'}</button></div>`:!('versiJadwal' in S.d)?'<p>Perbarui server untuk menerbitkan versi.</p>':''}
+    <div role="status" id="evMsg"></div>
+    ${list.map(v=>`<details class="evLog"><summary>Versi ${esc(v.no)} · ${esc(tglID(v.mulai))} · ${esc(v.jumlah)} JP</summary>
+      <p>Oleh ${esc(v.oleh)} · ${esc(v.pada)}</p><div class="scroll"></div></details>`).join('')}`;
+  out.querySelectorAll('details').forEach((box,i)=>box.ontoggle=()=>{
+    if(!box.open)return;
+    const v=list[i],versi=live('versiJadwal').filter(x=>x.no===v.no);
+    const arsip=pilihVersi_(versi,v.tp,v.sem,v.mulai);
+    const kelas=new Map(rombelTP().map(r=>[r.id,r.nama]));
+    const k=x=>[x.rombelId,x.hari,x.jam].join('|');
+    const a=new Map(arsip.map(x=>[k(x),x])),b=new Map(draft.map(x=>[k(x),x]));
+    const beda=[];
+    for(const key of new Set([...a.keys(),...b.keys()])){
+      const x=a.get(key),y=b.get(key),r=x||y;
+      if(!jiSama(x,y))beda.push([kelas.get(r.rombelId)||r.rombelId,r.hari,r.jam,jiNama(x),jiNama(y)]);
+    }
+    box.querySelector('.scroll').innerHTML=beda.length?pmTabel(['Kelas','Hari','JP','Versi '+v.no,'Draf'],beda):'Sama dengan draf.';
+  });
+  const btn=out.querySelector('#evTerbit');
+  if(btn)btn.onclick=async()=>{
+    const tanggal=$('#evMulai').value, msg=$('#evMsg'), sesi=S.d;
+    if(!tanggal||tanggal<awal||tanggal>akhir){msg.textContent='Pilih tanggal dalam semester aktif.';return}
+    if(pending()||flushing){msg.textContent='Tunggu sinkronisasi draf selesai.';return}
+    if(!draft.length||jdBentrok().length||jadwalSemester().length!==draft.length){msg.textContent='Periksa draf kosong, bentrok atau JP di luar jam sekolah.';return}
+    const kurang=rombelTP().length*41-draft.length;
+    if(!confirm('Terbitkan '+draft.length+' JP mulai '+tglID(tanggal)+'? '+(kurang>0?kurang+' JP belum terisi. ':'')+'Perubahan memengaruhi presensi dan laporan sampai versi berikutnya.'))return;
+    btn.disabled=true;msg.textContent='Memeriksa jadwal…';
+    try{
+      const r=await api('terbitJadwal',{tp:tpAktif(),sem:semAktif(),no,mulai:tanggal,data:paketJadwal_(draft)});
+      if(!r.ok)throw Error(r.error);
+      if(sesi!==S.d)return;
+      S.d.versiJadwal=[...S.d.versiJadwal,...r.parts];
+      if(out.isConnected)render();
+      toast('Versi '+(no+1)+' sudah diterbitkan.');
+    }catch(e){msg.textContent=e.message;btn.disabled=false}
+  };
+}
+function evKalender(a,b){
+  const pekan=new Map(), hari=[], libur=[];
+  for(const d=new Date(a+'T00:00:00Z');d.toISOString().slice(0,10)<=b;d.setUTCDate(d.getUTCDate()+1)){
+    const t=d.toISOString().slice(0,10),h=hariDari(t);
+    if(!jpHari(h))continue;
+    const senin=pmMinggu(t)[0],l=hariLibur(t);
+    if(!pekan.has(senin))pekan.set(senin,{senin,n:0,jp:0,libur:[]});
+    const p=pekan.get(senin);
+    if(l){libur.push(t);p.libur.push(h+' · '+l.nama);continue}
+    hari.push(t);p.n++;p.jp+=jpHari(h);
+  }
+  const semua=[...pekan.values()];
+  return {hari,libur,jp:semua.reduce((n,p)=>n+p.jp,0),penuh:semua.filter(p=>p.n===5).length,
+    sebagian:semua.filter(p=>p.n>0&&p.n<5).length,rows:semua.map(p=>[p.senin,p.n,p.jp,p.libur.join(', ')||'—'])};
+}
+function evCapaian(hari,kelas){
+  const by=new Map(), ids=new Set(kelas.map(r=>r.id)), sekarang=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+  const waktu=new Date(Date.now()+7*3600000), menitKini=waktu.getUTCHours()*60+waktu.getUTCMinutes();
+  const akhir=new Map(hariAktif().map(h=>[h,new Map(baris_waktu(h).filter(w=>w.j).map(w=>[w.j,menit(w.w.split('–')[1])]))]));
+  function baris(rid,mid){
+    const key=rid+'|'+mid;
+    if(!by.has(key))by.set(key,{rid,mid,n:0,lewat:0,ok:0,ganti:0,tugas:0,kosong:0});
+    return by.get(key);
+  }
+  for(const x of tugasAktif())if(ids.has(x.rombelId))baris(x.rombelId,x.mapelId);
+  for(const t of hari){
+    for(const x of pmHari(t)){
+      if(!ids.has(x.rid))continue;
+      const r=baris(x.rid,x.mid);r.n++;
+      if(t>sekarang||t===sekarang&&akhir.get(hariDari(t)).get(x.jam)>menitKini)continue;
+      r.lewat++;
+      if(x.konfirmasi)r.ok++;
+      if(x.pengganti)r.ganti++;
+      if(x.status==='tugas')r.tugas++;
+      if(x.status==='kosong')r.kosong++;
+    }
+  }
+  return [...by.values()];
+}
+function evNilai(kelas,rapor){
+  const siswa=siswaAktif(), tugas=tugasAktif(), rincian=[];
+  const rows=kelas.map(r=>{
+    const murid=siswa.filter(s=>s.kelas===r.nama);
+    const mids=uniq(tugas.filter(x=>x.rombelId===r.id).map(x=>x.mapelId));
+    let penuh=0;
+    for(const mid of mids){
+      const {d}=nlGet(r.id,mid);
+      const n=murid.filter(s=>d.kol.every((_,i)=>{
+        const v=d.v[s.id]?.[i];
+        return v!=null&&String(v).trim()!==''&&Number.isFinite(+v)&&+v>=0&&+v<=100;
+      })).length;
+      if(murid.length&&n===murid.length)penuh++;
+      rincian.push([r.nama,mapelOf(mid).nama||mid,murid.length,n,murid.length-n]);
+    }
+    const rs=rapor?.find(x=>x.rid===r.id), sesuai=rs&&rs.jumlah===murid.length;
+    const status=!murid.length?'Tanpa siswa':!rs?'Belum diperiksa':!sesuai?'Muat ulang':!mids.length?'Cek tugas':rs.lengkap<murid.length?'Belum lengkap':!rs.tanggal?'Isi tanggal':'Siap ditinjau';
+    return [r.nama,murid.length,penuh+' / '+mids.length,sesuai?rs.lengkap:'—',status];
+  });
+  return {rows,rincian};
+}
+function evPanel(el){
+  if(!evBoleh())return;
+  if(['jadwal','pengganti','absenGuru','konfirmasiJP','kalender','nilai','siswa','tugas','versiJadwal'].map(k=>S.d[k]).some(x=>BELUM.has(x))){
+    el.textContent='Memuat data semester…';return;
+  }
+  const [awal,akhir]=kurRentang(), bulan=[awal,akhir,todayISO()].sort()[1].slice(0,7);
+  const kelas=rombelTP().slice().sort((a,b)=>sortKelas(a.nama,b.nama));
+  const tabs=[['versi','Riwayat jadwal'],['jp','Capaian JP'],['hari','Hari efektif'],['nilai','Kesiapan rapor'],['lap','Laporan bulanan']];
+  let tab='versi',rapor=null,gagal='',request=0;
+  el.innerHTML=`<section class="ev"><div class="chips">${tabs.map(([k,n])=>`<button class="chip" data-evtab="${k}">${n}</button>`).join('')}</div>
+    <div class="btns" id="evFilter">
+    <label class="f">Bulan<input id="evBulan" type="month" min="${awal.slice(0,7)}" max="${akhir.slice(0,7)}" value="${bulan}"></label>
+    <label class="f">Kelas<select id="evKelas">${optHtml([['','Semua kelas'],...kelas.map(r=>[r.id,r.nama])],'')}</select></label>
+    <label><input type="checkbox" id="evSem"> Seluruh semester</label></div>
+    <div id="evIsi"></div></section>`;
+  const out=$('#evIsi'),mo=$('#evBulan'),rid=$('#evKelas'),sem=$('#evSem');
+  async function muat(){
+    const seq=++request, sesi=S.d;
+    if(S.as){gagal='Pemeriksaan rapor memerlukan akun asli.';return}
+    try{
+      const res=await api('statusRaporKur',{tp:tpAktif(),sem:semAktif()});
+      if(!res.ok||!Array.isArray(res.rows))throw Error(res.error||'Perbarui server untuk rekap rapor.');
+      if(seq!==request||sesi!==S.d||!out.isConnected)return;
+      rapor=res.rows;
+    }catch(e){if(seq===request)gagal=e.message}
+    if(seq===request&&out.isConnected&&sesi===S.d)lihat();
+  }
+  function lihat(){
+    el.querySelectorAll('[data-evtab]').forEach(b=>b.classList.toggle('on',b.dataset.evtab===tab));
+    $('#evFilter').style.display=tab==='versi'?'none':'flex';
+    const semua=sem.checked&&tab!=='lap'&&tab!=='nilai',rap=tab==='nilai'||tab==='lap';
+    sem.parentElement.hidden=rap;mo.parentElement.hidden=tab==='nilai';mo.disabled=semua;
+    rid.parentElement.hidden=tab==='hari';
+    if(tab==='versi'){evRiwayat(out);return}
+    const a=semua?awal:mo.value+'-01';
+    if(tab!=='nilai'&&(!mo.value||a<awal||a>akhir)){out.textContent='Pilih bulan dalam semester aktif.';return}
+    const b=semua?akhir:tab==='nilai'?akhir:new Date(Date.UTC(+a.slice(0,4),+a.slice(5,7),0)).toISOString().slice(0,10);
+    const pilih=kelas.filter(r=>!rid.value||rid.value===r.id||tab==='hari');
+    const nama=new Map(pilih.map(r=>[r.id,r.nama]));
+    const kal=evKalender(tab==='nilai'?awal:a,b);
+    const data=['jp','lap'].includes(tab)?evCapaian(kal.hari,pilih):[];
+    const sum=(arr,key)=>arr.reduce((n,x)=>n+x[key],0);
+    const pct=(n,m)=>m?Math.round(100*n/m)+'%':'—';
+    const label=tabs.find(x=>x[0]===tab)[1];
+    const namaBulan=mo.value?new Date(mo.value+'-01T12:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric'}):'';
+    const judul=(tab==='lap'?'Laporan bulanan Wakasek Kurikulum':label)+' · '+(tab==='nilai'||semua?tpAktif()+' '+semAktif():namaBulan)+(rid.value&&tab!=='hari'?' · '+nama.get(rid.value):'');
+    const tabel=[], tambah=(n,h,r)=>tabel.push({n,h,r});
+    const catatan=[];
+    let angka=[];
+    if(tab==='hari'||tab==='lap'){
+      angka=[[kal.hari.length,'hari efektif'],[kal.penuh,'pekan penuh'],[kal.sebagian,'pekan sebagian'],[kal.jp,'JP per kelas']];
+      catatan.push('Senin–Jumat di luar libur nasional dan libur sekolah yang tercatat. Pekan penuh berisi lima hari efektif. Pekan sebagian berisi satu sampai empat hari dalam rentang pilihan.');
+    }
+    if(tab==='jp'||tab==='lap'){
+      const n=sum(data,'lewat'),ok=sum(data,'ok');
+      angka.push([sum(data,'n'),'JP dijadwalkan'],[n,'JP lewat'],[ok,'JP dikonfirmasi'],[pct(ok,n),'konfirmasi']);
+      catatan.push('Persentase memakai JP yang sudah berakhir (WIB). JP tanpa konfirmasi belum tentu kosong. '+(evVersi().length?'Jadwal mengikuti tanggal berlaku.':'Belum ada versi. Perhitungan menggunakan draf.'));
+      const h=['Terjadwal','Lewat','Konfirmasi','%','Pengganti','Hanya tugas','Tanpa tugas atau pengganti'];
+      const ringkas=arr=>[sum(arr,'n'),sum(arr,'lewat'),sum(arr,'ok'),pct(sum(arr,'ok'),sum(arr,'lewat')),sum(arr,'ganti'),sum(arr,'tugas'),sum(arr,'kosong')];
+      if(tab==='lap')tambah('Rekap kelas',['Kelas',...h],pilih.map(r=>[r.nama,...ringkas(data.filter(x=>x.rid===r.id))]));
+      if(tab==='jp')tambah('Per mapel',['Mapel',...h],uniq(data.map(x=>x.mid)).map(mid=>[mapelOf(mid).nama||mid,...ringkas(data.filter(x=>x.mid===mid))]));
+      tambah('Rincian JP',['Kelas','Mapel',...h],data.map(x=>[nama.get(x.rid),kodeMapel(x.mid),...ringkas([x])]).sort((x,y)=>sortKelas(x[0],y[0])));
+    }
+    if(tab==='hari'||tab==='lap')tambah('Hari efektif',['Senin pekan','Hari efektif','JP per kelas','Libur tercatat'],kal.rows);
+    if(rap){
+      const nilai=evNilai(pilih,rapor);
+      angka.push([rapor?nilai.rows.filter(r=>r[4]==='Siap ditinjau').length+' / '+pilih.length:'—','kelas siap ditinjau']);
+      catatan.push('Nilai dan rapor mencerminkan kondisi semester saat diperiksa. Buku nilai lengkap jika seluruh kolom terisi. Rapor diperiksa terpisah berdasarkan nilai, capaian mapel dan tanggal rapor tersimpan.');
+      tambah('Rapor semester',['Kelas','Siswa','Mapel lengkap','Rapor lengkap','Status'],nilai.rows);
+      if(tab==='nilai')tambah('Buku nilai',['Kelas','Mapel','Siswa','Lengkap','Belum lengkap'],nilai.rincian);
+    }
+    const info=angka.map(([v,l])=>v+' '+l).join(' · ');
+    out.innerHTML=`<h3>${esc(judul)}</h3><div class="pmAngka">${angka.map(([v,l])=>`<span><b>${v}</b> ${l}</span>`).join('')}</div>
+      ${catatan.map(n=>'<p class="small mut">'+esc(n)+'</p>').join('')}
+      ${rap&&!rapor?'<p role="status">'+esc(gagal||'Memeriksa rapor tersimpan…')+'</p>':''}
+      <div class="btns">${rap?'<button class="btn sm" id="evRefresh">Periksa ulang rapor</button>':''}
+      <button class="btn sm" id="evX">Unduh Excel</button>${tab==='lap'?'<button class="btn pri sm" id="evPrint">Cetak laporan F4</button>':''}</div>
+      ${tabel.map(({n,h,r},i)=>`<details class="evLog" ${i?'':'open'}><summary>${n} · ${r.length}</summary><div class="scroll">${r.length?pmTabel(h,r):'Belum ada data.'}</div></details>`).join('')}`;
+    if(rap){
+      $('#evRefresh').onclick=()=>{rapor=null;gagal='';lihat()};
+      if(!rapor){
+        $('#evX').disabled=true;if($('#evPrint'))$('#evPrint').disabled=true;
+        if(!gagal){if(S.as)out.querySelector('[role=status]').textContent='Periksa rapor dengan akun asli.';else muat()}
+      }
+    }
+    const excel=()=>{
+      const wb=XLSX.utils.book_new();
+      for(const {n,h,r} of tabel){
+        const ws=XLSX.utils.aoa_to_sheet([[judul],[info],h,...r,...catatan.map(v=>[v])]);
+        ws['!cols']=h.map((v,i)=>({wch:Math.min(48,Math.max(15,v.length+3,...r.map(row=>String(row[i]).length+2)))}));
+        XLSX.utils.book_append_sheet(wb,ws,n);
+      }
+      saveFile(judul.replaceAll('/','-')+'.xlsx',xlsxBlob(wb));
+    };
+    $('#evX').onclick=excel;
+    if(tab==='lap')$('#evPrint').onclick=()=>{
+      const pages=[];
+      for(const {n,h,r} of tabel.filter(x=>x.n!=='Rincian JP')){
+        for(let i=0;i<r.length;i+=12)pages.push(halaman(kopImg()+'<h3>'+esc(judul)+'</h3><p>Untuk Kepala Sekolah · '+esc(n)+' · Halaman '+(pages.length+1)+'</p><p>'+esc(info)+'</p>'+pmTabel(h,r.slice(i,i+12))+'<p style="font-size:9pt">'+esc(catatan[n==='Hari efektif'?0:n==='Rapor semester'?2:1])+'</p>',true));
+      }
+      pratinjau(judul,pages,{xlsx:excel});
+    };
+  }
+  el.querySelectorAll('[data-evtab]').forEach(btn=>btn.onclick=()=>{tab=btn.dataset.evtab;lihat()});
+  mo.onchange=rid.onchange=sem.onchange=lihat;lihat();
 }
 /* ===== PEMELIHARAAN: kenaikan kelas & TP baru, arsip, backup, keamanan ===== */
 const tpBerikut = tp => { const m = String(tp).match(/(\d{4})\D+(\d{4})/); return m ? `${+m[1] + 1}/${+m[2] + 1}` : tp; };

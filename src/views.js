@@ -175,7 +175,7 @@ const anggotaTP = (tp = tpAktif()) => live('anggota').filter(a => a.tp === tp);
 const siswaAktif = () => live('siswa').filter(s => (s.status || 'Aktif') === 'Aktif');
 function berandaHariIni() {
   if (!S.d || !('presensi' in S.d)) return '';
-  const t = todayISO(), h = hariDari(t), libur = hariLibur(t), piketSaya = !libur && petugasPiket(h).includes(S.id), ajar = libur ? [] : jadwalAktif().filter(x => x.guruId === S.id && x.hari === h).sort((a, b) => a.jam - b.jam), ganti = libur ? [] : pgHari(t).filter(x => x.penggantiId === S.id);
+  const t = todayISO(), h = hariDari(t), libur = hariLibur(t), piketSaya = !libur && petugasPiket(h).includes(S.id), ajar = libur ? [] : jadwalPada(t).filter(x => x.guruId === S.id && x.hari === h).sort((a, b) => a.jam - b.jam), ganti = libur ? [] : pgHari(t).filter(x => x.penggantiId === S.id);
   const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), P = presHari(t), G = agHari(t), lihatSemua = isAdmin() || has('Kepala Sekolah', 'Kurikulum', 'Kesiswaan');
   const bag = [];
   if (piketSaya) bag.push(`<div class="note warn">Hari ini Bapak/Ibu bertugas <b>piket</b>. <a href="#piket">Buka Dasbor Guru Piket</a> untuk mencatat kehadiran siswa dan guru.</div>`);

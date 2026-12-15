@@ -59,6 +59,7 @@ const TABLES = {
   tu:        ['id', 'urut', 'nama', 'nip', 'jabatan', 'tugas', 'fungsi', 'ket', 'hapus'],
   pk:        ['id', 'tp', 'sem', 'guruId', 'skor', 'hapus'],
   jadwal:    ['id', 'tp', 'sem', 'hari', 'jam', 'rombelId', 'guruId', 'mapelId', 'hapus'],
+  versiJadwal: ['id','tp','sem','no','mulai','urut','jumlah','data','pada','oleh'],
   skenario:  ['id', 'sid', 'tp', 'sem', 'nama', 'ket', 'urut', 'data', 'hapus'],
   perangkat: ['id', 'tp', 'sem', 'guruId', 'items', 'catatan', 'hapus'],
   tatib:     ['id', 'tp', 'tanggal', 'jam', 'siswaId', 'kelas', 'jenis', 'poin', 'ket', 'pencatat', 'status', 'verifikator', 'hapus'],
@@ -328,6 +329,12 @@ function handle_(p) {
         if(!ksBagiTulis_(siapa))throw Error('Hanya pengelola Kesiswaan/Kurikulum');
         const row=withLock_(()=>{const x=ksMplsValidasi_(p.row||{});upsert_('ksMpls',[x],siapa.nama);return x;});catat_(siapa.nama,'administrasi MPLS',row.id);return out_({ok:true,row});
       }
+      case 'terbitJadwal':
+        if(!admin&&!punya('Kurikulum'))throw Error('Hanya Kurikulum atau Admin dapat menerbitkan jadwal.');
+        return out_(withLock_(()=>terbitJadwal_(p,siapa)));
+      case 'statusRaporKur':
+        if(!admin&&!punya('Kurikulum')&&!punya('Kepala Sekolah'))throw Error('Akses rekap terbatas.');
+        return out_(statusRaporKur_(p));
       case 'pantauJP': {
         if (!['Kurikulum','Kepala Sekolah','Admin Sistem'].some(punya)) throw Error('Pantauan kelas terbatas untuk pimpinan dan kurikulum.');
         const tanggal=Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd');
@@ -748,6 +755,7 @@ function ambil_(siapa, pilih) {
     tu: function () { return baca_('tu'); },
     pk: function () { return baca_('pk'); },
     jadwal: function () { return baca_('jadwal'); },
+    versiJadwal: function () { const {tp,sem}=lwTindakPeriode_();return baca_('versiJadwal').filter(x=>x.tp===tp&&x.sem===sem); },
     skenario: function () { return punya('Admin Sistem') || punya('Kurikulum') || punya('Kepala Sekolah') ? baca_('skenario') : []; },
     perangkat: function () { return baca_('perangkat').filter(x=>punya('Admin Sistem')||punya('Kurikulum')||punya('Kepala Sekolah')||x.guruId===siapa.id); },
     tatib: function () { return baca_('tatib'); },
@@ -801,7 +809,7 @@ function ambil_(siapa, pilih) {
   return d;
 }
 var daftarAmbil_ = [];
-const INTI_ = ['config', 'users', 'profil', 'rombel', 'anggota', 'mapel', 'tugas', 'kalender', 'siswa', 'pengajuan'];
+const INTI_ = ['versiJadwal','config', 'users', 'profil', 'rombel', 'anggota', 'mapel', 'tugas', 'kalender', 'siswa', 'pengajuan'];
 
 /* ===== Tata Usaha: subbidang, validasi, gaji ===== */
 const SUB_TU = ['kepegawaian', 'kesiswaan', 'dapodik', 'bos', 'bop', 'persuratan'];
@@ -2015,7 +2023,7 @@ function simpanJP_(p,s) {
   if(liburRI_(t)||aktif('kalender').some(k=>k.jenis==='Libur'&&k.mulai<=t&&(k.selesai||k.mulai)>=t)) throw Error('Hari libur.');
   const r=aktif('rombel').find(x=>x.tp===tp&&x.id===rid);
   if(!r||!r.nama||!Array.isArray(p.jam)||!p.jam.length||p.jam.length>30) throw Error('Kelas atau jam tidak valid.');
-  const jadwal=aktif('jadwal').filter(x=>x.tp===tp&&x.sem===sem&&x.hari===hari&&x.rombelId===rid);
+  const jadwal=jadwalTanggal_(t,tp,sem).filter(x=>x.hari===hari&&x.rombelId===rid);
   const pg=aktif('pengganti').filter(x=>x.tanggal===t&&x.rombelId===rid);
   const absenGuru=new Set(aktif('absenGuru').filter(x=>x.tanggal===t).map(x=>x.guruId));
   const lama=new Map(aktif('konfirmasiJP').map(x=>[x.id,x]));
@@ -2070,7 +2078,7 @@ function validasiPenggantiKur_(rows){
   const aktif=t=>baca_(t).filter(r=>r.hapus!=='1');
   const guru=new Set(aktif('users').filter(g=>g.aktif!=='0'&&(g.jenis||'Guru')==='Guru').map(g=>g.id));
   const absen=new Set(aktif('absenGuru').map(a=>a.tanggal+'|'+a.guruId));
-  const jadwal=aktif('jadwal').filter(x=>x.tp===tp&&x.sem===sem&&x.mapelId);
+  const perTanggal=new Map();
   const ids=new Set(rows.map(x=>x.id));
   if(ids.size!==rows.length)throw Error('Penugasan ganda dalam satu permintaan.');
   const kunci=x=>[x.tanggal,+x.jam,x.penggantiId].join('|');
@@ -2078,7 +2086,8 @@ function validasiPenggantiKur_(rows){
   for(const x of baru){
     const hari=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(x.tanggal+'T00:00:00Z').getUTCDay()];
     if(!jpSah_(hari,x.jam))throw Error('JP di luar jadwal sekolah.');
-    const slot=jadwal.filter(a=>a.hari===hari&&+a.jam===+x.jam);
+    if(!perTanggal.has(x.tanggal))perTanggal.set(x.tanggal,jadwalTanggal_(x.tanggal,tp,sem));
+    const slot=perTanggal.get(x.tanggal).filter(a=>a.hari===hari&&+a.jam===+x.jam);
     if(x.id!==[x.tanggal,x.rombelId,+x.jam].join('|')||!slot.some(a=>a.rombelId===x.rombelId&&a.guruId===x.guruId&&a.mapelId===x.mapelId))
       throw Error('Jadwal kelas berubah. Periksa kembali penugasan.');
     if(!guru.has(x.penggantiId)||absen.has(x.tanggal+'|'+x.penggantiId)||slot.some(a=>a.guruId===x.penggantiId)||tugas.has(kunci(x)))
@@ -2087,7 +2096,71 @@ function validasiPenggantiKur_(rows){
   }
 }
 
+function jadwalTanggal_(t,tp,sem){
+  return pilihVersi_(baca_('versiJadwal'),tp,sem,t)||baca_('jadwal').filter(x=>x.hapus!=='1'&&x.tp===tp&&x.sem===sem&&x.mapelId);
+}
+function terbitJadwal_(p,s){
+  const {tp,sem}=lwTindakPeriode_(), y=Number(tp.slice(0,4)), genap=/genap|^2$/i.test(sem);
+  const awal=genap?(y+1)+'-01-01':y+'-07-01', akhir=genap?(y+1)+'-06-30':y+'-12-31';
+  if(!tp||!sem||tp!==p.tp||sem!==p.sem||!tanggalSah_(p.mulai)||p.mulai<awal||p.mulai>akhir)throw Error('Periksa semester dan tanggal mulai.');
+  const arsip=baca_('versiJadwal').filter(x=>x.tp===tp&&x.sem===sem);
+  const no=arsip.reduce((m,x)=>Math.max(m,+x.no),0);
+  if(no!==p.no)throw Error('Ada revisi baru. Muat ulang jadwal.');
+  if(!no&&p.mulai!==awal)throw Error('Tetapkan versi awal dari awal semester.');
+  const rows=baca_('jadwal').filter(x=>x.tp===tp&&x.sem===sem&&x.hapus!=='1'&&x.mapelId);
+  const kelas=new Set(), guru=new Set();
+  for(const r of rows){
+    const k=[r.hari,r.jam].join('|');
+    if(!r.guruId||!r.rombelId||!jpSah_(r.hari,r.jam)||kelas.has(r.rombelId+'|'+k)||guru.has(r.guruId+'|'+k))throw Error('Periksa JP, kelas atau guru yang bentrok.');
+    kelas.add(r.rombelId+'|'+k);guru.add(r.guruId+'|'+k);
+  }
+  const data=paketJadwal_(rows);
+  if(!rows.length||p.data!==data)throw Error('Draf kosong atau berubah. Muat ulang sebelum menerbitkan.');
+  const parts=[], pada=waktu_();
+  for(let i=0;i<rows.length;i+=100){
+    const isi=paketJadwal_(rows.slice(i,i+100));
+    if(isi.length>45000)throw Error('Data jadwal terlalu panjang.');
+    parts.push({id:[tp,sem,no+1,i].join('|'),tp,sem,no:String(no+1),mulai:p.mulai,urut:String(i),jumlah:String(rows.length),data:isi,pada,oleh:s.nama});
+  }
+  upsert_('versiJadwal',parts,s.nama);
+  return {ok:true,parts};
+}
+// Hanya ringkasan per rombel, tanpa nilai atau identitas per siswa.
+function statusRaporKur_(p){
+  const {tp,sem}=lwTindakPeriode_();
+  if(!tp||!sem||tp!==p.tp||sem!==p.sem)throw Error('Semester berubah. Muat ulang data.');
+  const aktif=t=>baca_(t).filter(r=>r.hapus!=='1');
+  const siswa=aktif('siswa').filter(s=>(s.status||'Aktif')==='Aktif');
+  const tugas=aktif('tugas').filter(x=>x.tp===tp&&x.sem===sem);
+  const nama=new Map(aktif('mapel').map(x=>[x.id,x.nama]));
+  const arsip=new Map(aktif('raporSemester').filter(x=>x.tp===tp&&x.sem===sem).map(x=>[x.rombelId+'|'+(x.siswaId||''),x.data]));
+  const baca=k=>{try{return JSON.parse(arsip.get(k)||'{}')||{}}catch(e){return {}}};
+  const norm=v=>String(v||'').trim().toLowerCase();
+  return {ok:true,rows:aktif('rombel').filter(x=>x.tp===tp).map(r=>{
+    const ids=siswa.filter(s=>s.kelas===r.nama), key=r.id+'|';
+    const wajib=tugas.filter(x=>x.rombelId===r.id).map(x=>norm(nama.get(x.mapelId)));
+    let lengkap=0;
+    for(const s of ids){
+      const m=baca(key+s.id).mapel;
+      if(Array.isArray(m)&&m.length&&wajib.every(n=>n&&m.some(x=>norm(x.nama)===n))&&
+        m.every(x=>norm(x.nama)&&norm(x.capaian)&&/^\d{1,3}(\.\d{1,2})?$/.test(String(x.nilai))&&+x.nilai<=100))lengkap++;
+    }
+    return {rid:r.id,jumlah:ids.length,lengkap,tanggal:baca(key).tanggal||''};
+  })};
+}
+
 // BEGIN KALENDER RI
+function paketJadwal_(rows){
+  return JSON.stringify(rows.map(x=>[x.hari,String(x.jam),x.rombelId,x.mapelId,x.guruId]).sort((a,b)=>JSON.stringify(a)<JSON.stringify(b)?-1:JSON.stringify(a)>JSON.stringify(b)?1:0));
+}
+function pilihVersi_(arsip,tp,sem,t){
+  const list=arsip.filter(x=>x.tp===tp&&x.sem===sem&&x.mulai<=t).sort((a,b)=>b.mulai.localeCompare(a.mulai)||b.no-a.no||a.urut-b.urut);
+  if(!list.length)return null;
+  const top=list[0], rows=list.filter(x=>x.no===top.no).flatMap(x=>JSON.parse(x.data));
+  if(rows.length!==+top.jumlah)throw Error('Arsip jadwal tidak lengkap. Periksa versi '+top.no);
+  return rows.map(([hari,jam,rombelId,mapelId,guruId])=>({tp,sem,hari,jam,rombelId,mapelId,guruId}));
+}
+
 // Disertakan juga oleh build.sh. Sumber SKB Kemenko PMK ditautkan di kalender.
 function hariNasional_(tahun) {
   const tetap = {'01-01':'Tahun Baru Masehi','05-01':'Hari Buruh Internasional','06-01':'Hari Lahir Pancasila','08-17':'Hari Kemerdekaan RI','12-25':'Natal'};

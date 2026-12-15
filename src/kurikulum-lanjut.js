@@ -8,7 +8,7 @@ function kurKandidat(t,x){
   const jumlah=new Map(), [awal,akhir]=kurRentang();
   const blokir=new Set(agHari(t).map(a=>a.guruId));
   blokir.add(x.guruId);
-  for(const a of jadwalAktif()){
+  for(const a of jadwalPada(t)){
     if(a.mapelId===x.mapelId)sama.add(a.guruId);
     if(a.hari===hariDari(t)&&+a.jam===+x.jam)blokir.add(a.guruId);
   }
@@ -137,7 +137,7 @@ function kurLaporan(el){
   if(ready.some(x=>!x||BELUM.has(x))){el.textContent='Menunggu data kurikulum. Pastikan versi server sudah sesuai.';return}
   const tanggal=(id,label,v)=>`<label class="f">${label}<input type="date" id="${id}" min="${awal}" max="${akhir}" value="${v}"></label>`;
   el.innerHTML=`<div class="btns">${tanggal('kuMulai','Dari',sampai.slice(0,8)+'01')}${tanggal('kuAkhir','Sampai',sampai)}</div>
-    <p class="small mut">JP terjadwal dihitung dari jadwal aktif tanpa hari libur. Konfirmasi mencakup jam pengganti. Perangkat dan supervisi mengikuti semester aktif. Jadwal lama yang sudah diubah tidak diarsipkan.</p><div id="kuHasil"></div>`;
+    <p class="small mut">JP terjadwal dihitung dari jadwal aktif tanpa hari libur. Konfirmasi mencakup jam pengganti. Perangkat dan supervisi mengikuti semester aktif. Tanggal tanpa versi menggunakan jadwal kerja.</p><div id="kuHasil"></div>`;
   function hitung(){
     const a=$('#kuMulai').value,b=$('#kuAkhir').value,out=$('#kuHasil');
     if(!a||!b||a<awal||a>b||b>akhir){out.textContent='Pilih rentang tanggal dalam semester aktif.';return}
@@ -145,11 +145,11 @@ function kurLaporan(el){
     const jumlah=new Map();
     for(let d=new Date(a+'T00:00:00Z');d.toISOString().slice(0,10)<=b;d.setUTCDate(d.getUTCDate()+1)){
       const iso=d.toISOString().slice(0,10), h=hariDari(iso);
-      if(!hariLibur(iso))jumlah.set(h,(jumlah.get(h)||0)+1);
+      if(!hariLibur(iso))for(const x of jadwalPada(iso))if(x.hari===h)jumlah.set(x.guruId,(jumlah.get(x.guruId)||0)+1);
     }
     const guru=guruList(), by=new Map(guru.map(g=>[g.id,[g.nama,0,0,0,0]]));
     const tambah=(g,i,n=1)=>{if(by.has(g))by.get(g)[i]+=n};
-    for(const j of jadwalAktif())tambah(j.guruId,1,jumlah.get(j.hari)||0);
+    for(const [id,n] of jumlah)tambah(id,1,n);
     const pg=new Map(live('pengganti').filter(x=>rentang(x)&&x.penggantiId).map(x=>[x.id,x]));
     for(const x of pg.values())tambah(x.penggantiId,3);
     for(const x of live('konfirmasiJP').filter(rentang)){

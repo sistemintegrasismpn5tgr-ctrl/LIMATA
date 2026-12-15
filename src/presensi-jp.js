@@ -12,7 +12,7 @@ function jpSlots(t) {
   const h=hariDari(t);
   if(hariLibur(t)) return [];
   const ab=new Set(agHari(t).map(x=>x.guruId)), pg=pgHari(t);
-  const jadwal=jadwalAktif().filter(x=>x.hari===h);
+  const jadwal=jadwalPada(t).filter(x=>x.hari===h);
   const sibuk=new Set(jadwal.map(x=>x.guruId+'|'+x.jam));
   const aktif=new Set(guruList().map(g=>g.id)), hitung=new Map();
   for(const p of pg)if(p.penggantiId){
@@ -131,7 +131,7 @@ function jpDashboard(el,t=todayISO(),jam=0,filter='Semua',tingkat=''){
   el.innerHTML=`<div class="jp-dash">
     <div class="btns"><h2>Dashboard Kurikulum</h2><input type="date" aria-label="Tanggal pantauan" value="${esc(t)}">
     ${jam?`<select aria-label="Jam pelajaran">${optHtml(pilihan.map(j=>[String(j),'Jam '+j+' · '+(W.find(a=>a.j===j)?.w||'')]),String(jam))}</select>`:''}
-    <button class="btn sm" data-today>Hari ini</button>${boleh('jadwal')?'<a class="btn sm" href="#jadwal" data-kur-report>Laporan Kurikulum</a>':''}</div>
+    ${evBoleh()&&boleh('jadwal')?'<a class="btn sm" href="#jadwal" data-ev>Evaluasi semester</a>':''}<button class="btn sm" data-today>Hari ini</button>${boleh('jadwal')?'<a class="btn sm" href="#jadwal" data-kur-report>Laporan Kurikulum</a>':''}</div>
     ${hariIni&&!S.as?`<div class="jp-sync"><span role="status" data-jp-info></span><button class="btn sm" data-jp-refresh>Perbarui</button></div>`:''}
     <div class="jp-grid"><section class="jp-banner"><b>${esc(h)} · ${jam?'Jam ke-'+jam:'Jadwal kelas'}</b>
       <h2>${title}</h2><p>${list.length?ok+' dari '+list.length+' kelas terjadwal sudah dikonfirmasi.':'Tidak ada konfirmasi yang diperlukan.'}</p>
@@ -157,6 +157,7 @@ function jpDashboard(el,t=todayISO(),jam=0,filter='Semua',tingkat=''){
   const pilihanJam=otomatis?0:jam;
   if(q('[data-jp-info]'))jpAwasi(el,t,pilihanJam,jam,filter,tingkat);
   q('input').onchange=e=>jpDashboard(el,e.target.value||todayISO());
+  if(q('[data-ev]'))q('[data-ev]').onclick=()=>LS.set('jdTab','evaluasi');
   if(q('[data-kur-report]'))q('[data-kur-report]').onclick=()=>LS.set('jdTab','laporan');
   q('[data-today]').onclick=()=>jpDashboard(el);
   if(jam)q('select[aria-label="Jam pelajaran"]').onchange=e=>jpDashboard(el,t,+e.target.value);

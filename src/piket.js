@@ -69,7 +69,7 @@ function pkSiswa(el, t, w) {
   el.querySelectorAll('[data-pk]').forEach(i => i.onchange = () => { simpan(i.dataset.pk, { ket: i.value.trim() }, 'ubah keterangan'); toast('Tersimpan', true); });
 }
 /* slot mengajar guru pada tanggal itu, dari jadwal pelajaran */
-function slotGuru(gid, t) { if (hariLibur(t)) return []; const h = hariDari(t), W = baris_waktu(h); return jadwalAktif().filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }
+function slotGuru(gid, t) { if (hariLibur(t)) return []; const h = hariDari(t), W = baris_waktu(h); return jadwalPada(t).filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }
 // Penugasan harian tidak mengubah jadwal induk.
 function pkRencana(t,gid,ringkas=false){
   const grup=[], pg=new Map(pgHari(t).map(p=>[p.id,p]));

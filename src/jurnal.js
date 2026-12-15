@@ -12,10 +12,10 @@ VIEWS.jurnal = el => {
 const jrId = (t, rid, jam) => `${t}|${rid}|${jam}`;
 function jrIsi(el) {
   const t = jrTgl(), h = hariDari(t), adm = isAdmin() || has('Kurikulum');
-  const gs = adm ? uniq(jadwalAktif().map(x => x.guruId)).map(id => (S.d.users || []).find(u => u.id === id)).filter(Boolean).sort(urutNama) : [];
+  const gs = adm ? uniq(jadwalPada(t).map(x => x.guruId)).map(id => (S.d.users || []).find(u => u.id === id)).filter(Boolean).sort(urutNama) : [];
   const gid = adm ? (LS.get('jrG', '') || S.id) : S.id, rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), W = baris_waktu(h);
   /* jadwal sendiri + jam saat menjadi guru pengganti */
-  const sl = hariLibur(t) ? [] : jadwalAktif().filter(x => x.guruId === gid && x.hari === h).map(x => ({ rid: x.rombelId, mid: x.mapelId, jam: x.jam, ganti: false }))
+  const sl = hariLibur(t) ? [] : jadwalPada(t).filter(x => x.guruId === gid && x.hari === h).map(x => ({ rid: x.rombelId, mid: x.mapelId, jam: x.jam, ganti: false }))
     .concat(('pengganti' in S.d ? pgHari(t) : []).filter(x => x.penggantiId === gid).map(x => ({ rid: x.rombelId, mid: x.mapelId, jam: x.jam, ganti: true, asal: x.guruId })))
     .sort((a, b) => a.jam - b.jam);
   let cur = LS.get('jrS', ''); if (!sl.some(x => x.rid + '|' + x.jam === cur)) cur = sl[0] ? sl[0].rid + '|' + sl[0].jam : '';
@@ -61,7 +61,7 @@ function jrRiwayat(el) {
 }
 function jrPantau(el) {
   if('konfirmasiJP' in S.d)return jpDashboard(el);
-  const t = jrTgl(), h = hariDari(t), J = hariLibur(t) ? [] : jadwalAktif().filter(x => x.hari === h), isi = new Set(live('jurnal').filter(j => j.tanggal === t).map(j => j.rombelId + '|' + j.jam)), by = {};
+  const t = jrTgl(), h = hariDari(t), J = hariLibur(t) ? [] : jadwalPada(t).filter(x => x.hari === h), isi = new Set(live('jurnal').filter(j => j.tanggal === t).map(j => j.rombelId + '|' + j.jam)), by = {};
   J.forEach(x => { const o = by[x.guruId] = by[x.guruId] || { n: 0, isi: 0 }; o.n++; if (isi.has(x.rombelId + '|' + x.jam)) o.isi++; });
   const R = Object.entries(by).sort((a, b) => (a[1].isi / a[1].n) - (b[1].isi / b[1].n));
   el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Tanggal<input type="date" id="jpD" value="${t}"></label><span class="small" style="align-self:end">${esc(h)} · ${J.length} jam terjadwal · ${[...isi].length} jurnal terisi</span></div>

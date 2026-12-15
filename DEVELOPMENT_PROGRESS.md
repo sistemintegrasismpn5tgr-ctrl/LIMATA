@@ -2,6 +2,15 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Tahap 21–25 — Evaluasi semester
+- Cabang tahap-21-25-kurikulum dari 4d147d0. Perubahan lokal dan GitHub, belum ke main atau sekolah. Perlu pembaruan Code.gs dan index.html bersama. Tidak menerbitkan data sekolah. Akses melalui Dashboard Kurikulum → Evaluasi semester atau Jadwal Pelajaran → Evaluasi semester. Tahap berikut yang diusulkan adalah 26, penyempurnaan dashboard Wakasek Kurikulum.
+- 21. Riwayat jadwal. Kurikulum atau Admin menetapkan versi awal dari draf yang sudah disinkronkan sebelum menyunting revisi. Versi awal berlaku dari awal semester, sehingga tidak dapat memulihkan perubahan sebelumnya. Revisi berlaku pada tanggal pilihan hingga tanggal revisi berikutnya. Pada tanggal sama, nomor versi terbesar berlaku. Riwayat tersimpan di tabel versiJadwal, dibentuk otomatis oleh server. Sebelum versi pertama aplikasi menggunakan jadwal kerja. Editor dan cetak pengelola tetap menampilkan draf, pengguna baca saja melihat versi berlaku. Piket, jurnal, konfirmasi dan pantauan memakai tanggal kegiatan. Muat ulang perangkat lain setelah menerbitkan revisi.
+- 22. Capaian JP per mapel dan kelas. Persentase konfirmasi atas JP yang sudah selesai dalam WIB, termasuk pengganti yang sah. Tidak menyimpulkan kehadiran fisik dari konfirmasi.
+- 23. Hari efektif per bulan atau semester. Senin–Jumat dikurangi libur nasional dan libur sekolah yang ditandai di kalender. Pekan penuh berisi 5 hari efektif, sebagian 1–4 hari. Periksa tanggal libur sekolah agar jumlah sesuai kalender sekolah.
+- 24. Buku nilai lengkap bila seluruh kolom siswa terisi 0–100. Server mengembalikan agregat rapor per kelas. Siap ditinjau bila semua siswa aktif memiliki nilai dan capaian mapel termasuk yang diwajibkan pembagian tugas dan tanggal rapor terisi. Pemeriksaan ini tidak menggantikan persetujuan rapor. Data nilai dan rapor mencerminkan kondisi terkini semester, bukan arsip bulanan.
+- 25. Laporan Wakasek untuk Kepala Sekolah, Excel empat lembar dan rekap cetak F4 mendatar. Menggunakan data aplikasi tanpa tambahan isian guru. Pratinjau fiktif docs/evaluasi-*.png.
+- Uji lokal node tests/evaluasi.cjs, EV_PREVIEW=1 python tests/evaluasi.py dan python tests/integrasi.py. Dua versi 1.230 JP, 30 rombel, 960 siswa fiktif, hak akses, tanggal efektif, kalender, rapor, simulasi cetak Chromium serta dua akun emulator. Akun sekolah dan printer fisik belum diuji.
+
 ## Acuan sekolah — 30 rombel
 - Pengguna mengonfirmasi 10 rombel per tingkat VII, VIII dan IX. Gunakan 7A–7J, 8A–8J dan 9A–9J sebagai contoh. Angka 24 kelas di catatan uji lama sudah digantikan. Nama dan jumlah pada aplikasi tetap mengikuti data rombel tahun pelajaran aktif.
 - Cabang revisi-30-rombel dari 402a955. Simulasi jadwal lengkap 270 JP kelas per hari Senin–Kamis dan 150 pada Jumat, total 1.230 seminggu tanpa libur. Contoh rekap dengan Rabu libur berjumlah 960 JP. Data uji siswa dan guru bersifat fiktif.
@@ -11,7 +20,7 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Cabang tahap-17-20-pantauan dari 2940c9f, belum ke main atau produksi. Tahap 17 mengikuti usulan terakhir. Urutan 18–20 dipilih sebagai kelanjutan pemantauan, belum ada spesifikasi terpisah dari sekolah.
 - 17. Dashboard Kurikulum → Pemantauan pembelajaran → Sehari penuh. Matriks kelas horizontal dan JP vertikal, mengikuti kalender sekolah, 9/5 JP. Menunggu konfirmasi tidak berarti kelas kosong. Tidak ada input baru bagi guru.
 - 18. Tindak lanjut per tanggal dan kelas, termasuk tugas tanpa guru, bentrok dan pengganti berhalangan. Tautan ke Piket membawa tanggal pilihan. Filter kelas dan tab dipertahankan saat status diperbarui.
-- 19. Rekap mingguan Senin–Jumat per hari dan kelas, dibatasi semester aktif. Jadwal aktif menjadi acuan termasuk untuk tanggal lampau dan mendatang. Tidak menyimpan arsip jadwal historis. Kolom konfirmasi mencakup guru pengganti.
+- 19. Rekap mingguan Senin–Jumat per hari dan kelas, dibatasi semester aktif. Mulai tahap 21, pantauan memakai versi yang berlaku pada tanggal pilihan bila sudah diterbitkan. Kolom konfirmasi mencakup guru pengganti.
 - 20. Unduh Excel berisi Kelas, Harian, Rincian. Cetak rekap per kelas pada F4 mendatar sesuai filter. Data fiktif di docs/pantauan-*.png.
 - Sumber src/pantauan.js dan src/presensi-jp.js. Uji lokal sh build.sh, PM_PREVIEW=1 python tests/pantauan.py, python tests/presensi.py, python tests/kurikulum.py, node tests/peran.cjs dan node tests/regression.cjs. Akun sekolah serta printer fisik belum diuji.
 
