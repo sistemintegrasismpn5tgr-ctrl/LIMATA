@@ -2,6 +2,12 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Tahap 15 — Pemerataan jam mengajar guru
+- Cabang tahap-15-pemerataan dari 07821b2, belum diterapkan ke sekolah. Menu Jadwal Pelajaran → Pemerataan JP bagi Admin, Kurikulum dan Kepala Sekolah. Pratinjau data fiktif di docs/pemerataan-1440.png dan docs/pemerataan-390.png.
+- src/pemerataan.js menghitung kekurangan dan kelebihan terpisah per tugas kelas/mapel semester aktif. Batas mingguan memakai pengaturan Susun otomatis. JP bentrok dihitung sekali untuk sebaran waktu, masing-masing penugasan tetap dihitung untuk target. Sela hanya di antara JP pertama dan terakhir setiap hari.
+- Saran satu kali pindah/tukar dalam satu kelas mempertimbangkan bentrok, batas harian mapel tujuan, sebaran dan sela kedua guru. Tidak mengoptimalkan seluruh jadwal sekaligus. Tinjau ketersediaan guru dan kebutuhan blok pelajaran secara manual. Tidak ada perubahan otomatis atau perubahan server.
+- Uji lokal melalui sh build.sh, node tests/regression.cjs, python tests/kurikulum.py dan RATA_PREVIEW=1 python tests/induk.py. Belum diuji dengan akun produksi.
+
 ## Acuan tetap jadwal sekolah • tahap 14
 Gunakan PDF 7A SMP Negeri 5 Tangerang untuk semua kelas, termasuk contoh fiktif, pratinjau, impor, ekspor dan cetak. Aturan ini menggantikan pembagian lama. Ubah hanya atas permintaan eksplisit pengguna. Kelas ke samping dan jam ke bawah pada jadwal induk.
 - Senin–Kamis masing-masing 9 JP, Jumat 5 JP. Total 41 JP per kelas per minggu, 35 menit per JP. Sabtu dan Minggu libur.
@@ -10,7 +16,7 @@ Gunakan PDF 7A SMP Negeri 5 Tangerang untuk semua kelas, termasuk contoh fiktif,
 - Senin–Kamis MBG 09.50–10.20, JP 4–6 pukul 10.20–12.05, Ishoma 12.05–12.40, JP 7–9 pukul 12.40–14.25.
 - Jumat MBG 09.50–10.15, JP 4–5 pukul 10.15–11.25.
 - Gunakan baris_waktu di src/jadwal.js dan jumlahJP_ serta jpSah_ di Code.gs. Server memvalidasi jadwal, konfirmasi JP dan guru pengganti. Periksa contoh Senin dan Jumat di docs/induk-laptop.png dan docs/induk-jumat.png.
-- Tahap 14 selesai diuji lokal di cabang tahap-14-jadwal-induk. Belum diterapkan ke sekolah. Berikutnya tahap 15, pemerataan jam mengajar guru.
+- Tahap 14 selesai diuji lokal di cabang tahap-14-jadwal-induk. Belum diterapkan ke sekolah.
 
 ## Cara kerja repo
 - Sumber di `src/*.js` + `src/head.html`, digabung `sh build.sh` → `index.html` (CI menolak bila tidak sinkron).

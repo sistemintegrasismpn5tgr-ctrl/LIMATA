@@ -29,6 +29,20 @@ window.indukUji=()=>{
  S.d.jadwal.find(x=>x.rombelId==='r2'&&x.jam==='4').guruId='g3';
  api=async()=>({ok:true});window.jiRows=()=>jadwalAktif();
  window.cekRole=()=>{S.peran=['Kepala Sekolah'];jdInduk($('#jdB'),false)};
+ window.rataUji=()=>{
+   const lama=S.d;
+   const base={tp,sem,hari:'Senin',rombelId:'r0',guruId:'g0',mapelId:'m0'};
+   const baris=(jam,ubah={})=>({...base,jam:String(jam),...ubah});
+   const jadwal=[baris(1),baris(3),baris(4,{mapelId:'m1'}),baris(6,{hari:'Jumat'}),baris(2,{guruId:'g1'}),baris(1,{guruId:'g2',rombelId:'r2'}),baris(1,{guruId:'g2',rombelId:'r3'})];
+   S.d={...lama,users:users.slice(0,5),jadwal,tugas:[baris(1,{jp:3}),baris(2,{jp:1,guruId:'g1'}),baris(3,{jp:2,guruId:'g3'})]};
+   render();
+   const d=rataData(),g=d.guru.get('g0');
+   const hasil=[g.total,g.target,g.kurang,g.lebih,g.kosong,d.guru.get('g2').bentrok,d.guru.get('g3').kurang,rataSaran(g,d)];
+   S.d={...S.d,jadwal:[...jadwal,...hariAktif().slice(1).flatMap(hari=>[baris(3,{hari}),baris(4,{hari})])]};
+   const penuh=rataData();hasil.push(rataSaran(penuh.guru.get('g0'),penuh));S.d={...S.d,jadwal};
+   window.pulih=()=>{S.d=lama;LS.set('jiFilter|'+S.id+'|'+tp+'|'+sem,{hari:'Senin'});LS.set('jdTab','induk');render()};
+   return hasil;
+ };
  LS.set('jdTab','induk');history.replaceState(null,'','#jadwal');startApp();
 };
 """
@@ -56,6 +70,24 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
         p.set_viewport_size({'width':w,'height':1000})
         p.goto(url)
         p.evaluate('localStorage.clear();indukUji()')
+        q('[data-k="rata"]').click()
+        hasil=p.evaluate('rataUji()')
+        assert hasil[:7]==[3,3,1,1,1,1,2],hasil
+        assert 'Selasa JP 1' in hasil[7] and 'Tukar' in hasil[8] and 'Senin JP 2' in hasil[8],hasil
+        awal=p.evaluate('jiRows()')
+        q('.rtGuru summary').first.click()
+        expect(q('.rtDetail').first).to_contain_text('Sela JP 2')
+        assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        if w!=320 and os.getenv('RATA_PREVIEW'):q('#jdB').screenshot(style='aside{visibility:hidden!important}',path=root/'docs'/('pemerataan-'+str(w)+'.png'))
+        q('#rtFilter').select_option('kurang')
+        expect(q('.rtGuru')).to_have_count(2)
+        q('#rtCari').fill('anisa')
+        expect(q('.rtGuru')).to_have_count(1)
+        q('.rtGuru summary').first.click()
+        q('.rtDetail button').click()
+        expect(q('[data-ji="guru"]')).to_have_value('g0')
+        assert awal==p.evaluate('jiRows()')
+        p.evaluate('pulih()')
         expect(q('.jiScroll thead th[scope=col]')).to_have_count(25)
         expect(q('.jiScroll tbody tr.jiJP')).to_have_count(9)
         expect(q('.jiScroll thead th').nth(1)).to_have_text('7A')

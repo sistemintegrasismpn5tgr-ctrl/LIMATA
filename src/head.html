@@ -365,6 +365,21 @@ body.kurikulum-jp:has(#app:not([hidden])){--bg:#f7f7fe;--ink:#272449;--muted:#68
 .jiInfo{align-items:center;font-size:.83rem;color:#5546ad}.jiInfo b{background:#efedff;padding:6px 11px;border-radius:12px}
 .jiInfo .jiRed,.jiAlert{color:#a42441;background:#ffedf1}.jiAlert{padding:9px;border-radius:10px;font-size:.84rem;margin:6px 0}
 .jiScroll{overflow:auto;max-height:65vh;border:1px solid var(--line);border-radius:14px}
+#rtList{margin-top:16px}
+.rtGuru{border-top:1px solid var(--line)}
+.rtGuru summary{display:grid;grid-template-columns:1fr minmax(240px,35%) 1fr auto;align-items:center;gap:14px;padding:13px 8px;cursor:pointer}
+.rtGuru summary:after{content:'＋';color:#5145ae}
+.rtGuru[open] summary:after{content:'−'}
+.rtGuru summary small{display:block;margin-top:4px;color:var(--muted)}
+.rtGuru summary strong{font-size:12px;color:#5145ae;text-align:right}
+.rtHari{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center;font-size:11px}
+.rtHari b{display:block;background:linear-gradient(to top,#dcd6ff var(--isi),#f3f4fc var(--isi));color:#342e79;padding:6px;border-radius:7px;font-size:14px;margin-top:3px}
+.rtDetail{padding:14px;background:#f5f6fd;color:#292855;border-radius:12px;line-height:1.65;margin-bottom:12px}
+@media(max-width:800px){
+.rtGuru summary{grid-template-columns:1fr auto;gap:6px}
+.rtGuru summary:after{grid-area:1/2}
+.rtGuru summary strong,.rtHari{grid-column:1/-1;text-align:center}
+}
 .jiScroll table,.jiPage table{width:100%;table-layout:fixed;border-spacing:0;border-collapse:separate}
 .jiScroll th,.jiPage th{color:#38326d;background:#eeedfc;text-align:center}
 .jiScroll th:first-child,.jiPage th:first-child{width:74px;background:#5148a3;color:white}
