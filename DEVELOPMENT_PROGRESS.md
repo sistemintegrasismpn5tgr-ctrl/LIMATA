@@ -242,3 +242,8 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 ## Poster per kelas
 - Cabang jadwal-tematik juga mencakup Per Kelas. Poster muncul setelah ada JP terpasang. Tema awal Ruang kelas, pilihan disimpan di perangkat per rombel dan tahun pelajaran. Kode mapel dan guru mengikuti data aktif. Tabel penyuntingan dan cetak resmi tetap tersedia.
 - Contoh fiktif 7E di docs/poster-kelas.png. Uji poster guru dan kelas pada lebar 1280, 390, 320, uji kurikulum serta 107 pemeriksaan regresi lulus lokal. Cetak fisik belum diuji. Belum diterapkan ke produksi.
+
+## Koreksi jadwal per kelas sesuai PDF 7A
+- Tampilan utama Per kelas menjadi satu lembar A4 tegak dengan subbagian harian, jam, JP, nama mapel dan guru, pembiasaan, istirahat, MBG dan Ishoma. Per guru tetap mendatar.
+- Acuan waktu dari PDF dipilih otomatis hanya untuk 7A Genap 2026/2027. Kelas lain memakai pengaturan sekolah, dapat memilih acuan 7A untuk cetak. Tidak ada penulisan jadwal atau perubahan jam operasional.
+- Cetak Chromium 1 halaman A4 dan waktu 41 JP dicocokkan dengan berkas sumber. Uji kelas dan guru di 1280/390/320, kurikulum dan regresi lokal. Data asli hanya untuk verifikasi lokal, docs/poster-kelas.png memakai data fiktif. Belum diterapkan ke sekolah.

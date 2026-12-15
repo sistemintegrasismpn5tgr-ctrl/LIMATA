@@ -16,6 +16,7 @@ window.ujiPoster=()=>{
  users:[{id:guruId,nama:'Guru Contoh, S.Pd.'},{id:'b',nama:'Guru Dua'}],siswa:[],kalender:[],
  rombel:['I','J','H'].map(id=>({id,nama:'9'+id,tp})),mapel:[{id:'ipa',nama:'IPA'},{id:'m',nama:'Matematika',kode:'MTK'}],
  tugas:[{...x,jp:15},{...x,guruId:'b',jp:1}],jadwal:[...jadwal,{...jadwal[0],guruId:'b',mapelId:'m'}, {...jadwal[1],guruId:'b'}]}});
+ window.waktuKelas=waktuKelas;
  window.contohKelas=()=>{
    const kode=['MTK','IPA','B.Ind','IPS','PJOK','B.Ing','PAI','Seni','PPKn','TIK','BK'];
    const rombelId='7E';
@@ -71,6 +72,8 @@ with sync_playwright() as pw:
         for v in q('#psTema option').all_text_contents()[1:]:
             q('#psTema').select_option(v)
             expect(q('#psInfo')).to_contain_text('Tema '+v)
+        assert p.evaluate("waktuKelas('Jumat',true).map(b=>b.w)") == ['07.00–07.40','07.40–08.15','08.15–08.50','08.50–09.25','09.25–09.50','09.50–10.15','10.15–10.50','10.50–11.25']
+        assert p.evaluate("waktuKelas('Kamis',true).slice(-7).map(b=>b.w)") == ['10.20–10.55','10.55–11.30','11.30–12.05','12.05–12.40','12.40–13.15','13.15–13.50','13.50–14.25']
         p.evaluate('contohKelas()')
         expect(q('#psInfo')).to_contain_text('Ruang kelas · 41 JP')
         expect(q('#jdPoster canvas')).to_have_attribute('aria-label','Jadwal Kelas 7E. Rincian ada di tabel berikut.')
@@ -79,8 +82,11 @@ with sync_playwright() as pw:
         assert dl.value.suggested_filename=='Jadwal Kelas 7E.png'
         if w==1280 and os.getenv('KELAS'):dl.value.save_as(os.environ['KELAS'])
         q('#psPrint').click()
-        expect(q('#pv .rp-page.land img')).to_have_count(1)
+        expect(q('#pv .rp-page.a4 img')).to_have_count(1)
         q('#pvC').click()
+        q('#psJam').select_option('pdf')
+        expect(q('#psInfo')).to_contain_text('Waktu mengikuti PDF')
+        assert p.evaluate("document.querySelector('#jdPoster canvas').height===3508")
         q('#psTema').select_option('Sains')
         expect(q('#psInfo')).to_contain_text('Sains · 41 JP')
         q('#jdK').select_option('kosong')

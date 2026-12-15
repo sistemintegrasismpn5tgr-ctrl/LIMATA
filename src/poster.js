@@ -21,15 +21,17 @@ function posterJadwal(el,g,kelas=false) {
     if(kelas) el.innerHTML='<p class="small mut">Poster kelas akan tampil setelah jam pelajaran pertama diisi.</p>';
     return;
   }
+  const semesterDua=/^2026[/-]2027$/.test(tpAktif()) && /^(genap|2|II)$/i.test(semAktif());
   const temaKey='temaKelas|'+tpAktif()+'|'+g.id;
   const pilihan=kelas?[temaKelas,...temaGuru]:[['Otomatis'],...temaGuru];
   const awal=kelas?LS.get(temaKey,temaKelas[0]):'Otomatis';
   const ids=uniq(semua.map(r=>r.mapelId)), nama=id=>mapelOf(id).nama||kodeMapel(id);
   el.innerHTML=`<div class="row" style="gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:12px">
-    ${kelas?'<b style="align-self:center">Poster kelas</b>':`<label class="f" style="max-width:100%">Poster mengajar<select id="psMapel" style="max-width:100%">${optHtml([...(ids.length>1?[['','Semua mapel']]:[]),...ids.map(id=>[id,nama(id)])],ids.length>1?'':ids[0])}</select></label>`}
+    ${kelas?`<label class="f">Waktu pada lembar A4<select id="psJam">${optHtml([['aktif','Pengaturan sekolah'],['pdf','Semester 2 · 2026/2027 (7A)']],semesterDua&&/^7\s*A$/i.test(g.nama)?'pdf':'aktif')}</select></label>`:`<label class="f" style="max-width:100%">Poster mengajar<select id="psMapel" style="max-width:100%">${optHtml([...(ids.length>1?[['','Semua mapel']]:[]),...ids.map(id=>[id,nama(id)])],ids.length>1?'':ids[0])}</select></label>`}
     <label class="f">Tema<select id="psTema">${optHtml(pilihan.map(([n])=>[n,n]),awal)}</select></label>
     <button class="btn pri" id="psPNG" disabled>Unduh PNG</button><button class="btn" id="psPrint" disabled>Cetak / PDF</button></div>
     <div class="small" id="psInfo" role="status"></div><canvas role="img" style="width:100%;display:block;border-radius:14px;margin:10px 0 20px"></canvas>`;
+  const jamCetak=el.querySelector('#psJam');
   const c=el.querySelector('canvas'), select=$('#psMapel'), tema=$('#psTema'), info=$('#psInfo'), png=$('#psPNG'), print=$('#psPrint');
   if(!mediaPoster) {
     const logo=new Image(); logo.src='assets/logo-smpn5.png';
@@ -44,26 +46,31 @@ function posterJadwal(el,g,kelas=false) {
     const gaya=pilihan.find(([n,re])=>tema.value!=='Otomatis'?n===tema.value:re && re.test((mapel+' '+(id?kodeMapel(id):'')).toLowerCase()));
     const indeks=kelas?jdIndex().byGuru:{};
     const bentrok=(kelas && semua.some(r=>indeks[r.guruId+'|'+r.hari+'|'+r.jam]?.length>1)) || semua.some(r=>semua.some(x=>x!==r && r.hari===x.hari && +r.jam===+x.jam));
-    const invalid=rows.some(r=>!hariAktif().includes(r.hari)||!(+r.jam>=1&&+r.jam<=jpHari(r.hari)&&Number.isInteger(+r.jam)));
+    const acuan=jamCetak?.value==='pdf';
+    const hari=acuan?HARI_ALL:hariAktif();
+    const invalid=rows.some(r=>!hari.includes(r.hari)||!(+r.jam>=1&&+r.jam<=(acuan?(r.hari==='Jumat'?5:9):jpHari(r.hari))&&Number.isInteger(+r.jam)));
     info.textContent=invalid?'Ada JP di luar jam aktif. Periksa pengaturan waktu pelajaran.':
-      (bentrok?'Ada jadwal bentrok. Periksa rincian sebelum mencetak. ':'')+'Tema '+gaya[0]+' · '+rows.length+' JP per minggu · Warna biru menandai jam di luar jadwal sekolah.';
+      (bentrok?'Ada jadwal bentrok. Periksa rincian sebelum mencetak. ':'')+'Tema '+gaya[0]+' · '+rows.length+' JP per minggu · '+(kelas?(acuan?'Waktu mengikuti PDF 7A. Pengaturan sekolah tetap sama.':'Waktu mengikuti pengaturan sekolah.'):'Warna biru menandai jam di luar jadwal sekolah.');
     c.style.display=invalid?'none':'block';
     if(invalid)return;
     const judul=kelas?'Jadwal Kelas '+g.nama:['Jadwal',mapel,g.nama].filter(Boolean).join(' ');
     c.setAttribute('aria-label',judul+'. Rincian ada di tabel berikut.');
     const wali=kelas && userName(g.waliId);
     const sub=kelas?(wali?'Wali kelas · '+wali:'Semester '+semAktif()+' · '+tpAktif()):g.nama;
-    lukisPoster(c,sub,mapel,rows,gaya,logo,kelas?judul:'');
+    if(kelas) lembarKelas(c,g,rows,gaya,logo,acuan);
+    else lukisPoster(c,sub,mapel,rows,gaya,logo);
     png.onclick=()=>c.toBlob(b=>b?saveFile(judul.replace(/[\\/:*?"<>|]/g,'-')+'.png',b):toast('Gambar gagal disimpan'));
-    print.onclick=()=>pratinjau(judul,[halaman(`<img alt="${esc(judul)}" style="display:block;width:100%;max-height:196mm;object-fit:contain" src="${c.toDataURL()}">`,true)]);
+    if(kelas) print.onclick=()=>pratinjau(judul,[`<div class="rp-page dk a4" style="padding:0"><img alt="${esc(judul)}" style="display:block;width:210mm;height:296.8mm" src="${c.toDataURL()}"></div>`]);
+    else print.onclick=()=>pratinjau(judul,[halaman(`<img alt="${esc(judul)}" style="display:block;width:100%;max-height:196mm;object-fit:contain" src="${c.toDataURL()}">`,true)]);
     print.disabled=png.disabled=false;
   }
+  if(jamCetak) jamCetak.onchange=gambar;
   if(select) select.onchange=()=>{tema.value='Otomatis';gambar()};
   tema.onchange=()=>{if(kelas) LS.set(temaKey,tema.value);gambar()};
   gambar();
 }
 
-function lukisPoster(canvas,guru,mapel,rows,[, ,mint,pink,lilac,ikon],logo,judulKelas){
+function lukisPoster(canvas,guru,mapel,rows,[, ,mint,pink,lilac,ikon],logo){
   canvas.width=2400;canvas.height=1560;
   const c=canvas.getContext('2d'), ink='#39264f', garis='#534465', putih='#fffdf8', emas='#ffcf77';
   c.scale(2,2); c.lineJoin=c.lineCap='round'; c.textAlign='center';c.textBaseline='middle';
@@ -153,7 +160,7 @@ function lukisPoster(canvas,guru,mapel,rows,[, ,mint,pink,lilac,ikon],logo,judul
   gambarIkon(ikon[7]||ikon[1],815,733,.12,.73);
   if(logo)c.drawImage(logo,65,21,173,181);
   path('M289 76Q610 32 913 73',null,pink,79);
-  const title=(judulKelas||'Jadwal Mengajar '+mapel).trim().toUpperCase();
+  const title=('Jadwal Mengajar '+mapel).trim().toUpperCase();
   c.font='76px PosterLima, sans-serif';
   const width=c.measureText(title).width, factor=Math.min(1,660/width);
   let pos=0;
@@ -175,8 +182,6 @@ function lukisPoster(canvas,guru,mapel,rows,[, ,mint,pink,lilac,ikon],logo,judul
   teks('JAM PELAJARAN',x+(W+L)/2,y+A/2,43,520,ink,5);
   for(const d of [-1,1])for(const b of [-1,1])posisi(x+(W+L)/2+d*182,y+A/2+b*8,-d*b*.44,1,()=>bulat(0,0,10,3,'#a770b6',null));
   const line=(a,b,u,v,w=1.6)=>path('M'+a+' '+b+'L'+u+' '+v,null,garis,w);
-  const warna=['#e1f6ef','#fce5eb','#eee8ff','#ffefcf','#e7efff','#f8e5ff','#f5f5d7','#ffe8db','#d8f0f3','#fde6f0','#e4f2da','#f4e7dc'];
-  const urutan=uniq(rows.map(r=>r.mapelId)).sort();
   HARI_ALL.forEach((h,i)=>{
     const top=y+A+B+i*dy, tengah=top+dy/2, n=hariAktif().includes(h)?jpHari(h):0;
     if(n<N)kotak(x+L+n*dx,top,(N-n)*dx,dy,0,'#c3eaf5',null);
@@ -184,15 +189,6 @@ function lukisPoster(canvas,guru,mapel,rows,[, ,mint,pink,lilac,ikon],logo,judul
     for(let j=1;j<=N;j++){
       const a=rows.filter(r=>r.hari===h && +r.jam===j), mid=x+L+(j-.5)*dx;
       if(!a.length)continue;
-      if(judulKelas){
-        const bg=warna[urutan.indexOf(a[0].mapelId)%warna.length];
-        kotak(mid-dx/2,top,dx,dy,0,a.length>1?'#ffd2d9':bg,null);
-        const pel=a.map(r=>kodeMapel(r.mapelId)).join(' / ');
-        const pengajar=a.map(r=>r.guruId?kodeGuru(r.guruId):'–').join(' / ');
-        teks(pel,mid,tengah-10,25,dx-10,ink);
-        teks(pengajar,mid,tengah+15,18,dx-10,'#63517b');
-        continue;
-      }
       const label=a.map(r=>kelas[r.rombelId]||'?').join(' / '), color=a.length>1?'#ba2447':ink;
       teks(label,mid,tengah-(mapel?0:9),mapel?32:26,dx-9,color);
       if(!mapel)teks(a.map(r=>kodeMapel(r.mapelId)).join(' / '),mid,tengah+15,17,dx-7,'#695585');
@@ -207,4 +203,81 @@ function lukisPoster(canvas,guru,mapel,rows,[, ,mint,pink,lilac,ikon],logo,judul
   }
   line(x+L,y+A,x+W,y+A,2); c.restore();kotak(x,y,W,H,17,null,ink,4);
   teks('TP '+tpAktif()+'  •  '+semAktif()+'  •  '+rows.length+' JP',1017,699,22,246);
+}
+
+// Acuan cetak PDF 7A. Tidak menulis ke jadwalWaktu atau data JP sekolah.
+function waktuKelas(h,acuan){
+  if(!acuan)return baris_waktu(h);
+  const jumat=h==='Jumat', kegiatan=['Upacara Bendera','Literasi Budaya','Kepramukaan','Budaya Membaca','Pengajian'];
+  const bagian=[{w:'07.00–07.40',ket:kegiatan[HARI_ALL.indexOf(h)]}];
+  let menit=460;
+  function tambah(durasi,ket,j){
+    const awal=jamStr(menit); menit+=durasi;
+    bagian.push({w:awal+'–'+jamStr(menit),ket,j});
+  }
+  for(let j=1;j<=(jumat?5:9);j++){
+    tambah(35,'',j);
+    if(j===3){tambah(25,'Istirahat 1');tambah(jumat?25:30,'Makan Bergizi Gratis (MBG)')}
+    if(j===6)tambah(35,'Istirahat 2 (Ishoma)');
+  }
+  return bagian;
+}
+
+function lembarKelas(canvas,rombel,rows,tema,logo,acuan){
+  const [,,mint,pink,lilac]=tema;
+  const c=canvas.getContext('2d'), ink='#1e315d',mut='#425779',W=1240,H=1754;
+  canvas.width=W*2;canvas.height=H*2;c.scale(2,2);
+  function box(x,y,w,h,r,f){
+    c.fillStyle=f;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
+  }
+  function tulis(t,x,y,size,max,color=ink,bold=true,align='left'){
+    c.fillStyle=color;c.font=(bold?'bold ':'')+size+'px Arial, sans-serif';
+    c.textBaseline='middle';c.textAlign=align;c.fillText(t,x,y,max);
+  }
+  const hari=acuan?HARI_ALL:hariAktif();
+  const daftar=hari.map(h=>waktuKelas(h,acuan));
+  const sem=/^(genap|2|II)$/i.test(semAktif())?'2':'1';
+  const sekolah=cfg('sekolah').replace(/^UPT Satuan Pendidikan /i,'');
+  box(0,0,W,H,0,'white');
+  box(43,36,1154,131,22,'#f0f3fc');
+  if(logo)c.drawImage(logo,65,49,98,103);
+  tulis(sekolah.toUpperCase(),188,64,21,760,mut);
+  tulis('Jadwal Pelajaran',186,105,50,760);
+  tulis('Semester '+sem+'    •    Tahun pelajaran '+tpAktif()+'    •    '+rows.length+' JP',189,144,21,770,mut);
+  box(991,47,192,109,16,ink);
+  tulis('KELAS',1087,73,18,155,mint,true,'center');
+  tulis(rombel.nama,1087,119,61,157,'white',true,'center');
+  tulis('Wali kelas',50,195,22,125,mut);
+  tulis(userName(rombel.waliId)||'–',186,195,22,547);
+  if(acuan && sem==='2' && /^2026[/-]2027$/.test(tpAktif()))
+    tulis('Berlaku mulai Senin, 4 Januari 2027',1187,195,21,449,mut,true,'right');
+  const dy=(1677-220-45*hari.length)/daftar.flat().length;
+  let y=220;
+  hari.forEach((h,i)=>{
+    const items=daftar[i], tinggi=35+dy*items.length;
+    c.save();c.beginPath();c.roundRect(43,y,1154,tinggi,12);c.clip();
+    box(43,y,1154,35,0,ink);
+    for(const [judul,x] of [['WAKTU',66],[h.toUpperCase(),185],['JP',316],['MATA PELAJARAN',394],['GURU PENGAJAR',663],['KETERANGAN',1035]])
+      tulis(judul,x,y+18,x===185?21:16,230,'white');
+    y+=35;
+    for(const b of items){
+      const yy=y+dy/2+1, jp=b.j, awal=b===items[0]&&!jp;
+      const warna=awal?lilac:/MBG/.test(b.ket)?mint: pink;
+      box(43,y,1154,dy+.2,0,jp?(jp%2?'#ffffff':'#f5f7fc'):warna);
+      tulis(b.w,66,yy,Math.min(19,dy*.83),209,mut);
+      if(jp){
+        const data=rows.filter(r=>r.hari===h && +r.jam===jp);
+        tulis(jp,328,yy,19,54,ink,true,'center');
+        tulis(data.map(r=>mapelOf(r.mapelId).nama||kodeMapel(r.mapelId)).join(' / ')||'–',394,yy,18,245);
+        tulis(data.map(r=>userName(r.guruId)).join(' / ')||'–',663,yy,18,508,ink,false);
+      }else{
+        tulis(b.ket||'Istirahat',394,yy,18,596);
+        tulis(awal?b.ket.split(' ')[0]==='Upacara'?'Upacara':b.ket:/MBG/.test(b.ket)?'MBG':'Istirahat',1035,yy,15,150,mut);
+      }
+      y+=dy;
+    }
+    c.restore();c.strokeStyle='#c7d1e2';c.lineWidth=1;c.strokeRect(45,y-1,1150,1);y+=10;
+  });
+  tulis('Waktu dalam WIB',50,1705,18,200,mut);
+  tulis('Jalan Daan Mogot No. 82, Kota Tangerang 15119    •    (021) 5523230    •    NPSN 20606754',1189,1705,18,900,mut,false,'right');
 }
