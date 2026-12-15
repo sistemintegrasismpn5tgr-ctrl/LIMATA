@@ -33,6 +33,32 @@ function jdBentrok() { const { byGuru } = jdIndex(); return Object.entries(byGur
 function jdTarget() { const T = {}; tugasAktif().forEach(t => { const k = t.rombelId + '|' + t.guruId + '|' + t.mapelId; T[k] = (T[k] || 0) + nNum(t.jp); }); return T; }
 function jdTerpasang() { const P = {}; jadwalAktif().forEach(x => { const k = x.rombelId + '|' + x.guruId + '|' + x.mapelId; P[k] = (P[k] || 0) + 1; }); return P; }
 
+
+// Pemulihan eksplisit, tidak menimpa data server atau membuang draf tanpa persetujuan.
+async function jdPulihkanAntrean(){
+  if(S.as||flushing)return toast('Tunggu proses simpan selesai.');
+  const sesi=S.id, jumlah=Object.keys(Q.jadwal||{}).length;
+  if(!jumlah)return toast('Tidak ada antrean jadwal.');
+  if(!await ask('Muat jadwal terbaru?',jumlah+' perubahan lokal belum dikonfirmasi. Unduh draf bila diperlukan; tindakan ini membatalkan antrean jadwal lokal, bukan menghapus jadwal di server.','Batalkan draf dan muat ulang'))return;
+  if(S.id!==sesi||S.as||flushing)return;
+  flushing=true;clearTimeout(flushT);
+  try{
+    const r=await api('getAll',{tabel:['jadwal']});
+    if(S.id!==sesi||S.as)return;
+    if(!r.ok||!Array.isArray(r.data?.jadwal))throw Error(r.error||'Gagal memuat jadwal');
+    const next={...Q,jadwal:{}};
+    if(!LS.set(qKey(),next))throw Error('Gagal memperbarui antrean perangkat');
+    Q=next; S.d.jadwal=r.data.jadwal;
+    UNDO.length=0;updUndo();render();toast('Jadwal server terbaru dimuat',true);
+  }catch(e){toast(e.message);}
+  finally{flushing=false;setSync();if(pending())scheduleFlush(300);}
+}
+function jdUnduhAntrean(){
+  const rows=Object.values(Q.jadwal||{});if(!rows.length)return toast('Tidak ada draf jadwal.');
+  const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify({jenis:'draf-jadwal-belum-terkonfirmasi',rows},null,2)],{type:'application/json'}));
+  a.href=u;a.download='LIMATA-draf-jadwal.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+
 VIEWS.jadwal = el => {
   if (perluGS(el, 'jadwal')) return;
   const rb = rombelTP(), w = can('jadwal');
@@ -48,7 +74,10 @@ VIEWS.jadwal = el => {
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0">
     <div class="stat"><b>${jadwalAktif().length}</b><span>JP terpasang</span></div><div class="stat"><b>${Object.values(T).reduce((a, b) => a + b, 0)}</b><span>JP dari pembagian tugas</span></div>
     <div class="stat"><b${kurang ? ' style="color:var(--bad)"' : ''}>${kurang}</b><span>JP belum terpasang</span></div><div class="stat"><b${B.length ? ' style="color:var(--bad)"' : ''}>${B.length}</b><span>bentrok guru</span></div></div>
+   ${w&&Object.keys(Q.jadwal||{}).length?'<div class="note small">Ada perubahan jadwal lokal yang belum dikonfirmasi. Jika server menolak, jangan gunakan draf ini sebagai jadwal resmi. <button class="btn sm" id="jdDraft">Unduh draf</button> <button class="btn sm" id="jdRecover">Muat jadwal server</button></div>':''}
    <div class="chips" id="jdT" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="jdB"></div></div>`;
+  if($('#jdDraft'))$('#jdDraft').onclick=jdUnduhAntrean;
+  if($('#jdRecover'))$('#jdRecover').onclick=jdPulihkanAntrean;
   $('#jdT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('jdTab', b.dataset.k); render(); } };
   ({ induk: jdInduk, kelas: jdKelas, guru: jdGuru, harian: jdHarian, cek: jdCek, susun: jdSusun, waktu: jdWaktu, cetak: jdCetak, laporan: kurLaporan })[tab]($('#jdB'), w);
 };

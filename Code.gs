@@ -2065,6 +2065,10 @@ function cekPiketJP_(t,rows,s){
 
 // Validasi satu permintaan utuh, di dalam kunci penulisan. Konflik lama di luar slot
 // yang diubah tetap dapat dibenahi bertahap; tidak membuat konflik baru.
+// Snapshot isi slot, tanpa migrasi kolom. Baris terhapus diperlakukan kosong.
+function jadwalSnapshot_(r){
+  return !r||r.hapus==='1'?'':JSON.stringify([String(r.tp||''),String(r.sem||''),String(r.rombelId||''),String(r.hari||''),String(r.jam||''),String(r.guruId||''),String(r.mapelId||'')]);
+}
 function validasiJadwalInduk_(rows){
   const {tp,sem}=lwTindakPeriode_();
   const hari=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
@@ -2080,6 +2084,9 @@ function validasiJadwalInduk_(rows){
     const old=prev.get(x.id);
     if(!tp||!sem||x.tp!==tp||x.sem!==sem||ids.has(x.id))throw Error('Periode jadwal tidak aktif atau ID ganda.');
     ids.add(x.id);
+    if(typeof x._jadwalBase!=='string')throw Error('Jadwal berubah atau versi aplikasi lama. Muat ulang jadwal sebelum menyimpan.');
+    if(x._jadwalBase!==jadwalSnapshot_(old)&&jadwalSnapshot_(x)!==jadwalSnapshot_(old))
+      throw Error('Jadwal berubah di perangkat lain. Tinjau jadwal terbaru sebelum mengulangi perubahan.');
     if(!hari.includes(x.hari)||!/^\d+$/.test(String(x.jam))||+x.jam<1||+x.jam>30||!x.rombelId)throw Error('Hari, kelas atau JP tidak valid.');
     if(old&&(old.tp!==tp||old.sem!==sem||cell(old)!==cell(x)))throw Error('ID jadwal tidak sesuai slot semula.');
     if(!old&&x.id!==[tp,sem,x.rombelId,x.hari,+x.jam].join('|'))throw Error('ID jadwal tidak sesuai slot.');

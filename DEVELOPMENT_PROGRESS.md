@@ -261,3 +261,6 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 
 ## Lanjutan jadwal induk — validasi server
 - Cabang jadwal-induk-validasi dari tahap-14-jadwal-induk 7f67c94. Pertahankan layout, poster, kalender dan cetak Codex. Validasi jadwal di dalam kunci server, memeriksa slot kelas, bentrok guru, pembagian tugas, periode dan ID; batch perubahan dikirim bersama hingga 3000 baris. Uji emulator tests/jadwal-server.cjs dan CI terpisah, tanpa deployment. Belum menggabungkan cabang uji-integrasi-tahap12 (prioritas wali/piket). Konflik versi untuk edit slot yang sama tanpa bentrok serta pemulihan antrean tertolak masih perlu disempurnakan. Tidak ada perubahan data sekolah.
+
+## Lanjutan — perlindungan perubahan jadwal dari perangkat lain
+- Snapshot isi slot tanpa perubahan struktur sheet; server menolak snapshot lama kecuali isi tujuan sudah identik (retry). Berlaku pada seluruh jalur upsert jadwal; klien lama harus muat ulang. Antrean ditolak tidak dikirim berulang; unduh draf JSON dan muat jadwal server dengan konfirmasi. Pemulihan menghapus riwayat Urungkan lokal. Perubahan masih di cabang jadwal-induk-validasi, belum produksi. Snapshot tidak mendeteksi siklus A→B→A yang sudah kembali ke isi identik; bukan riwayat versi penuh. Uji server ditambah; UI pemulihan perlu diuji di browser.

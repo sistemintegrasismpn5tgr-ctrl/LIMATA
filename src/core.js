@@ -48,9 +48,14 @@ async function api(action, body = {}, signal) {
 /* ===== Antrean simpan otomatis (aman saat sinyal hilang) ===== */
 let Q = {}, flushing = false, flushT = null;
 const qKey = () => 'queue_' + (S.id || 'x');
+function jadwalSnapshot(r){return !r||r.hapus==='1'?'':JSON.stringify([String(r.tp||''),String(r.sem||''),String(r.rombelId||''),String(r.hari||''),String(r.jam||''),String(r.guruId||''),String(r.mapelId||'')]);}
 function upsertLocal(t, rows, { undoLabel } = {}) {
   if (S.as) { toast('Mode pratinjau: perubahan tidak disimpan.'); return; }
   const list = S.d[t] = S.d[t] || [], prev = [];
+  if(t==='jadwal')rows=rows.map(r=>{
+    const old=Q.jadwal?.[r.id],local=list.find(x=>x.id===r.id);
+    return {...r,_jadwalBase:old?old._jadwalBase:jadwalSnapshot(local),...(old?._jadwalTolak?{_jadwalTolak:old._jadwalTolak}:{})};
+  });
   rows.forEach(r => { const i = list.findIndex(x => x.id === r.id); if (i >= 0) { prev.push(JSON.parse(JSON.stringify(list[i]))); list[i] = r; } else { prev.push({ id: r.id, __new: true }); list.push(r); } });
   if (undoLabel) pushUndo(undoLabel, () => { const back = prev.map(p => p.__new ? Object.assign({}, rows.find(r => r.id === p.id), { hapus: '1' }) : p); upsertLocal(t, back); });
   Q[t] = Q[t] || {}; rows.forEach(r => Q[t][r.id] = r); if (!LS.set(qKey(), Q)) toast('Antrean tidak dapat disimpan di perangkat. Jangan tutup halaman sebelum sinkronisasi.'); setSync(); scheduleFlush(600);
@@ -62,18 +67,31 @@ async function flush() {
   flushing = true; setSync('busy');
   try {
     for (const t of ts) {
+      if(t==='jadwal'&&Object.values(Q[t]).some(b=>b._jadwalTolak))continue;
       const batch = Object.values(Q[t]).slice(0, t === 'jadwal' ? 3000 : 300);
       const r = await api('upsert', { table: t, rows: batch });
-      if (!r.ok) { toast('Belum tersimpan: ' + r.error); throw Error(r.error || 'Server menolak perubahan'); }
+      if (!r.ok) {
+        if(t==='jadwal'){
+          const msg=String(r.error||'Server menolak perubahan jadwal');
+          Object.values(Q[t]).forEach(b=>b._jadwalTolak=msg);
+          LS.set(qKey(),Q);toast('Jadwal belum tersimpan: '+msg);
+          continue;
+        }
+        toast('Belum tersimpan: ' + r.error); throw Error(r.error || 'Server menolak perubahan');
+      }
       if (r.n !== batch.length) throw Error('Konfirmasi jumlah baris tidak cocok');
-      batch.forEach(b => { if (Q[t][b.id] === b) delete Q[t][b.id]; });
+      batch.forEach(b => {
+        if (Q[t][b.id] === b) delete Q[t][b.id];
+        else if(t==='jadwal'&&Q[t][b.id])Q[t][b.id]._jadwalBase=jadwalSnapshot(b);
+      });
       LS.set(qKey(), Q);
     }
-    setSync(); if (pending()) scheduleFlush(300);
+    setSync();
+    if(Object.entries(Q).some(([t,v])=>Object.values(v).some(b=>t!=='jadwal'||!b._jadwalTolak)))scheduleFlush(300);
   } catch (e) { setSync('err'); scheduleFlush(8000); }
   finally { flushing = false; }
 }
-function setSync(st) { const el = $('#sync'), n = pending(); if (!el) return; if (st === 'busy') { el.className = 'sync busy'; el.textContent = 'Menyimpan…'; } else if (st === 'err' || (n && !navigator.onLine)) { el.className = 'sync err'; el.textContent = `Belum terkirim (${n}) · akan dicoba lagi`; } else if (n) { el.className = 'sync busy'; el.textContent = `Menunggu kirim (${n})`; } else { el.className = 'sync'; el.textContent = 'Tersimpan ✓'; } }
+function setSync(st) { const el = $('#sync'), n = pending(); if (!el) return; if(Object.values(Q.jadwal||{}).some(b=>b._jadwalTolak)&&st!=='busy'){el.className='sync err';el.textContent='Jadwal ditolak · buka Jadwal Pelajaran';} else if (st === 'busy') { el.className = 'sync busy'; el.textContent = 'Menyimpan…'; } else if (st === 'err' || (n && !navigator.onLine)) { el.className = 'sync err'; el.textContent = `Belum terkirim (${n}) · akan dicoba lagi`; } else if (n) { el.className = 'sync busy'; el.textContent = `Menunggu kirim (${n})`; } else { el.className = 'sync'; el.textContent = 'Tersimpan ✓'; } }
 window.addEventListener('online', () => scheduleFlush(200));
 window.addEventListener('beforeunload', e => { if (pending()||rsPending()) { e.preventDefault(); e.returnValue = ''; } });
 
