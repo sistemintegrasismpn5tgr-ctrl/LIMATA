@@ -22,6 +22,7 @@ jobs:
           node tests/jadwal-kualitas.cjs
           node tests/jadwal-perbaikan.cjs
           node tests/jadwal-skala.cjs
+          node tests/jadwal-piket.cjs
           node tests/regression.cjs
           node tests/peran.cjs
           sh build.sh

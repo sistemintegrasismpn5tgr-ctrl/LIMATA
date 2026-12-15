@@ -20,7 +20,7 @@ const day=rows.find(x=>x.guruId==='g6').hari;
 fixed=rows.filter(x=>x.guruId==='g6'&&x.hari===day);
 const filled=ctx.jdAuto(false);a.equal(filled.gagal,0);a(ctx.jbPolaAudit(fixed.concat(toRows(filled)),T).every(x=>x.complete));
 fixed=fixed.slice(0,1);a.throws(()=>ctx.jdAuto(false),/pertemuan lama/);
-fixed=[];ctx.jdTarget=()=>({'r1|g6|m6':6});rules={minKosong:6,guru:[]};
+fixed=[];ctx.jdTarget=()=>({'r1|g6|m6':6});rules={minKosong:6,maxHarian:2,guru:[]};
 const impossible=ctx.jdAuto(true);a.equal(impossible.gagal,6);a.equal(impossible.add.length,0);
 a.equal(ctx.jbSisaPola(4,[{hari:'Senin',jam:1},{hari:'Senin',jam:3}]).ok,false);
 console.log('LULUS 3,4,5,6 JP: pertemuan utuh, hari berbeda, aturan guru, pengisian lanjutan, dan tidak memecah blok wajib.');

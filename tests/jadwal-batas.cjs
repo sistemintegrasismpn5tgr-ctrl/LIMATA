@@ -12,8 +12,8 @@ a.equal(r.gagal,0);
 a.equal(ctx.jbAudit(rows,rules,hari).hard.length,0);
 a.equal(ctx.jbAudit(rows,rules,hari).soft.length,0);
 a(!rows.some(x=>x.guruId==='d'&&['Senin','Kamis'].includes(x.hari)));
-for(const g of ['d','j'])for(const h of H)a(rows.filter(x=>x.guruId===g&&x.hari===h).length<=3);
-ctx.jdTarget=()=>({'r1|d|m1':10});
+for(const g of ['d','j'])for(const h of H)a(rows.filter(x=>x.guruId===g&&x.hari===h).length<=4);
+ctx.jdTarget=()=>({'r1|d|m1':13});
 const bad=ctx.jdAuto(true);a(bad.gagal>=1);a.equal(ctx.jbAudit(bad.add.map(x=>({guruId:x.g,hari:x.h,jam:x.j})),rules,hari).hard.length,0);
 a.throws(()=>ctx.jbNormal({minKosong:-1}));a.throws(()=>ctx.jbNormal({guru:[{id:'d',slot:[['Senin',1,'wajib'],['Senin',1,'preferensi']]}]}));
 const tp='2026/2027',sem='Ganjil',pin='846271';
@@ -24,7 +24,7 @@ ctx.upsert_('tugas',[{id:'t1',tp,sem,rombelId:'r1',guruId:'d',mapelId:'m1',jp:'8
 const row=(g,h,j)=>({id:[tp,sem,'r1',h,j].join('|'),tp,sem,rombelId:'r1',guruId:g,mapelId:g==='d'?'m1':'m2',hari:h,jam:String(j),hapus:'',_jadwalBase:''});
 const req=rows=>call({user:'UJI K',pin,action:'upsert',table:'jadwal',rows});
 a.equal(req([row('d','Senin',1)]).ok,false);
-a.equal(req([1,2,3,4].map(j=>row('d','Selasa',j))).ok,false);
-a.equal(req([1,2,3].map(j=>row('d','Selasa',j))).ok,true);
+a.equal(req([1,2,3,4].map(j=>row('d','Selasa',j))).ok,true); // target kosong kini preferensi
+ a.equal(ctx.jbAudit([1,2,3,4].map(j=>row('d','Selasa',j)),rules,hari).soft.some(x=>x.jenis.includes('Minimal JP kosong')),true);
 a.equal(req([row('j','Rabu',1)]).ok,true); // preferensi dapat dikesampingkan
 console.log('LULUS: hari kosong wajib, preferensi JP pertama, minimal JP kosong, jadwal tidak layak tanpa memaksa, server tolak pelanggaran wajib.');
