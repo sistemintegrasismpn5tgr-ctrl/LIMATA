@@ -2,6 +2,14 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Tahap 26–30 dan Pulang cepat
+- Cabang tahap-26-30-pulang dari 97c86f4. Belum ke main atau produksi. Baca docs/rilis30.md. Pratinjau fiktif docs/pulang-*.png. Tujuan berikutnya verifikasi lapangan dan peninjauan penerapan.
+- 26. Dashboard Kurikulum menampilkan per tanggal JP yang tetap berjalan, JP pengganti, tugas, jam tanpa penanganan, JP ditiadakan dan jumlah izin. Pulang cepat tersedia lewat Dasbor Guru Piket. Cakupan sekolah, kelas dan siswa sudah dikonfirmasi pengguna.
+- 27. Integrasi piket, Kurikulum, Kesiswaan, BK dan wali kelas. Jadwal harian, jurnal, pengganti serta rekap memakai pengecualian tanggal. Izin siswa tidak mengubah presensi harian atau konfirmasi tersimpan. Batas waktu sekolah mengikuti akhir JP, perorangan memakai waktu WIB. Tidak menyalin catatan rahasia BK.
+- 28. Aksi server pulangSimpan memeriksa peran, semester, kelas, siswa, kalender, jam dan versi. Uji khusus 9 akun, ditambah pengujian hak akses 17 peran.
+- 29. Simulasi 30 rombel dan 960 siswa. Seluruh 16 skrip Python lokal lulus, 107 pemeriksaan regresi dan 1.003 pemeriksaan akses. Jalankan ulang dengan sh tests/rilis30.sh.
+- 30. Paket persiapan rilis dan pemulihan tersedia. Hasil pengujian lokal dipisahkan dari verifikasi T11 pada perangkat sekolah. Tidak ada penulisan ke sistem sekolah.
+
 ## Tahap 21–25 — Evaluasi semester
 - Cabang tahap-21-25-kurikulum dari 4d147d0. Perubahan lokal dan GitHub, belum ke main atau sekolah. Perlu pembaruan Code.gs dan index.html bersama. Tidak menerbitkan data sekolah. Akses melalui Dashboard Kurikulum → Evaluasi semester atau Jadwal Pelajaran → Evaluasi semester. Tahap berikut yang diusulkan adalah 26, penyempurnaan dashboard Wakasek Kurikulum.
 - 21. Riwayat jadwal. Kurikulum atau Admin menetapkan versi awal dari draf yang sudah disinkronkan sebelum menyunting revisi. Versi awal berlaku dari awal semester, sehingga tidak dapat memulihkan perubahan sebelumnya. Revisi berlaku pada tanggal pilihan hingga tanggal revisi berikutnya. Pada tanggal sama, nomor versi terbesar berlaku. Riwayat tersimpan di tabel versiJadwal, dibentuk otomatis oleh server. Sebelum versi pertama aplikasi menggunakan jadwal kerja. Editor dan cetak pengelola tetap menampilkan draf, pengguna baca saja melihat versi berlaku. Piket, jurnal, konfirmasi dan pantauan memakai tanggal kegiatan. Muat ulang perangkat lain setelah menerbitkan revisi.

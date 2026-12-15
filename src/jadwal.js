@@ -12,32 +12,10 @@ const jpHari=jumlahJP_;
 const hariAktif=()=>HARI_ALL.slice();
 const maxJP = () => Math.max(0, ...hariAktif().map(jpHari));
 const menit = t => { const m = String(t || '').match(/(\d{1,2})[.:](\d{2})/); return m ? +m[1] * 60 + +m[2] : 420; };
-const jamStr = m => `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`;
-// Satu acuan untuk semua kelas, contoh, presensi, impor dan cetak.
-function baris_waktu(h){
-  if(!jpHari(h))return [];
-  const pembuka=['Upacara Bendera','Literasi Budaya','Kepramukaan','Budaya Membaca','Pengajian'];
-  const out=[];
-  let m=7*60;
-  function tambah(t,durasi,ket,j){
-    const awal=jamStr(m);m+=durasi;
-    out.push({t,j,ket,w:awal+'–'+jamStr(m)});
-  }
-  tambah('kg',40,pembuka[HARI_ALL.indexOf(h)]);
-  for(let j=1;j<=jpHari(h);j++){
-    tambah('jp',35,'',j);
-    if(j===3){
-      tambah('ist',25,'Istirahat 1');
-      tambah('mbg',h==='Jumat'?25:30,'Makan Bergizi Gratis (MBG)');
-    }
-    if(j===6)tambah('ist',35,'Istirahat 2 (Ishoma)');
-  }
-  return out;
-}
 const jdId = (rid, h, j) => `${tpAktif()}|${semAktif()}|${rid}|${h}|${j}`;
 const jadwalSemester = () => live('jadwal').filter(x => x.tp === tpAktif() && x.sem === semAktif() && x.mapelId);
 const jadwalDraf = () => jadwalSemester().filter(x=>jpSah_(x.hari,x.jam));
-const jadwalAktif = () => can('jadwal') ? jadwalDraf() : jadwalPada(todayISO());
+const jadwalAktif = () => can('jadwal') ? jadwalDraf() : jadwalVersiPada(todayISO());
 function jdIndex() { const byCell = {}, byGuru = {}; jadwalAktif().forEach(x => { byCell[x.rombelId + '|' + x.hari + '|' + x.jam] = x; const k = x.guruId + '|' + x.hari + '|' + x.jam; (byGuru[k] = byGuru[k] || []).push(x); }); return { byCell, byGuru }; }
 const kodeGuru = g => { const p = prof(g.id || g); return p.kode || String(userName(g.id || g)).split(/[ ,.]+/).filter(w => w && w === w.toUpperCase() && w.length > 1).slice(0, 2).map(w => w[0]).join('') || '?'; };
 const mapelOf = id => live('mapel').find(m => m.id === id) || {};

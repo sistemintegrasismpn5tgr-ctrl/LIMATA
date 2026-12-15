@@ -164,7 +164,7 @@ function render() {
     const h = new Date().getHours(), salam = h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam';
     $('#hello').innerHTML = `Selamat ${salam}, <span class="name">${esc(S.nama)}</span>`;
     $('#sub').textContent = `Tahun pelajaran ${tpAktif()} · ${cfg('sem') ? 'Semester ' + cfg('sem') + ' · ' : ''}${tglID(todayISO())}`;
-    try { VIEWS[cur]($('#view')); } catch (e) { console.error(e); $('#view').innerHTML = `<div class="sheet"><h2>Terjadi kesalahan</h2><p class="mut">${esc(e.message)}</p></div>`; }
+    try { VIEWS[cur]($('#view')); if(['lapwali','kesiswaan','bk'].includes(cur))plLintas($('#view')); } catch (e) { console.error(e); $('#view').innerHTML = `<div class="sheet"><h2>Terjadi kesalahan</h2><p class="mut">${esc(e.message)}</p></div>`; }
   } finally { RENDERING = false; }
 }
 window.addEventListener('hashchange', () => S.d && render());

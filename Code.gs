@@ -77,6 +77,7 @@ const TABLES = {
   kerusakan: ['id', 'unit', 'asetId', 'tanggal', 'pelapor', 'uraian', 'tingkat', 'status', 'tindak', 'hapus'],
   kunjungan: ['id', 'tanggal', 'siswaId', 'kelas', 'keperluan', 'hapus'],
   presensi:  ['id', 'tanggal', 'siswaId', 'kelas', 'status', 'jam', 'ket', 'pencatat', 'hapus'],
+  pulang: ['id','tp','sem','tanggal','jenis','rid','sid','waktu','ket','oleh','versi','hapus'],
   absenGuru: ['id', 'tanggal', 'guruId', 'status', 'ket', 'pencatat', 'hapus'],
   pengganti: ['id', 'tanggal', 'hari', 'jam', 'rombelId', 'mapelId', 'guruId', 'tugas', 'penggantiId', 'ket', 'hapus'],
   kas:       ['id', 'tanggal', 'dana', 'arah', 'kategori', 'uraian', 'kelas', 'jumlah', 'bukti', 'pencatat', 'status', 'pemeriksa', 'batch', 'hapus'],
@@ -329,6 +330,7 @@ function handle_(p) {
         if(!ksBagiTulis_(siapa))throw Error('Hanya pengelola Kesiswaan/Kurikulum');
         const row=withLock_(()=>{const x=ksMplsValidasi_(p.row||{});upsert_('ksMpls',[x],siapa.nama);return x;});catat_(siapa.nama,'administrasi MPLS',row.id);return out_({ok:true,row});
       }
+      case 'pulangSimpan':return out_(withLock_(()=>pulangSimpan_(p,siapa)));
       case 'terbitJadwal':
         if(!admin&&!punya('Kurikulum'))throw Error('Hanya Kurikulum atau Admin dapat menerbitkan jadwal.');
         return out_(withLock_(()=>terbitJadwal_(p,siapa)));
@@ -345,6 +347,7 @@ function handle_(p) {
         if(p.tp!==tp||p.sem!==sem) throw Error('Periode berubah. Muat ulang aplikasi.');
         const data={};
         for(const k of tabel) data[k]=baca_(k).filter(x=>x.tanggal===tanggal&&x.hapus!=='1');
+        if(p.pulang)data.pulang=pulangBaca_(siapa).filter(r=>r.tanggal===tanggal);
         return out_({ok:true,id:siapa.id,tanggal,data});
       }
       case 'konfirmasiJP': {
@@ -767,6 +770,7 @@ function ambil_(siapa, pilih) {
     kerusakan: function () { return baca_('kerusakan'); },
     kunjungan: function () { return baca_('kunjungan'); },
     presensi: function () { return baca_('presensi'); },
+    pulang: function () {return pulangBaca_(siapa);},
     absenGuru: function () { return baca_('absenGuru'); },
     pengganti: function () { return baca_('pengganti'); },
     /* keuangan Humas: hanya peran kas & Kepala Sekolah (Admin Sistem tidak otomatis bisa membaca) */
@@ -809,7 +813,7 @@ function ambil_(siapa, pilih) {
   return d;
 }
 var daftarAmbil_ = [];
-const INTI_ = ['versiJadwal','config', 'users', 'profil', 'rombel', 'anggota', 'mapel', 'tugas', 'kalender', 'siswa', 'pengajuan'];
+const INTI_ = ['pulang','versiJadwal','config', 'users', 'profil', 'rombel', 'anggota', 'mapel', 'tugas', 'kalender', 'siswa', 'pengajuan'];
 
 /* ===== Tata Usaha: subbidang, validasi, gaji ===== */
 const SUB_TU = ['kepegawaian', 'kesiswaan', 'dapodik', 'bos', 'bop', 'persuratan'];
@@ -2029,7 +2033,10 @@ function simpanJP_(p,s) {
   const lama=new Map(aktif('konfirmasiJP').map(x=>[x.id,x]));
   const ids=aktif('siswa').filter(x=>(x.status||'Aktif')==='Aktif'&&x.kelas===r.nama).map(x=>x.id).sort();
   const harian=new Map(aktif('presensi').filter(x=>x.tanggal===t).map(x=>[x.siswaId,x.status]));
-  const dasar=ids.map(id=>[id,harian.get(id)||'']);
+  const izin=baca_('pulang').filter(r=>r.tp===tp&&r.sem===sem&&r.tanggal===t);
+  const izinAwal=plIzin_(izin,t,rid,p.jam[0]);
+  if(p.jam.some(j=>JSON.stringify(plIzin_(izin,t,rid,j))!==JSON.stringify(izinAwal)))throw Error('Izin pulang berubah. Muat ulang data.');
+  const dasar=ids.map(id=>[id,['S','I','A','D'].includes(harian.get(id))?harian.get(id):izinAwal.includes(id)?'I':harian.get(id)||'']);
   if(!ids.length||JSON.stringify(dasar)!==JSON.stringify(p.dasar)) throw Error('Data siswa atau presensi berubah. Muat ulang dahulu.');
   const absen=new Map(dasar.filter(([,v])=>['S','I','A','D'].includes(v)));
   if(!Array.isArray(p.ubah)||p.ubah.length>ids.length) throw Error('Perubahan tidak valid.');
@@ -2082,7 +2089,9 @@ function validasiPenggantiKur_(rows){
   const ids=new Set(rows.map(x=>x.id));
   if(ids.size!==rows.length)throw Error('Penugasan ganda dalam satu permintaan.');
   const kunci=x=>[x.tanggal,+x.jam,x.penggantiId].join('|');
-  const tugas=new Set(aktif('pengganti').filter(x=>x.penggantiId&&!ids.has(x.id)).map(kunci));
+  const pulang=aktif('pulang').filter(x=>x.tp===tp&&x.sem===sem);
+  const tanggalBaru=new Set(baru.map(x=>x.tanggal));
+  const tugas=new Set(aktif('pengganti').filter(x=>x.penggantiId&&!ids.has(x.id)&&tanggalBaru.has(x.tanggal)&&+x.jam<=plBatas_(pulang,x.tanggal)(x.rombelId)).map(kunci));
   for(const x of baru){
     const hari=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(x.tanggal+'T00:00:00Z').getUTCDay()];
     if(!jpSah_(hari,x.jam))throw Error('JP di luar jadwal sekolah.');
@@ -2096,8 +2105,59 @@ function validasiPenggantiKur_(rows){
   }
 }
 
+function pulangBaca_(s){
+  const {tp,sem}=lwTindakPeriode_(), ada=k=>s.peran.includes(k);
+  const luas=['Admin Sistem','Kurikulum','Kesiswaan','Kepala Sekolah','BK'].some(ada);
+  const rows=baca_('pulang').filter(r=>r.tp===tp&&r.sem===sem);
+  if(luas||!rows.length)return rows;
+  const wali=new Set(baca_('rombel').filter(r=>r.tp===tp&&r.hapus!=='1'&&r.waliId===s.id&&ada('Wali Kelas')).map(r=>r.id));
+  const piket=new Set(baca_('tt').filter(r=>r.tp===tp&&r.sem===sem&&r.guruId===s.id&&r.kategori==='Piket Harian'&&r.hapus!=='1').map(r=>r.jenis));
+  const hari=Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd');
+  const ajar=new Set(jadwalTanggal_(hari,tp,sem).filter(r=>r.hari===plHari_(hari)&&r.guruId===s.id).map(r=>r.rombelId));
+  for(const x of baca_('pengganti'))if(x.hapus!=='1'&&x.tanggal===hari&&x.penggantiId===s.id)ajar.add(x.rombelId);
+  return rows.flatMap(r=>{
+    if(piket.has('Piket Hari '+plHari_(r.tanggal))||wali.has(r.rid))return [r];
+    if(!r.sid||r.tanggal===hari&&ajar.has(r.rid))return [{...r,ket:'',oleh:''}];
+    return [];
+  });
+}
+function pulangSimpan_(p,s){
+  const {tp,sem}=lwTindakPeriode_(), t=p.tanggal, jenis=p.jenis, h=plHari_(t);
+  const y=Number(tp.slice(0,4)),genap=/genap|^2$/i.test(sem);
+  const awal=genap?(y+1)+'-01-01':y+'-07-01',akhir=genap?(y+1)+'-06-30':y+'-12-31';
+  if(!tp||!sem||p.tp!==tp||p.sem!==sem||!tanggalSah_(t)||t<awal||t>akhir||!jumlahJP_(h)||!['sekolah','kelas','siswa'].includes(jenis))throw Error('Periksa periode dan hari sekolah.');
+  const rid=jenis==='sekolah'?'':String(p.rid||''),sid=jenis==='siswa'?String(p.sid||''):'';
+  const id=JSON.stringify([tp,sem,t,jenis,rid,sid]);
+  const old=baca_('pulang').find(x=>x.id===id);
+  const kelas=baca_('rombel').find(x=>x.tp===tp&&x.id===rid&&x.hapus!=='1');
+  const pengelola=s.peran.some(k=>['Admin Sistem','Kurikulum','Kesiswaan','Kepala Sekolah'].includes(k));
+  const wali=s.peran.includes('Wali Kelas')&&kelas&&kelas.waliId===s.id;
+  const piket=baca_('tt').some(x=>x.tp===tp&&x.sem===sem&&x.guruId===s.id&&x.kategori==='Piket Harian'&&x.jenis==='Piket Hari '+h&&x.hapus!=='1');
+  if(!pengelola&&!(jenis==='siswa'&&(wali||piket)))throw Error('Di luar kewenangan pulang cepat.');
+  if((old?.versi||'')!==p.versi)throw Error('Catatan sudah berubah. Muat ulang data.');
+  const versi=String(Number(p.versi||0)+1);
+  let row;
+  if(p.batal===true){
+    if(!old||old.hapus==='1')throw Error('Catatan tidak ditemukan.');
+    row={...old,hapus:'1',versi,oleh:s.nama};
+  }else{
+    if(liburRI_(t)||baca_('kalender').some(x=>x.hapus!=='1'&&x.jenis==='Libur'&&x.mulai<=t&&(x.selesai||x.mulai)>=t))throw Error('Tanggal libur.');
+    if(jenis!=='sekolah'&&!kelas)throw Error('Kelas tidak valid.');
+    if(jenis==='siswa'&&(!sid||!baca_('siswa').some(x=>x.id===sid&&x.kelas===kelas.nama&&x.hapus!=='1'&&(x.status||'Aktif')==='Aktif')))throw Error('Siswa di luar kelas.');
+    const waktu=String(p.waktu||''), jp=baris_waktu(h).filter(x=>x.j);
+    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(waktu)||waktu<'07:00'||waktu>=jp[jp.length-1].w.slice(-5).replace('.',':'))throw Error('Waktu harus sebelum jam pulang reguler.');
+    if(!sid&&!jp.some(x=>x.w.slice(-5).replace('.',':')===waktu))throw Error('Pilih akhir JP yang berlaku.');
+    const ket=teks_(p.ket,180);
+    if(!ket.trim())throw Error('Isi alasan singkat.');
+    row={id,tp,sem,tanggal:t,jenis,rid,sid,waktu,ket,oleh:s.nama,versi,hapus:''};
+  }
+  upsert_('pulang',[row],s.nama);
+  return {ok:true,row};
+}
 function jadwalTanggal_(t,tp,sem){
-  return pilihVersi_(baca_('versiJadwal'),tp,sem,t)||baca_('jadwal').filter(x=>x.hapus!=='1'&&x.tp===tp&&x.sem===sem&&x.mapelId);
+  const batas=plBatas_(baca_('pulang').filter(r=>r.tp===tp&&r.sem===sem),t);
+  const jadwal=pilihVersi_(baca_('versiJadwal'),tp,sem,t)||baca_('jadwal').filter(x=>x.hapus!=='1'&&x.tp===tp&&x.sem===sem&&x.mapelId);
+  return jadwal.filter(x=>x.hari!==plHari_(t)||+x.jam<=batas(x.rombelId));
 }
 function terbitJadwal_(p,s){
   const {tp,sem}=lwTindakPeriode_(), y=Number(tp.slice(0,4)), genap=/genap|^2$/i.test(sem);
@@ -2150,6 +2210,45 @@ function statusRaporKur_(p){
 }
 
 // BEGIN KALENDER RI
+const jamStr = m => `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`;
+// Satu acuan untuk semua kelas, contoh, presensi, impor dan cetak.
+function baris_waktu(h){
+  if(!jumlahJP_(h))return [];
+  const pembuka=['Upacara Bendera','Literasi Budaya','Kepramukaan','Budaya Membaca','Pengajian'];
+  const out=[];
+  let m=7*60;
+  function tambah(t,durasi,ket,j){
+    const awal=jamStr(m);m+=durasi;
+    out.push({t,j,ket,w:awal+'–'+jamStr(m)});
+  }
+  tambah('kg',40,pembuka[['Senin','Selasa','Rabu','Kamis','Jumat'].indexOf(h)]);
+  for(let j=1;j<=jumlahJP_(h);j++){
+    tambah('jp',35,'',j);
+    if(j===3){
+      tambah('ist',25,'Istirahat 1');
+      tambah('mbg',h==='Jumat'?25:30,'Makan Bergizi Gratis (MBG)');
+    }
+    if(j===6)tambah('ist',35,'Istirahat 2 (Ishoma)');
+  }
+  return out;
+}
+function plHari_(t){
+  return ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(t+'T00:00:00Z').getUTCDay()];
+}
+function plBatas_(rows,t){
+  const jam=baris_waktu(plHari_(t)).filter(x=>x.j), batas=new Map();
+  for(const r of rows){
+    if(r.tanggal!==t||r.hapus==='1'||r.sid)continue;
+    const n=jam.filter(x=>x.w.slice(-5).replace('.',':')<=r.waktu).length;
+    batas.set(r.rid,Math.min(batas.get(r.rid)??9,n));
+  }
+  return rid=>Math.min(jam.length,batas.get('')??9,batas.get(rid)??9);
+}
+function plIzin_(rows,t,rid,j){
+  const awal=baris_waktu(plHari_(t)).find(x=>x.j===+j)?.w.slice(0,5).replace('.',':');
+  return rows.filter(r=>r.tanggal===t&&r.rid===rid&&r.sid&&r.hapus!=='1'&&r.waktu<=awal).map(r=>r.sid).sort();
+}
+
 function paketJadwal_(rows){
   return JSON.stringify(rows.map(x=>[x.hari,String(x.jam),x.rombelId,x.mapelId,x.guruId]).sort((a,b)=>JSON.stringify(a)<JSON.stringify(b)?-1:JSON.stringify(a)>JSON.stringify(b)?1:0));
 }

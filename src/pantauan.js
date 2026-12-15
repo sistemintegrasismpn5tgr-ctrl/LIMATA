@@ -67,10 +67,11 @@ function pmPanel(el,t,state={}){
     const link=out.querySelector('a');
     if(link)link.onclick=()=>{LS.set('pkD',t);LS.set('pkTab','guru')};
   }else{
-    const map=new Map(rows.map(x=>[x.id,x]));
+    const map=new Map(rows.map(x=>[x.id,x])),batas=plBatas_(plHari(t),t);
     out.innerHTML=`<div class="jiScroll pmGrid"><table><thead><tr><th>Jam</th>${dipilih.map(r=>'<th>'+esc(r.nama)+'</th>').join('')}</tr></thead><tbody>
       ${baris_waktu(hariDari(t)).filter(w=>w.j).map(w=>`<tr><th>JP ${w.j}<small>${w.w}</small></th>${dipilih.map(r=>{
         const x=map.get(jrId(t,r.id,w.j));
+        if(w.j>batas(r.id))return '<td class="mut">Pulang cepat</td>';
         if(!x)return '<td aria-label="Tidak terjadwal">—</td>';
         return `<td><div class="pm-${x.status}"><b>${esc(kodeMapel(x.mid))}</b><small>${esc(userName(x.pengganti?x.guru:x.asal))}</small>${pmLabel[x.status]}${x.pengganti&&x.konfirmasi?' ✓':''}${x.cek?' · Periksa ulang':''}</div></td>`;
       }).join('')}</tr>`).join('')}</tbody></table></div><small>✓ Pengganti sudah mengonfirmasi · — Tidak terjadwal</small>`;

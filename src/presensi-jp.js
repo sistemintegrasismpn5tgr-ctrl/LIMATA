@@ -43,15 +43,16 @@ function jpGuru(el){
   const waktu=h==='Minggu'?[]:baris_waktu(h);
   const perJam=new Set(live('presMapel').filter(p=>p.tanggal===t&&p.status).map(p=>p.jurnalId));
   for(const x of jpSlots(t).filter(x=>x.guru===S.id&&x.status!=='Perlu pengganti')){
+    x.izin=plIzin_(live('pulang'),t,x.rid,x.jam);
     const last=kelompok[kelompok.length-1], prev=last?.[last.length-1];
-    if(prev&&prev.jam+1===x.jam&&prev.rid===x.rid&&prev.mid===x.mid&&prev.asal===x.asal&&!perJam.has(x.id)&&!perJam.has(prev.id)&&!prev.record&&!x.record) last.push(x);
+    if(prev&&JSON.stringify(prev.izin)===JSON.stringify(x.izin)&&prev.jam+1===x.jam&&prev.rid===x.rid&&prev.mid===x.mid&&prev.asal===x.asal&&!perJam.has(x.id)&&!perJam.has(prev.id)&&!prev.record&&!x.record) last.push(x);
     else kelompok.push([x]);
   }
   const harian=new Map(presHari(t).map(p=>[p.siswaId,p.status])), kelas=kelasMap();
   el.innerHTML=kelompok.length?'':'<p class="note">'+(hariLibur(t)?'Hari libur.':'Tidak ada jam mengajar untuk dikonfirmasi hari ini.')+'</p>';
   for(const blok of kelompok){
     const {rid,mid,kelas:k,guru,asal,record}=blok[0], ss=kelas[k]||[], jam=blok.map(x=>x.jam);
-    const dasar=ss.map(s=>s.id).sort().map(id=>[id,harian.get(id)||'']);
+    const dasar=ss.map(s=>s.id).sort().map(id=>[id,['S','I','A','D'].includes(harian.get(id))?harian.get(id):blok[0].izin.includes(id)?'I':harian.get(id)||'']);
     const awal=new Map(dasar.filter(([,v])=>['A','S','I','D'].includes(v)));
     const lama=live('presMapel').filter(p=>blok.some(x=>x.id===p.jurnalId)&&p.status);
     const nilai=record?new Map(JSON.parse(record.absen)):new Map(awal);
@@ -61,6 +62,7 @@ function jpGuru(el){
     const rentang=w.length?w[0].split('–')[0]+'–'+w[w.length-1].split('–')[1]:'';
     box.innerHTML=`<h3>${esc(mapelOf(mid).nama||mid)} · ${esc(k)}</h3>
       <div class="mut small">Jam ${jam.length>1?jam[0]+'–'+jam[jam.length-1]:jam[0]} · ${rentang} ${guru!==asal?'· Guru pengganti':''}</div>
+      ${plInfoGuru(t,rid,jam)}
       <div class="jp-summary"></div><div class="jp-form" hidden></div>
       <div class="btns"></div><p class="small mut" role="status"></p>`;
     const form=box.querySelector('.jp-form'), bar=box.querySelector('.btns'), msg=box.querySelector('p');
@@ -141,6 +143,7 @@ function jpDashboard(el,t=todayISO(),jam=0,filter='Semua',tingkat=''){
       ${pa<guru.length?'<p><a href="#perangkat">Perangkat ajar '+(guru.length-pa)+' guru belum lengkap</a></p>':''}
       ${!perlu.length&&pa===guru.length?'<p>Tidak ada tindak lanjut saat ini.</p>':''}
       <p class="small mut">Status menunggu berarti guru belum mengonfirmasi kehadiran siswa. Kelas bisa tetap berlangsung.</p></section></div>
+    ${plDasbor(t,slots)}
     <div class="jp-stats">${info.map(([n,l,v,total,k])=>`<a class="jp-card" href="${k?'#'+k:'#jurnal'}" ${k?'':'data-monitor'}>${adminArt(n)}${l}<h2>${v} / ${total}</h2><progress max="${total||1}" value="${v}"></progress></a>`).join('')}</div>
     ${isAdmin()||has('Kurikulum','Kepala Sekolah')?'<section class="jp-card" data-pm-panel></section>':''}
     <div class="jp-grid"><section class="jp-card"><div class="btns"><h3>Pantauan kelas</h3><select aria-label="Tingkat" data-level>${optHtml([['','Semua tingkat'],...uniq(list.map(x=>jenjangOf(x.kelas))).filter(Boolean).map(v=>[v,'Kelas '+v])],tingkat)}</select></div>
@@ -154,6 +157,7 @@ function jpDashboard(el,t=todayISO(),jam=0,filter='Semua',tingkat=''){
     pmPanel(panel,t,pmState);
     panel.querySelector('.pmGrid')?.scrollTo(kiri,atas);
   }
+  plTautan(el);
   const pilihanJam=otomatis?0:jam;
   if(q('[data-jp-info]'))jpAwasi(el,t,pilihanJam,jam,filter,tingkat);
   q('input').onchange=e=>jpDashboard(el,e.target.value||todayISO());
@@ -219,11 +223,11 @@ function jpAwasi(el,t,pilihan,jam,filter,tingkat){
     if(sibuk()){pesan('Pembaruan ditunda sampai pengeditan dan penyimpanan selesai.');jadwalkan();return}
     tombol.disabled=true;
     pesan('Memeriksa status kelas…');
-    const tabel=['absenGuru','pengganti','konfirmasiJP'];
-    const harian=k=>sesi[k].filter(x=>x.tanggal===t&&x.hapus!=='1');
+    const tabel=['absenGuru','pengganti','konfirmasiJP'];if('pulang' in sesi)tabel.push('pulang');
+    const harian=k=>sesi[k].filter(x=>x.tanggal===t&&(k==='pulang'||x.hapus!=='1'));
     const sebelum=JSON.stringify(tabel.map(harian));
     try{
-      const r=await api('pantauJP',{tanggal:t,tp:tpAktif(),sem:semAktif()},AbortSignal.timeout(25000));
+      const r=await api('pantauJP',{pulang:tabel.includes('pulang'),tanggal:t,tp:tpAktif(),sem:semAktif()},AbortSignal.timeout(25000));
       if(!masihAktif())return;
       if(!r.ok||r.id!==id||r.tanggal!==t||!tabel.every(k=>Array.isArray(r.data?.[k])&&r.data[k].every(x=>x.tanggal===t))){
         // Jangan mengulang otentikasi yang ditolak dengan PIN yang sama.

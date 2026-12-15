@@ -4,6 +4,12 @@ const evVersi=()=>live('versiJadwal').filter(x=>x.tp===tpAktif()&&x.sem===semAkt
   .sort((a,b)=>b.mulai.localeCompare(a.mulai)||b.no-a.no);
 const evCache=new WeakMap();
 function jadwalPada(t){
+  const rows=live('pulang'),v=jadwalVersiPada(t);
+  if(!rows.length)return v;
+  const batas=plBatas_(rows,t),h=hariDari(t);
+  return v.filter(x=>x.hari!==h||+x.jam<=batas(x.rombelId));
+}
+function jadwalVersiPada(t){
   const v=evVersi().find(x=>x.mulai<=t);
   if(!v)return jadwalDraf();
   if(!evCache.has(v))evCache.set(v,pilihVersi_(live('versiJadwal'),v.tp,v.sem,t));
@@ -64,7 +70,7 @@ function evKalender(a,b){
     if(!pekan.has(senin))pekan.set(senin,{senin,n:0,jp:0,libur:[]});
     const p=pekan.get(senin);
     if(l){libur.push(t);p.libur.push(h+' · '+l.nama);continue}
-    hari.push(t);p.n++;p.jp+=jpHari(h);
+    hari.push(t);p.n++;p.jp+=plBatas_(live('pulang'),t)('');
   }
   const semua=[...pekan.values()];
   return {hari,libur,jp:semua.reduce((n,p)=>n+p.jp,0),penuh:semua.filter(p=>p.n===5).length,
@@ -165,7 +171,7 @@ function evPanel(el){
     const catatan=[];
     let angka=[];
     if(tab==='hari'||tab==='lap'){
-      angka=[[kal.hari.length,'hari efektif'],[kal.penuh,'pekan penuh'],[kal.sebagian,'pekan sebagian'],[kal.jp,'JP per kelas']];
+      angka=[[kal.hari.length,'hari efektif'],[kal.penuh,'pekan penuh'],[kal.sebagian,'pekan sebagian'],[kal.jp,'JP sekolah sebelum penyesuaian kelas']];
       catatan.push('Senin–Jumat di luar libur nasional dan libur sekolah yang tercatat. Pekan penuh berisi lima hari efektif. Pekan sebagian berisi satu sampai empat hari dalam rentang pilihan.');
     }
     if(tab==='jp'||tab==='lap'){
@@ -178,7 +184,7 @@ function evPanel(el){
       if(tab==='jp')tambah('Per mapel',['Mapel',...h],uniq(data.map(x=>x.mid)).map(mid=>[mapelOf(mid).nama||mid,...ringkas(data.filter(x=>x.mid===mid))]));
       tambah('Rincian JP',['Kelas','Mapel',...h],data.map(x=>[nama.get(x.rid),kodeMapel(x.mid),...ringkas([x])]).sort((x,y)=>sortKelas(x[0],y[0])));
     }
-    if(tab==='hari'||tab==='lap')tambah('Hari efektif',['Senin pekan','Hari efektif','JP per kelas','Libur tercatat'],kal.rows);
+    if(tab==='hari'||tab==='lap')tambah('Hari efektif',['Senin pekan','Hari efektif','JP sekolah','Libur tercatat'],kal.rows);
     if(rap){
       const nilai=evNilai(pilih,rapor);
       angka.push([rapor?nilai.rows.filter(r=>r[4]==='Siap ditinjau').length+' / '+pilih.length:'—','kelas siap ditinjau']);

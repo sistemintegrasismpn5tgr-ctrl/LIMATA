@@ -13,7 +13,7 @@ function kurKandidat(t,x){
     if(a.hari===hariDari(t)&&+a.jam===+x.jam)blokir.add(a.guruId);
   }
   for(const a of live('pengganti')){
-    if(!a.penggantiId)continue;
+    if(!a.penggantiId||!plJPBerlaku(a))continue;
     if(a.tanggal===t&&+a.jam===+x.jam){
       if(a.rombelId!==x.rombelId)blokir.add(a.penggantiId);
       continue;
@@ -150,9 +150,9 @@ function kurLaporan(el){
     const guru=guruList(), by=new Map(guru.map(g=>[g.id,[g.nama,0,0,0,0]]));
     const tambah=(g,i,n=1)=>{if(by.has(g))by.get(g)[i]+=n};
     for(const [id,n] of jumlah)tambah(id,1,n);
-    const pg=new Map(live('pengganti').filter(x=>rentang(x)&&x.penggantiId).map(x=>[x.id,x]));
+    const pg=new Map(live('pengganti').filter(x=>rentang(x)&&x.penggantiId&&plJPBerlaku(x)).map(x=>[x.id,x]));
     for(const x of pg.values())tambah(x.penggantiId,3);
-    for(const x of live('konfirmasiJP').filter(rentang)){
+    for(const x of live('konfirmasiJP').filter(rentang).filter(plJPBerlaku)){
       tambah(x.guruId,2);
       if(pg.get(x.id)?.penggantiId===x.guruId)tambah(x.guruId,4);
     }
