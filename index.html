@@ -3074,7 +3074,7 @@ async function jiImpor(file,hint){
 }
 
 function jiCetak(blok,kertas,guru){
-  const besar=kertas==='A3', batas=besar?24:16, pages=[];
+  const besar=kertas==='A3', batas=besar?30:15, pages=[];
   for(const {h,daftar} of blok){
     for(let i=0;i<daftar.length;i+=batas){
       const isi=daftar.slice(i,i+batas);
@@ -5589,8 +5589,8 @@ function pmPanel(el,t,state={}){
   el.querySelector('[data-pmx]').onclick=excel;
   el.querySelector('[data-pmp]').onclick=()=>{
     const pages=[];
-    for(let i=0;i<perKelas.length;i+=14){
-      pages.push(halaman(kopImg()+'<h3>'+esc(judulFile)+'</h3>'+pmTabel(['Kelas',...head],perKelas.slice(i,i+14))+
+    for(let i=0;i<perKelas.length;i+=15){
+      pages.push(halaman(kopImg()+'<h3>'+esc(judulFile)+'</h3>'+pmTabel(['Kelas',...head],perKelas.slice(i,i+15))+
         '<p>'+catatan+' · Halaman '+(pages.length+1)+'</p>',true));
     }
     pratinjau(judulFile,pages,{xlsx:excel});

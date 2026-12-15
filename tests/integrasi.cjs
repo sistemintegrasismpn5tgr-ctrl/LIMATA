@@ -5,7 +5,7 @@ const tanggal='2026-12-14',tp='2026/2027',sem='Ganjil';
 const fmt=ctx.Utilities.formatDate;
 ctx.Utilities.formatDate=(d,z,f)=>f==='yyyy-MM-dd'?tanggal:fmt(d,z,f);
 const seed=(t,rows)=>ctx.upsert_(t,rows,'Uji lokal');
-const kelas=Array.from({length:24},(_,i)=>({id:'r'+i,nama:(7+Math.floor(i/8))+String.fromCharCode(65+i%8),tp}));
+const kelas=Array.from({length:30},(_,i)=>({id:'r'+i,nama:(7+Math.floor(i/10))+String.fromCharCode(65+i%10),tp}));
 const guru=kelas.map((_,i)=>({id:'g'+i,nama:'Guru '+i,peran:'Guru'}));
 const users=[...guru,{id:'k',nama:'Wakasek Uji',peran:'Kurikulum'}];
 seed('config',[{id:'tp',value:tp},{id:'sem',value:sem}]);
@@ -28,11 +28,11 @@ if(process.argv.includes('--ukur')){
    const start={...meter},clock=performance.now();fn();
    console.log(label,JSON.stringify({ms:Math.round(performance.now()-clock),reads:meter.reads-start.reads,writes:meter.writes-start.writes,cells:meter.cells-start.cells}));
  }
- ukur('24 guru berurutan',()=>{for(let i=0;i<24;i++){const r=call(req(i));assert(r.ok,r.error);assert.equal(r.rows.length,2)}});
+ ukur('30 guru berurutan',()=>{for(let i=0;i<kelas.length;i++){const r=call(req(i));assert(r.ok,r.error);assert.equal(r.rows.length,2)}});
  assert.match(call(req(0)).error,/berubah/);
- const hasil=call(pantau);assert.equal(hasil.data.konfirmasiJP.length,48);
+ const hasil=call(pantau);assert.equal(hasil.data.konfirmasiJP.length,kelas.length*2);
  console.log('Respons dashboard (byte)',Buffer.byteLength(JSON.stringify(hasil)));
- ukur('60 kali pantau cache hangat',()=>{for(let i=0;i<60;i++)assert.equal(call(pantau).data.konfirmasiJP.length,48)});
+ ukur('60 kali pantau cache hangat',()=>{for(let i=0;i<60;i++)assert.equal(call(pantau).data.konfirmasiJP.length,kelas.length*2)});
 }else{
  require('node:readline').createInterface({input:process.stdin}).on('line',s=>console.log(JSON.stringify(call(JSON.parse(s)))));
 }

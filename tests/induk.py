@@ -8,21 +8,21 @@ url='http://localhost/index.html'
 hook="""
 window.indukUji=()=>{
  const tp='2026/2027',sem='Ganjil';
- const rombel=Array.from({length:24},(_,i)=>({tp,id:'r'+i,nama:(7+Math.floor(i/8))+String.fromCharCode(65+i%8)}));
+ const rombel=Array.from({length:30},(_,i)=>({tp,id:'r'+i,nama:(7+Math.floor(i/10))+String.fromCharCode(65+i%10)}));
  const mapel=['MTK','IPA','IPS','BIN','PJOK','BIG','PAI','SB'].map((kode,i)=>({kode,id:'m'+i,nama:MAPEL_STD.find(x=>x[0]===kode)[1]}));
- const users=['Anisa','Bagas','Dian','Fajar','Gita','Hana','Irfan','Joko','Laila','Nisa','Putri','Raka','Sari','Taufik','Wulan','Yusuf','Arum','Bima','Citra','Dewi','Eka','Farah','Gilang','Hadi'].map((nama,i)=>({nama:nama+' Contoh',id:'g'+i,jenis:'Guru'}));
+ const users=['Anisa','Bagas','Dian','Fajar','Gita','Hana','Irfan','Joko','Laila','Nisa','Putri','Raka','Sari','Taufik','Wulan','Yusuf','Arum','Bima','Citra','Dewi','Eka','Farah','Gilang','Hadi','Intan','Jaya','Kirana','Laras','Mira','Nanda'].map((nama,i)=>({nama:nama+' Contoh',id:'g'+i,jenis:'Guru'}));
  Object.assign(S,{id:'k',nama:'Kurikulum',peran:['Kurikulum'],d:{config:[{id:'tp',value:tp},{id:'sem',value:sem}],rombel,mapel,users,tugas:[],jadwal:[],siswa:[],kalender:[],profil:users.map((g,i)=>({id:g.id,data:JSON.stringify({kode:'G'+(i+1)})}))}});
  for(const [i,r] of rombel.entries()){
    for(let j=1;j<=9;j++){
-     const n=(i+Math.floor((j-1)/2))%24;
+     const n=(i+Math.floor((j-1)/2))%30;
      const row={tp,sem,hari:'Senin',jam:String(j),rombelId:r.id,guruId:'g'+n,mapelId:'m'+(n%8),id:jdId(r.id,'Senin',j)};
      if(j%2)S.d.tugas.push({...row,jp:j===9?1:2});
-     if(i===0&&j===8||i===1&&j===3||i===23&&j===5)continue;
+     if(i===0&&j===8||i===1&&j===3||i===29&&j===5)continue;
      if(i===3&&j===4){row.guruId='g3';row.mapelId='m3'}
      S.d.jadwal.push(row);
    }
    for(let j=1;j<=5;j++){
-     const n=(i+Math.floor((j-1)/2))%24;
+     const n=(i+Math.floor((j-1)/2))%30;
      S.d.jadwal.push({tp,sem,hari:'Jumat',jam:String(j),rombelId:r.id,guruId:'g'+n,mapelId:'m'+(n%8),id:jdId(r.id,'Jumat',j)});
    }
  }
@@ -88,7 +88,8 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
         expect(q('[data-ji="guru"]')).to_have_value('g0')
         assert awal==p.evaluate('jiRows()')
         p.evaluate('pulih()')
-        expect(q('.jiScroll thead th[scope=col]')).to_have_count(25)
+        expect(q('.jiScroll thead th[scope=col]')).to_have_count(31)
+        expect(q('.jiScroll thead th').last).to_have_text('9J')
         expect(q('.jiScroll tbody tr.jiJP')).to_have_count(9)
         expect(q('.jiScroll thead th').nth(1)).to_have_text('7A')
         expect(q('.jiScroll tbody tr.jiJP').nth(1).locator('th')).to_contain_text('JP 2')
@@ -108,7 +109,8 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
         if os.getenv('INDUK') and w==1440:q('.ji').screenshot(path=os.environ['INDUK']+'-jumat.png',animations='disabled')
         pilih('hari','Senin')
         pilih('tingkat','7')
-        expect(q('.jiScroll thead th')).to_have_count(9)
+        expect(q('.jiScroll thead th')).to_have_count(11)
+        expect(q('.jiScroll thead th').last).to_have_text('7J')
         pilih('kelas','r0')
         at(0,1).click();at(0,3).click()
         expect(q('#jiHint')).to_contain_text('Bentrok')
@@ -161,6 +163,7 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
                 q('#jiPrint').click()
                 expect(q('#pv .jiPage')).to_have_count(1 if paper=='A3' else 2)
                 expect(q('#pv .jiPage').first.locator('thead th').nth(1)).to_have_text('7A')
+                expect(q('#pv .jiPage thead th').last).to_have_text('9J')
                 expect(q('#pv .jiPage').first.locator('tbody tr.jiJP')).to_have_count(9)
                 p.evaluate('window.print=()=>{window.printed=true};window.printed=false')
                 q('#pvP').click()

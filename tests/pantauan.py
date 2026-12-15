@@ -8,26 +8,26 @@ url='http://localhost/index.html'
 hook="""
 window.pantau=()=>{
  const tp='2026/2027',sem='Ganjil',tanggal='2026-12-14';
- const rombel=Array.from({length:24},(_,i)=>({id:'r'+i,nama:(7+Math.floor(i/8))+String.fromCharCode(65+i%8),tp}));
- const users=Array.from({length:26},(_,i)=>({id:'g'+i,nama:['Anisa','Bima','Citra','Dian','Eka','Farah','Gita','Hadi'][i]||'Guru '+(i+1),jenis:'Guru'}));
+ const rombel=Array.from({length:30},(_,i)=>({id:'r'+i,nama:(7+Math.floor(i/10))+String.fromCharCode(65+i%10),tp}));
+ const users=Array.from({length:32},(_,i)=>({id:'g'+i,nama:['Anisa','Bima','Citra','Dian','Eka','Farah','Gita','Hadi'][i]||'Guru '+(i+1),jenis:'Guru'}));
  const mapel=['IPA','MTK','BIN','IPS','PJOK','PAI'].map(kode=>({nama:kode,kode,id:kode}));
  const jadwal=[],pengganti=[],konfirmasiJP=[];
  for(const hari of hariAktif())for(const [i,r] of rombel.entries())for(let j=1;j<=jpHari(hari);j++){
-   const n=(i+Math.floor((j-1)/2))%24;
+   const n=(i+Math.floor((j-1)/2))%30;
    const x={hari,jam:String(j),tp,sem,rombelId:r.id,mapelId:mapel[n%6].id,guruId:'g'+n};
    jadwal.push(x);
    if(hari!=='Senin')continue;
    const a={...x,id:jrId(tanggal,r.id,j),tanggal};
-   if(n===1&&j<3)pengganti.push({...a,penggantiId:'g24'});
+   if(n===1&&j<3)pengganti.push({...a,penggantiId:'g30'});
    if(n===1&&j===3)pengganti.push({...a,tugas:'Ya'});
-   if(j<=2&&i!==3)konfirmasiJP.push({...a,guruId:n===1?'g24':x.guruId});
+   if(j<=2&&i!==3)konfirmasiJP.push({...a,guruId:n===1?'g30':x.guruId});
  }
  Object.assign(S,{id:'k',nama:'Kurikulum',peran:['Kurikulum'],d:{
  config:[{id:'tp',value:tp},{id:'sem',value:sem}],users,rombel,mapel,jadwal,pengganti,konfirmasiJP,
  absenGuru:[{tanggal,guruId:'g1'}],kalender:[{mulai:'2026-12-16',jenis:'Libur',nama:'Libur uji'}],
  siswa:[],presensi:[],presMapel:[],jurnal:[],perangkat:[],supervisi:[],nilai:[]}});
  saveFile=async(n,b)=>{const wb=XLSX.read(await b.arrayBuffer());window.buku=wb.SheetNames.map(k=>XLSX.utils.sheet_to_json(wb.Sheets[k],{header:1}))};
- window.ujiCek=()=>{S.d.absenGuru.push({tanggal,guruId:'g24'});const n=pmHari(tanggal).filter(x=>x.cek).length;S.d.absenGuru.pop();return n};
+ window.ujiCek=()=>{S.d.absenGuru.push({tanggal,guruId:'g30'});const n=pmHari(tanggal).filter(x=>x.cek).length;S.d.absenGuru.pop();return n};
  window.segarkan=()=>jpDashboard($('#jpDash'),tanggal);
  startApp();
 }
@@ -56,8 +56,9 @@ with sync_playwright() as pw:
             if w!=320 and os.getenv('PM_PREVIEW'):
                 q('[data-pm-panel]').screenshot(path=root/'docs'/('pantauan-'+name+str(w)+'.png'),style='aside{visibility:hidden!important}.pmGrid{max-height:none!important}')
         expect(q('.pmGrid tbody tr')).to_have_count(9)
-        expect(q('.pmGrid thead th')).to_have_count(25)
-        assert q('.pmAngka b').all_text_contents()==['216','46','2','1','6']
+        expect(q('.pmGrid thead th')).to_have_count(31)
+        assert q('.pmGrid thead th').all_text_contents()[1:]==[str(n)+c for n in (7,8,9) for c in 'ABCDEFGHIJ']
+        assert q('.pmAngka b').all_text_contents()==['270','58','2','1','6']
         assert p.evaluate('ujiCek()')==2
         assert p.evaluate('document.body.scrollWidth<=innerWidth')
         capture('hari')
@@ -70,15 +71,15 @@ with sync_playwright() as pw:
         q('[data-pm=pekan]').click()
         assert q('.pmAngka b').first.inner_text()=='32'
         q('[aria-label="Kelas pantauan"]').select_option('')
-        assert q('.pmAngka b').first.inner_text()=='768'
+        assert q('.pmAngka b').first.inner_text()=='960'
         expect(q('.pmIsi')).to_contain_text('Libur uji')
         assert p.evaluate('document.body.scrollWidth<=innerWidth')
         if w==1280:
             capture('pekan')
             q('[data-pmx]').click()
             p.wait_for_function('window.buku')
-            assert p.evaluate('buku.map(x=>x.length)')==[28,6,769]
-            assert p.evaluate('buku[0][25][1]')==768
+            assert p.evaluate('buku.map(x=>x.length)')==[34,6,961]
+            assert p.evaluate('buku[0][31][1]')==960
             q('[data-pmp]').click()
             expect(q('#pv .rp-page.land')).to_have_count(2)
             p.evaluate('window.print=()=>{window.printed=true}')
@@ -95,6 +96,7 @@ with sync_playwright() as pw:
         q('[data-pm=hari]').click()
         q('[aria-label="Tanggal pantauan"]').fill('2026-12-18')
         expect(q('.pmGrid tbody tr')).to_have_count(5)
+        assert q('.pmAngka b').first.inner_text()=='150'
         q('[aria-label="Tanggal pantauan"]').fill('2026-12-19')
         expect(q('.pmGrid')).to_have_count(0)
         expect(q('[data-pmx]')).to_have_count(0)

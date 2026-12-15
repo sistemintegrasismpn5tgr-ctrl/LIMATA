@@ -93,8 +93,8 @@ function pmPanel(el,t,state={}){
   el.querySelector('[data-pmx]').onclick=excel;
   el.querySelector('[data-pmp]').onclick=()=>{
     const pages=[];
-    for(let i=0;i<perKelas.length;i+=14){
-      pages.push(halaman(kopImg()+'<h3>'+esc(judulFile)+'</h3>'+pmTabel(['Kelas',...head],perKelas.slice(i,i+14))+
+    for(let i=0;i<perKelas.length;i+=15){
+      pages.push(halaman(kopImg()+'<h3>'+esc(judulFile)+'</h3>'+pmTabel(['Kelas',...head],perKelas.slice(i,i+15))+
         '<p>'+catatan+' · Halaman '+(pages.length+1)+'</p>',true));
     }
     pratinjau(judulFile,pages,{xlsx:excel});

@@ -191,7 +191,7 @@ async function jiImpor(file,hint){
 }
 
 function jiCetak(blok,kertas,guru){
-  const besar=kertas==='A3', batas=besar?24:16, pages=[];
+  const besar=kertas==='A3', batas=besar?30:15, pages=[];
   for(const {h,daftar} of blok){
     for(let i=0;i<daftar.length;i+=batas){
       const isi=daftar.slice(i,i+batas);

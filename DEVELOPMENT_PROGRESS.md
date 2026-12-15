@@ -2,6 +2,11 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Acuan sekolah — 30 rombel
+- Pengguna mengonfirmasi 10 rombel per tingkat VII, VIII dan IX. Gunakan 7A–7J, 8A–8J dan 9A–9J sebagai contoh. Angka 24 kelas di catatan uji lama sudah digantikan. Nama dan jumlah pada aplikasi tetap mengikuti data rombel tahun pelajaran aktif.
+- Cabang revisi-30-rombel dari 402a955. Simulasi jadwal lengkap 270 JP kelas per hari Senin–Kamis dan 150 pada Jumat, total 1.230 seminggu tanpa libur. Contoh rekap dengan Rabu libur berjumlah 960 JP. Data uji siswa dan guru bersifat fiktif.
+- Cetak jadwal induk 30 rombel per hari satu halaman A3 atau dua halaman F4 mendatar. Rekap pantauan F4 15 rombel per halaman. Belum diterapkan ke produksi.
+
 ## Tahap 17–20 — Pemantauan pembelajaran
 - Cabang tahap-17-20-pantauan dari 2940c9f, belum ke main atau produksi. Tahap 17 mengikuti usulan terakhir. Urutan 18–20 dipilih sebagai kelanjutan pemantauan, belum ada spesifikasi terpisah dari sekolah.
 - 17. Dashboard Kurikulum → Pemantauan pembelajaran → Sehari penuh. Matriks kelas horizontal dan JP vertikal, mengikuti kalender sekolah, 9/5 JP. Menunggu konfirmasi tidak berarti kelas kosong. Tidak ada input baru bagi guru.
