@@ -343,6 +343,12 @@ console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa'
  assert(tulis('Wali Kelas',harian).ok);
  const req={action:'konfirmasiJP',tp,sem,tanggal:t,rid:'jp-r',mid:'jp-m',jam:[3,4],versi:['',''],dasar:[['jp-a','S'],['jp-b','']],ubah:[]};
  const send=(o={},r='Guru')=>call({...akun(r),...req,...o});
+ const hariUji=ctx.Utilities.formatDate;
+ for(const tanggal of ['2026-12-19','2026-12-20','2026-12-25','2027-01-05']){
+   ctx.Utilities.formatDate=(d,z,f)=>f==='yyyy-MM-dd'?tanggal:fmt(d,z,f);
+   assert.match(send({tanggal}).error,/Hari libur/);
+ }
+ ctx.Utilities.formatDate=hariUji;
  assert(!send({},'Wali Kelas').ok);
  for(const o of [{jam:[3,5]},{dasar:[]},{ubah:[['luar','X']]},{mid:'lain'},{tanggal:'2026-12-15'}])assert(!send(o).ok);
  const ok=send();assert(ok.ok,ok.error);assert.equal(ok.rows.length,2);

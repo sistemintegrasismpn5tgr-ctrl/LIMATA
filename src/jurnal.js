@@ -15,7 +15,7 @@ function jrIsi(el) {
   const gs = adm ? uniq(jadwalAktif().map(x => x.guruId)).map(id => (S.d.users || []).find(u => u.id === id)).filter(Boolean).sort(urutNama) : [];
   const gid = adm ? (LS.get('jrG', '') || S.id) : S.id, rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), W = baris_waktu(h);
   /* jadwal sendiri + jam saat menjadi guru pengganti */
-  const sl = jadwalAktif().filter(x => x.guruId === gid && x.hari === h).map(x => ({ rid: x.rombelId, mid: x.mapelId, jam: x.jam, ganti: false }))
+  const sl = hariLibur(t) ? [] : jadwalAktif().filter(x => x.guruId === gid && x.hari === h).map(x => ({ rid: x.rombelId, mid: x.mapelId, jam: x.jam, ganti: false }))
     .concat(('pengganti' in S.d ? pgHari(t) : []).filter(x => x.penggantiId === gid).map(x => ({ rid: x.rombelId, mid: x.mapelId, jam: x.jam, ganti: true, asal: x.guruId })))
     .sort((a, b) => a.jam - b.jam);
   let cur = LS.get('jrS', ''); if (!sl.some(x => x.rid + '|' + x.jam === cur)) cur = sl[0] ? sl[0].rid + '|' + sl[0].jam : '';
@@ -61,7 +61,7 @@ function jrRiwayat(el) {
 }
 function jrPantau(el) {
   if('konfirmasiJP' in S.d)return jpDashboard(el);
-  const t = jrTgl(), h = hariDari(t), J = jadwalAktif().filter(x => x.hari === h), isi = new Set(live('jurnal').filter(j => j.tanggal === t).map(j => j.rombelId + '|' + j.jam)), by = {};
+  const t = jrTgl(), h = hariDari(t), J = hariLibur(t) ? [] : jadwalAktif().filter(x => x.hari === h), isi = new Set(live('jurnal').filter(j => j.tanggal === t).map(j => j.rombelId + '|' + j.jam)), by = {};
   J.forEach(x => { const o = by[x.guruId] = by[x.guruId] || { n: 0, isi: 0 }; o.n++; if (isi.has(x.rombelId + '|' + x.jam)) o.isi++; });
   const R = Object.entries(by).sort((a, b) => (a[1].isi / a[1].n) - (b[1].isi / b[1].n));
   el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Tanggal<input type="date" id="jpD" value="${t}"></label><span class="small" style="align-self:end">${esc(h)} · ${J.length} jam terjadwal · ${[...isi].length} jurnal terisi</span></div>
@@ -81,25 +81,63 @@ function jrWali(el) {
 
 /* ===== KALENDER AKADEMIK ===== */
 const KAL_JENIS = [['Libur', '#c0392b'], ['Ujian/Asesmen', '#8e44ad'], ['Kegiatan sekolah', '#1d6b34'], ['Rapat', '#c99a00'], ['Lainnya', '#5d6d7e']];
-function hariLibur(t) { return live('kalender').find(k => k.jenis === 'Libur' && k.mulai <= t && (k.selesai || k.mulai) >= t) || null; }
-const kalWarna = j => (KAL_JENIS.find(x => x[0] === j) || KAL_JENIS[4])[1];
+function hariLibur(t, tanpaAkhirPekan = false) {
+  return live('kalender').find(k => k.jenis === 'Libur' && k.mulai <= t && (k.selesai || k.mulai) >= t) || liburRI_(t, tanpaAkhirPekan);
+}
+const kalSumber = {
+  2026:'https://www.kemenkopmk.go.id/pemerintah-tetapkan-17-hari-libur-nasional-dan-8-hari-cuti-bersama-tahun-2026',
+  2027:'https://www.kemenkopmk.go.id/sites/default/files/pengumuman/2026-09/SKB%20Libur%20Nasional%20dan%20Cuti%20Bersama%20Tahun%202027.pdf'
+};
+const labelAgenda = k => k.nasional ? k.jenis + ' · ' + k.nama : k.nama;
+function agendaKalender(t, akhir=t) {
+  const tahun = uniq([t.slice(0,4), akhir.slice(0,4)]);
+  const sekolah = live('kalender');
+  return sekolah.concat(tahun.flatMap(hariNasional_).filter(e => !sekolah.some(k =>
+    k.mulai===e.mulai && k.jenis==='Libur' && e.jenis==='Libur nasional' && normH(k.nama)===normH(e.nama))));
+}
+const kalWarna = j => ({'Libur nasional':'#b32342','Cuti bersama':'#965100','Peringatan':'#5545be'}[j] || (KAL_JENIS.find(x => x[0] === j) || KAL_JENIS[4])[1]);
 VIEWS.kalender = el => {
   if (perluGS(el, 'kalender')) return;
   const w = can('kalender'), ym = LS.get('kalM', todayISO().slice(0, 7)), [Y, M] = ym.split('-').map(Number), d1 = new Date(Y, M - 1, 1), nHari = new Date(Y, M, 0).getDate(), off = (d1.getDay() + 6) % 7;
-  const E = live('kalender').sort((a, b) => String(a.mulai).localeCompare(b.mulai)), padaTgl = t => E.filter(k => k.mulai <= t && (k.selesai || k.mulai) >= t);
-  const sel = Array.from({ length: off }, () => '<div></div>').concat(Array.from({ length: nHari }, (_, i) => { const t = `${ym}-${pad(i + 1)}`, ev = padaTgl(t), mg = new Date(t + 'T00:00:00').getDay() === 0;
-    return `<div style="border:1px solid var(--line);border-radius:8px;min-height:76px;padding:4px;background:${ev.some(e => e.jenis === 'Libur') || mg ? '#fdf0ee' : '#fff'}${t === todayISO() ? ';outline:2px solid var(--deep,#1d6b34)' : ''}"><div class="small" style="${mg ? 'color:var(--bad)' : ''}"><b>${i + 1}</b></div>${ev.map(e => `<div style="font-size:.68rem;line-height:1.2;margin-top:2px;border-left:3px solid ${kalWarna(e.jenis)};padding-left:3px">${esc(e.nama)}</div>`).join('')}</div>`; })).join('');
-  const bulanIni = E.filter(e => String(e.mulai).slice(0, 7) <= ym && String(e.selesai || e.mulai).slice(0, 7) >= ym);
+  const urut = (a,b) => String(a.mulai).localeCompare(b.mulai);
+  const E = live('kalender').sort(urut);
+  const bulanIni = agendaKalender(ym).filter(e => String(e.mulai).slice(0, 7) <= ym && String(e.selesai || e.mulai).slice(0, 7) >= ym).sort(urut);
+  let libur = 0;
+  const sel = '<div></div>'.repeat(off) + Array.from({length:nHari}, (_,i) => {
+    const t = ym+'-'+pad(i+1), tutup = hariLibur(t), ev = bulanIni.filter(k=>k.mulai<=t && (k.selesai||k.mulai)>=t);
+    if(tutup) libur++;
+    const detail = [tglID(t),tutup?'Libur':'Hari efektif',...ev.map(labelAgenda)].join(' · ');
+    return `<button type="button" data-tgl="${t}" class="kaDay${tutup?' kaOff':''}" ${t===todayISO()?'aria-current="date"':''} aria-label="${esc(detail)}">
+      <b>${i+1}</b>${tutup?'<small>Libur</small>':''}
+      ${ev.map(e=>`<span style="--ink:${kalWarna(e.jenis)}">${esc(e.jenis==='Cuti bersama' ? 'Cuti · '+e.nama : e.nama)}</span>`).join('')}
+    </button>`;
+  }).join('');
   el.innerHTML = `<div class="sheet"><span class="pill">Kalender akademik · TP ${esc(tpAktif())}</span>
-   <div class="row" style="gap:8px;margin:10px 0;align-items:center"><button class="btn sm" id="kaP">‹</button><b style="font-size:1.1rem;min-width:170px;text-align:center">${d1.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</b><button class="btn sm" id="kaN">›</button><button class="btn sm" id="kaT">Bulan ini</button>
-    <span style="flex:1"></span>${KAL_JENIS.map(([j, c]) => `<span class="small"><span style="display:inline-block;width:10px;height:10px;background:${c};border-radius:2px"></span> ${j}</span>`).join(' ')}</div>
-   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(h => `<div class="small c"><b>${h}</b></div>`).join('')}${sel}</div>
+   <div class="row kaNav"><button class="btn sm" id="kaP" aria-label="Bulan sebelumnya">‹</button><b>${d1.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</b><button class="btn sm" id="kaN" aria-label="Bulan berikutnya">›</button><button class="btn sm" id="kaT">Bulan ini</button>
+   <strong id="kaTotal">${nHari-libur} hari efektif · ${libur} hari libur</strong></div>
+   <div class="kaGrid">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((h,i) => `<b class="${i>4?'kaOff':''}">${h}</b>`).join('')}${sel}</div>
+   <p id="kaDetail" aria-live="polite">Pilih tanggal untuk melihat agenda.</p>
+   <div class="small"><b style="color:#b32342">● Libur</b>　<b style="color:#5545be">● Peringatan</b>　<b style="color:#965100">● Cuti bersama</b></div>
+   <p class="small">Sekolah Senin–Jumat. Peringatan dan cuti bersama tetap dihitung efektif kecuali ditandai libur oleh sekolah.
+   ${kalSumber[Y]?`<a href="${kalSumber[Y]}" target="_blank" rel="noopener">Libur dan cuti ${Y} · Kemenko PMK ↗</a>`:'<b>SKB tahun ini belum tersedia di aplikasi. Hitungan sementara hanya mencakup libur bertanggal tetap, akhir pekan, dan libur sekolah.</b>'}</p>
    ${w ? `<h3 style="margin-top:14px">Tambah agenda</h3><div class="row" style="gap:8px;flex-wrap:wrap"><label class="f">Mulai<input type="date" id="kaM" value="${ym}-01"></label><label class="f">Selesai<input type="date" id="kaS"></label><label class="f">Jenis<select id="kaJ">${optHtml(KAL_JENIS.map(x => x[0]), 'Kegiatan sekolah')}</select></label><label class="f">Nama agenda<input id="kaNm" style="min-width:240px"></label><button class="btn pri" id="kaGo" style="align-self:end">Simpan</button><label class="btn" style="align-self:end;cursor:pointer">Impor Excel<input type="file" id="kaI" accept=".xlsx,.xls" hidden></label></div>` : ''}
-   <h3 style="margin-top:14px">Agenda bulan ini</h3><div class="scroll"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Agenda</th><th></th></tr></thead><tbody>${bulanIni.map(e => `<tr><td class="small">${tgl2(e.mulai)}${e.selesai && e.selesai !== e.mulai ? ' – ' + tgl2(e.selesai) : ''}</td><td><span style="color:${kalWarna(e.jenis)}">●</span> ${esc(e.jenis)}</td><td>${esc(e.nama)}</td><td>${w ? `<button class="btn sm" data-kh="${e.id}">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="mut">Tidak ada.</td></tr>'}</tbody></table></div>
+   <h3 style="margin-top:14px">Agenda bulan ini</h3><div class="scroll"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Agenda</th><th></th></tr></thead><tbody>${bulanIni.map(e => `<tr><td class="small">${tgl2(e.mulai)}${e.selesai && e.selesai !== e.mulai ? ' – ' + tgl2(e.selesai) : ''}</td><td><span style="color:${kalWarna(e.jenis)}">●</span> ${esc(e.jenis)}</td><td>${esc(e.nama)}</td><td>${w && !e.nasional ? `<button class="btn sm" data-kh="${e.id}">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="mut">Tidak ada.</td></tr>'}</tbody></table></div>
    <div class="btns" style="margin-top:8px"><button class="btn sm" id="kaX">Unduh Excel (semua agenda)</button></div></div>`;
+  el.querySelectorAll('[data-tgl]').forEach(b=>b.onclick=()=>{
+    el.querySelector('[data-tgl][aria-pressed]')?.removeAttribute('aria-pressed');
+    b.setAttribute('aria-pressed','true');
+    $('#kaDetail').textContent=b.getAttribute('aria-label');
+    if(w) $('#kaM').value=b.dataset.tgl;
+  });
   const geser = n => { const d = new Date(Y, M - 1 + n, 1); LS.set('kalM', `${d.getFullYear()}-${pad(d.getMonth() + 1)}`); render(); };
   $('#kaP').onclick = () => geser(-1); $('#kaN').onclick = () => geser(1); $('#kaT').onclick = () => { LS.set('kalM', todayISO().slice(0, 7)); render(); };
-  $('#kaX').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Mulai', 'Selesai', 'Jenis', 'Agenda'], ...E.map(e => [e.mulai, e.selesai, e.jenis, e.nama])]), 'Kalender'); saveFile('Kalender Akademik.xlsx', xlsxBlob(wb)); };
+  $('#kaX').onclick = () => {
+    const wb = XLSX.utils.book_new();
+    const sheet = (nama,rows) => XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Mulai','Selesai','Jenis','Agenda'], ...rows.map(e=>[e.mulai,e.selesai,e.jenis,e.nama])]),nama);
+    sheet('Kalender',E);
+    sheet('Nasional '+Y,hariNasional_(Y).sort(urut));
+    saveFile('Kalender Akademik.xlsx', xlsxBlob(wb));
+  };
   if (!w) return;
   el.querySelectorAll('[data-kh]').forEach(b => b.onclick = () => { upsertLocal('kalender', [Object.assign({}, E.find(e => e.id === b.dataset.kh), { hapus: '1' })], { undoLabel: 'hapus agenda' }); render(); });
   $('#kaGo').onclick = () => { const n = $('#kaNm').value.trim(), m = $('#kaM').value; if (!n || !m) { toast('Isi tanggal dan nama agenda'); return; } upsertLocal('kalender', [{ id: uid('kl'), mulai: m, selesai: $('#kaS').value || m, jenis: $('#kaJ').value, nama: n, ket: '', hapus: '' }], { undoLabel: 'tambah agenda' }); render(); toast('Tersimpan', true); };

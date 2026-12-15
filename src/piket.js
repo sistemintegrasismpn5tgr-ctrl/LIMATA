@@ -67,7 +67,7 @@ function pkSiswa(el, t, w) {
   el.querySelectorAll('[data-pk]').forEach(i => i.onchange = () => { simpan(i.dataset.pk, { ket: i.value.trim() }, 'ubah keterangan'); toast('Tersimpan', true); });
 }
 /* slot mengajar guru pada tanggal itu, dari jadwal pelajaran */
-function slotGuru(gid, t) { const h = hariDari(t), W = baris_waktu(h); return jadwalAktif().filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }
+function slotGuru(gid, t) { if (hariLibur(t)) return []; const h = hariDari(t), W = baris_waktu(h); return jadwalAktif().filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }
 function pkGuru(el, t, w) {
   const G = agHari(t).sort((a, b) => urutNama({ nama: userName(a.guruId) }, { nama: userName(b.guruId) })), PG = {}; pgHari(t).forEach(x => PG[x.rombelId + '|' + x.jam] = x);
   const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), adaJadwal = jadwalAktif().length > 0, h = hariDari(t);

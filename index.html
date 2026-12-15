@@ -341,6 +341,23 @@ body.kurikulum-jp:has(#app:not([hidden])){--bg:#f7f7fe;--ink:#272449;--muted:#68
 .jp-form select,.jp-dash select,.jp-dash input{width:auto;max-width:100%;padding:7px;border-radius:9px;border:1px solid #dad7ed;background:white}
 @media(max-width:1080px){.jp-grid{grid-template-columns:minmax(0,1fr)}.jp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.jp-dash,.jp-grid,.jp-stats{gap:10px}.jp-card{padding:14px}.jp-banner{padding:16px 39% 16px 14px}.jp-banner img{width:37%}.jp-list .tag{float:none;display:block;width:max-content;margin-top:5px}}
+.kaNav{gap:7px;margin:14px 0;align-items:center;flex-wrap:wrap}
+.kaNav b{font-size:1.05rem;min-width:145px;text-align:center}
+#kaTotal{margin-left:auto;font-size:.85rem;color:#494195}
+.kaGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.kaGrid>b{text-align:center;padding:6px;border-radius:8px;background:#f2f3fc;font-size:.8rem}
+.kaDay{display:block;text-align:left;align-content:start;min-height:74px;padding:7px;border:1px solid #e4e6f2;border-radius:10px;background:white;color:#293255;cursor:pointer;font:inherit;font-size:.85rem}
+.kaGrid .kaOff{background:#fff0f2;color:#b32342;border-color:#ffdce2}
+.kaDay small{margin-left:6px;font-size:.66rem}
+.kaDay span{display:block;margin-top:4px;font-size:.73rem;line-height:1.25;color:var(--ink);border-left:3px solid;padding-left:4px;overflow-wrap:anywhere}
+.kaDay[aria-current]{box-shadow:inset 0 0 0 2px #786be2}
+.kaDay:hover,.kaDay[aria-pressed=true]{outline:2px solid #494195}
+#kaDetail{font-size:.84rem;background:#f4f4ff;color:#383578;border-radius:9px;padding:10px;overflow-wrap:anywhere}
+@media(max-width:850px){
+.kaGrid{gap:3px}.kaGrid>b{padding:4px 0}.kaDay{min-height:49px;text-align:center;padding:5px 0}
+.kaDay small{display:none}.kaDay b{display:block}.kaDay span{display:inline-block;background:var(--ink);width:6px;height:6px;border:none;padding:0;margin:2px 1px;border-radius:50%;font-size:0;overflow:hidden}
+.kaNav b{min-width:0;font-size:.9rem}#kaTotal{width:100%}
+}
 </style>
 </head>
 <body>
@@ -376,6 +393,45 @@ body.kurikulum-jp:has(#app:not([hidden])){--bg:#f7f7fe;--ink:#272449;--muted:#68
 <div class="dlg" id="dlg"><div class="sheet" id="dlgBody"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>{
+// BEGIN KALENDER RI
+// Disertakan juga oleh build.sh. Sumber SKB Kemenko PMK ditautkan di kalender.
+function hariNasional_(tahun) {
+  const tetap = {'01-01':'Tahun Baru Masehi','05-01':'Hari Buruh Internasional','06-01':'Hari Lahir Pancasila','08-17':'Hari Kemerdekaan RI','12-25':'Natal'};
+  const isra='Isra Mikraj Nabi Muhammad SAW', maulid='Maulid Nabi Muhammad SAW', imlek='Tahun Baru Imlek',
+    nyepi='Hari Suci Nyepi', fitri='Idulfitri', wafat='Wafat Yesus Kristus', paskah='Paskah',
+    kenaikan='Kenaikan Yesus Kristus', adha='Iduladha', waisak='Hari Raya Waisak', hijriah='Tahun Baru Islam';
+  const libur = {
+    2026:{'01-16':isra,'02-17':imlek,'03-19':nyepi,'03-21':fitri,'03-22':fitri,'04-03':wafat,'04-05':paskah,
+      '05-14':kenaikan,'05-27':adha,'05-31':waisak,'06-16':hijriah,'08-25':maulid},
+    2027:{'01-05':isra,'02-06':imlek,'03-08':nyepi,'03-10':fitri,'03-11':fitri,'03-26':wafat,'03-28':paskah,
+      '05-06':kenaikan,'05-17':adha,'05-20':waisak,'06-06':hijriah,'08-15':maulid,'12-26':isra}
+  };
+  const cuti = {
+    2026:{'02-16':imlek,'03-18':nyepi,'03-20':fitri,'03-23':fitri,'03-24':fitri,'05-15':kenaikan,'05-28':adha,'12-24':'Natal'},
+    2027:{'02-05':imlek,'03-09':fitri,'03-12':fitri,'03-15':fitri,'03-25':wafat,'05-18':adha,'05-19':waisak,'12-24':'Natal'}
+  };
+  const peringatan = {
+    '01-03':'Hari Amal Bakti Kementerian Agama','01-25':'Hari Gizi Nasional','02-09':'Hari Pers Nasional',
+    '02-21':'Hari Peduli Sampah Nasional','03-09':'Hari Musik Nasional','04-21':'Hari Kartini',
+    '05-02':'Hari Pendidikan Nasional','05-20':'Hari Kebangkitan Nasional','06-29':'Hari Keluarga Nasional',
+    '07-23':'Hari Anak Nasional','08-14':'Hari Pramuka','09-09':'Hari Olahraga Nasional',
+    '10-01':'Hari Kesaktian Pancasila','10-02':'Hari Batik Nasional','10-22':'Hari Santri','10-28':'Hari Sumpah Pemuda',
+    '11-10':'Hari Pahlawan','11-12':'Hari Kesehatan Nasional','11-25':'Hari Guru Nasional',
+    '12-19':'Hari Bela Negara','12-22':'Hari Ibu'
+  };
+  const rows = (jenis, daftar) => Object.entries(daftar).map(([md,nama]) => {
+    const mulai=tahun+'-'+md;
+    return {id:'ri-'+jenis+'-'+mulai, nasional:true, mulai, selesai:mulai, jenis, nama};
+  });
+  return rows('Libur nasional',Object.assign(tetap,libur[tahun])).concat(rows('Cuti bersama',cuti[tahun]||{}),rows('Peringatan',peringatan));
+}
+function liburRI_(t, tanpaAkhirPekan) {
+  const resmi=hariNasional_(String(t).slice(0,4)).find(a=>a.mulai===t && a.jenis==='Libur nasional');
+  if(resmi) return resmi;
+  const d=new Date(t+'T00:00:00Z').getUTCDay();
+  return !tanpaAkhirPekan && (d===0 || d===6) ? {nama:'Libur akhir pekan',jenis:'Libur'} : null;
+}
+// END KALENDER RI
 /* ===== Pengaturan pemasangan ===== */
 const API_URL = "https://script.google.com/macros/s/AKfycbyjDbKtLZWbWlflTFFSPLelkoUSbEcvv1mQwvFEJSvf83aPF9E-ECyJLUW-c7sxfddxMQ/exec"; // tempel URL Apps Script (berakhiran /exec) di sini setelah server dipasang
 
@@ -709,7 +765,7 @@ const anggotaTP = (tp = tpAktif()) => live('anggota').filter(a => a.tp === tp);
 const siswaAktif = () => live('siswa').filter(s => (s.status || 'Aktif') === 'Aktif');
 function berandaHariIni() {
   if (!S.d || !('presensi' in S.d)) return '';
-  const t = todayISO(), h = hariDari(t), piketSaya = petugasPiket(h).includes(S.id), ajar = jadwalAktif().filter(x => x.guruId === S.id && x.hari === h).sort((a, b) => a.jam - b.jam), ganti = pgHari(t).filter(x => x.penggantiId === S.id);
+  const t = todayISO(), h = hariDari(t), libur = hariLibur(t), piketSaya = !libur && petugasPiket(h).includes(S.id), ajar = libur ? [] : jadwalAktif().filter(x => x.guruId === S.id && x.hari === h).sort((a, b) => a.jam - b.jam), ganti = libur ? [] : pgHari(t).filter(x => x.penggantiId === S.id);
   const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), P = presHari(t), G = agHari(t), lihatSemua = isAdmin() || has('Kepala Sekolah', 'Kurikulum', 'Kesiswaan');
   const bag = [];
   if (piketSaya) bag.push(`<div class="note warn">Hari ini Bapak/Ibu bertugas <b>piket</b>. <a href="#piket">Buka Dasbor Guru Piket</a> untuk mencatat kehadiran siswa dan guru.</div>`);
@@ -717,7 +773,7 @@ function berandaHariIni() {
   const dsp = 'disposisi' in S.d ? live('disposisi').filter(d => String(d.kepada).split(',').includes(S.id) && d.status !== 'Selesai') : [];
   if (dsp.length) bag.push(`<div class="note">Ada <b>${dsp.length}</b> disposisi surat untuk Bapak/Ibu yang belum selesai. <a href="#tu">Buka</a></div>`);
   if (S.pinAwal) bag.push('<div class="note warn">PIN Admin Sistem masih <b>123456</b>. Segera ganti di menu Akun Saya.</div>');
-  if ('kalender' in S.d) { const sp = isoLokal(new Date(Date.now() + 7 * 864e5)), ag = live('kalender').filter(k => (k.selesai || k.mulai) >= t && k.mulai <= sp).sort((a, b) => a.mulai.localeCompare(b.mulai)); if (ag.length) bag.push(`<p class="small">Agenda 7 hari ke depan: ${ag.map(k => `<b>${esc(tgl2(k.mulai))}</b> ${esc(k.nama)}`).join(' · ')} <a href="#kalender">Kalender</a></p>`); }
+  if ('kalender' in S.d) { const sp = isoLokal(new Date(Date.now() + 7 * 864e5)), ag = agendaKalender(t, sp).filter(k => (k.selesai || k.mulai) >= t && k.mulai <= sp).sort((a, b) => a.mulai.localeCompare(b.mulai)); if (ag.length) bag.push(`<p class="small">Agenda 7 hari ke depan: ${ag.map(k => `<b>${esc(tgl2(k.mulai))}</b> ${esc(labelAgenda(k))}`).join(' · ')} <a href="#kalender">Kalender</a></p>`); }
 
   if ('rapat' in S.d) live('rapat').filter(r => r.tanggal === t).forEach(r => { const ikut = pesertaRapat(r).some(g => g.id === S.id), h = hadirRapat(r.id)[S.id]; if (ikut && !(h && h.status)) bag.push(`<div class="note">Hari ini ada rapat <b>${esc(r.acara)}</b> pukul ${esc(r.mulai)} di ${esc(r.tempat)}. <a href="#rapat">Isi kehadiran</a></div>`); });
   if (ajar.length) bag.push(`<p class="small">Jadwal mengajar Anda hari ini (${esc(h)}): ${ajar.map(x => `<b>${x.jam}</b> ${esc(rbN[x.rombelId] || '')} ${esc(kodeMapel(x.mapelId))}`).join(' · ')}</p>`);
@@ -2462,7 +2518,7 @@ function skTeks() {
 }
 const perluGS = (el, t) => { if (S.d && t in S.d) return false; el.innerHTML = `<div class="sheet"><p class="note">Menu ini butuh <b>Code.gs versi terbaru</b> di Apps Script. Isian belum bisa disimpan sampai Code.gs diperbarui (Terapkan → Kelola penerapan → Edit → Versi baru), lalu buka ulang LIMATA dengan Ctrl+F5.</p></div>`; return true; };
 /* ===== KURIKULUM: JADWAL PELAJARAN (anti-bentrok, susun otomatis, cetak F4) ===== */
-const HARI_ALL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const HARI_ALL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
 const JW_DEF = { hari: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'], durasi: 40,
   per: { Senin: { jp: 8, mulai: '07:00', pembuka: 40, ketPembuka: 'Upacara / Pembiasaan', ist: '4:20,6:30' }, Selasa: { jp: 8, mulai: '07:00', pembuka: 15, ketPembuka: 'Pembiasaan', ist: '4:20,6:30' },
     Rabu: { jp: 8, mulai: '07:00', pembuka: 15, ketPembuka: 'Pembiasaan', ist: '4:20,6:30' }, Kamis: { jp: 8, mulai: '07:00', pembuka: 15, ketPembuka: 'Pembiasaan', ist: '4:20,6:30' },
@@ -2471,7 +2527,7 @@ const JW_DEF = { hari: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'], durasi: 40
 function JW() { let o = {}; try { o = JSON.parse(cfg('jadwalWaktu') || '{}'); } catch (e) { } const W = Object.assign({}, JW_DEF, o); W.per = {}; HARI_ALL.forEach(h => W.per[h] = Object.assign({}, JW_DEF.per[h], (o.per || {})[h] || {})); return W; }
 function jwSimpan(ubah) { const W = JW(); ubah(W); upsertLocal('config', [{ id: 'jadwalWaktu', value: JSON.stringify(W) }], { undoLabel: 'ubah pengaturan waktu jadwal' }); toast('Tersimpan', true); }
 const jpHari = h => nNum(JW().per[h].jp);
-const hariAktif = () => JW().hari.filter(h => jpHari(h) > 0);
+const hariAktif = () => JW().hari.filter(h => HARI_ALL.includes(h) && jpHari(h) > 0);
 const maxJP = () => Math.max(0, ...hariAktif().map(jpHari));
 const menit = t => { const m = String(t || '').match(/(\d{1,2})[.:](\d{2})/); return m ? +m[1] * 60 + +m[2] : 420; };
 const jamStr = m => `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`;
@@ -2485,7 +2541,7 @@ function baris_waktu(h) {
   return out;
 }
 const jdId = (rid, h, j) => `${tpAktif()}|${semAktif()}|${rid}|${h}|${j}`;
-const jadwalAktif = () => live('jadwal').filter(x => x.tp === tpAktif() && x.sem === semAktif() && x.mapelId);
+const jadwalAktif = () => live('jadwal').filter(x => HARI_ALL.includes(x.hari) && x.tp === tpAktif() && x.sem === semAktif() && x.mapelId);
 function jdIndex() { const byCell = {}, byGuru = {}; jadwalAktif().forEach(x => { byCell[x.rombelId + '|' + x.hari + '|' + x.jam] = x; const k = x.guruId + '|' + x.hari + '|' + x.jam; (byGuru[k] = byGuru[k] || []).push(x); }); return { byCell, byGuru }; }
 const kodeGuru = g => { const p = prof(g.id || g); return p.kode || String(userName(g.id || g)).split(/[ ,.]+/).filter(w => w && w === w.toUpperCase() && w.length > 1).slice(0, 2).map(w => w[0]).join('') || '?'; };
 const mapelOf = id => live('mapel').find(m => m.id === id) || {};
@@ -3790,7 +3846,7 @@ function pkSiswa(el, t, w) {
   el.querySelectorAll('[data-pk]').forEach(i => i.onchange = () => { simpan(i.dataset.pk, { ket: i.value.trim() }, 'ubah keterangan'); toast('Tersimpan', true); });
 }
 /* slot mengajar guru pada tanggal itu, dari jadwal pelajaran */
-function slotGuru(gid, t) { const h = hariDari(t), W = baris_waktu(h); return jadwalAktif().filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }
+function slotGuru(gid, t) { if (hariLibur(t)) return []; const h = hariDari(t), W = baris_waktu(h); return jadwalAktif().filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }
 function pkGuru(el, t, w) {
   const G = agHari(t).sort((a, b) => urutNama({ nama: userName(a.guruId) }, { nama: userName(b.guruId) })), PG = {}; pgHari(t).forEach(x => PG[x.rombelId + '|' + x.jam] = x);
   const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), adaJadwal = jadwalAktif().length > 0, h = hariDari(t);
@@ -4234,7 +4290,7 @@ function jrIsi(el) {
   const gs = adm ? uniq(jadwalAktif().map(x => x.guruId)).map(id => (S.d.users || []).find(u => u.id === id)).filter(Boolean).sort(urutNama) : [];
   const gid = adm ? (LS.get('jrG', '') || S.id) : S.id, rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), W = baris_waktu(h);
   /* jadwal sendiri + jam saat menjadi guru pengganti */
-  const sl = jadwalAktif().filter(x => x.guruId === gid && x.hari === h).map(x => ({ rid: x.rombelId, mid: x.mapelId, jam: x.jam, ganti: false }))
+  const sl = hariLibur(t) ? [] : jadwalAktif().filter(x => x.guruId === gid && x.hari === h).map(x => ({ rid: x.rombelId, mid: x.mapelId, jam: x.jam, ganti: false }))
     .concat(('pengganti' in S.d ? pgHari(t) : []).filter(x => x.penggantiId === gid).map(x => ({ rid: x.rombelId, mid: x.mapelId, jam: x.jam, ganti: true, asal: x.guruId })))
     .sort((a, b) => a.jam - b.jam);
   let cur = LS.get('jrS', ''); if (!sl.some(x => x.rid + '|' + x.jam === cur)) cur = sl[0] ? sl[0].rid + '|' + sl[0].jam : '';
@@ -4280,7 +4336,7 @@ function jrRiwayat(el) {
 }
 function jrPantau(el) {
   if('konfirmasiJP' in S.d)return jpDashboard(el);
-  const t = jrTgl(), h = hariDari(t), J = jadwalAktif().filter(x => x.hari === h), isi = new Set(live('jurnal').filter(j => j.tanggal === t).map(j => j.rombelId + '|' + j.jam)), by = {};
+  const t = jrTgl(), h = hariDari(t), J = hariLibur(t) ? [] : jadwalAktif().filter(x => x.hari === h), isi = new Set(live('jurnal').filter(j => j.tanggal === t).map(j => j.rombelId + '|' + j.jam)), by = {};
   J.forEach(x => { const o = by[x.guruId] = by[x.guruId] || { n: 0, isi: 0 }; o.n++; if (isi.has(x.rombelId + '|' + x.jam)) o.isi++; });
   const R = Object.entries(by).sort((a, b) => (a[1].isi / a[1].n) - (b[1].isi / b[1].n));
   el.innerHTML = `<div class="row" style="gap:10px;margin-bottom:8px"><label class="f">Tanggal<input type="date" id="jpD" value="${t}"></label><span class="small" style="align-self:end">${esc(h)} · ${J.length} jam terjadwal · ${[...isi].length} jurnal terisi</span></div>
@@ -4300,25 +4356,63 @@ function jrWali(el) {
 
 /* ===== KALENDER AKADEMIK ===== */
 const KAL_JENIS = [['Libur', '#c0392b'], ['Ujian/Asesmen', '#8e44ad'], ['Kegiatan sekolah', '#1d6b34'], ['Rapat', '#c99a00'], ['Lainnya', '#5d6d7e']];
-function hariLibur(t) { return live('kalender').find(k => k.jenis === 'Libur' && k.mulai <= t && (k.selesai || k.mulai) >= t) || null; }
-const kalWarna = j => (KAL_JENIS.find(x => x[0] === j) || KAL_JENIS[4])[1];
+function hariLibur(t, tanpaAkhirPekan = false) {
+  return live('kalender').find(k => k.jenis === 'Libur' && k.mulai <= t && (k.selesai || k.mulai) >= t) || liburRI_(t, tanpaAkhirPekan);
+}
+const kalSumber = {
+  2026:'https://www.kemenkopmk.go.id/pemerintah-tetapkan-17-hari-libur-nasional-dan-8-hari-cuti-bersama-tahun-2026',
+  2027:'https://www.kemenkopmk.go.id/sites/default/files/pengumuman/2026-09/SKB%20Libur%20Nasional%20dan%20Cuti%20Bersama%20Tahun%202027.pdf'
+};
+const labelAgenda = k => k.nasional ? k.jenis + ' · ' + k.nama : k.nama;
+function agendaKalender(t, akhir=t) {
+  const tahun = uniq([t.slice(0,4), akhir.slice(0,4)]);
+  const sekolah = live('kalender');
+  return sekolah.concat(tahun.flatMap(hariNasional_).filter(e => !sekolah.some(k =>
+    k.mulai===e.mulai && k.jenis==='Libur' && e.jenis==='Libur nasional' && normH(k.nama)===normH(e.nama))));
+}
+const kalWarna = j => ({'Libur nasional':'#b32342','Cuti bersama':'#965100','Peringatan':'#5545be'}[j] || (KAL_JENIS.find(x => x[0] === j) || KAL_JENIS[4])[1]);
 VIEWS.kalender = el => {
   if (perluGS(el, 'kalender')) return;
   const w = can('kalender'), ym = LS.get('kalM', todayISO().slice(0, 7)), [Y, M] = ym.split('-').map(Number), d1 = new Date(Y, M - 1, 1), nHari = new Date(Y, M, 0).getDate(), off = (d1.getDay() + 6) % 7;
-  const E = live('kalender').sort((a, b) => String(a.mulai).localeCompare(b.mulai)), padaTgl = t => E.filter(k => k.mulai <= t && (k.selesai || k.mulai) >= t);
-  const sel = Array.from({ length: off }, () => '<div></div>').concat(Array.from({ length: nHari }, (_, i) => { const t = `${ym}-${pad(i + 1)}`, ev = padaTgl(t), mg = new Date(t + 'T00:00:00').getDay() === 0;
-    return `<div style="border:1px solid var(--line);border-radius:8px;min-height:76px;padding:4px;background:${ev.some(e => e.jenis === 'Libur') || mg ? '#fdf0ee' : '#fff'}${t === todayISO() ? ';outline:2px solid var(--deep,#1d6b34)' : ''}"><div class="small" style="${mg ? 'color:var(--bad)' : ''}"><b>${i + 1}</b></div>${ev.map(e => `<div style="font-size:.68rem;line-height:1.2;margin-top:2px;border-left:3px solid ${kalWarna(e.jenis)};padding-left:3px">${esc(e.nama)}</div>`).join('')}</div>`; })).join('');
-  const bulanIni = E.filter(e => String(e.mulai).slice(0, 7) <= ym && String(e.selesai || e.mulai).slice(0, 7) >= ym);
+  const urut = (a,b) => String(a.mulai).localeCompare(b.mulai);
+  const E = live('kalender').sort(urut);
+  const bulanIni = agendaKalender(ym).filter(e => String(e.mulai).slice(0, 7) <= ym && String(e.selesai || e.mulai).slice(0, 7) >= ym).sort(urut);
+  let libur = 0;
+  const sel = '<div></div>'.repeat(off) + Array.from({length:nHari}, (_,i) => {
+    const t = ym+'-'+pad(i+1), tutup = hariLibur(t), ev = bulanIni.filter(k=>k.mulai<=t && (k.selesai||k.mulai)>=t);
+    if(tutup) libur++;
+    const detail = [tglID(t),tutup?'Libur':'Hari efektif',...ev.map(labelAgenda)].join(' · ');
+    return `<button type="button" data-tgl="${t}" class="kaDay${tutup?' kaOff':''}" ${t===todayISO()?'aria-current="date"':''} aria-label="${esc(detail)}">
+      <b>${i+1}</b>${tutup?'<small>Libur</small>':''}
+      ${ev.map(e=>`<span style="--ink:${kalWarna(e.jenis)}">${esc(e.jenis==='Cuti bersama' ? 'Cuti · '+e.nama : e.nama)}</span>`).join('')}
+    </button>`;
+  }).join('');
   el.innerHTML = `<div class="sheet"><span class="pill">Kalender akademik · TP ${esc(tpAktif())}</span>
-   <div class="row" style="gap:8px;margin:10px 0;align-items:center"><button class="btn sm" id="kaP">‹</button><b style="font-size:1.1rem;min-width:170px;text-align:center">${d1.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</b><button class="btn sm" id="kaN">›</button><button class="btn sm" id="kaT">Bulan ini</button>
-    <span style="flex:1"></span>${KAL_JENIS.map(([j, c]) => `<span class="small"><span style="display:inline-block;width:10px;height:10px;background:${c};border-radius:2px"></span> ${j}</span>`).join(' ')}</div>
-   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(h => `<div class="small c"><b>${h}</b></div>`).join('')}${sel}</div>
+   <div class="row kaNav"><button class="btn sm" id="kaP" aria-label="Bulan sebelumnya">‹</button><b>${d1.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</b><button class="btn sm" id="kaN" aria-label="Bulan berikutnya">›</button><button class="btn sm" id="kaT">Bulan ini</button>
+   <strong id="kaTotal">${nHari-libur} hari efektif · ${libur} hari libur</strong></div>
+   <div class="kaGrid">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((h,i) => `<b class="${i>4?'kaOff':''}">${h}</b>`).join('')}${sel}</div>
+   <p id="kaDetail" aria-live="polite">Pilih tanggal untuk melihat agenda.</p>
+   <div class="small"><b style="color:#b32342">● Libur</b>　<b style="color:#5545be">● Peringatan</b>　<b style="color:#965100">● Cuti bersama</b></div>
+   <p class="small">Sekolah Senin–Jumat. Peringatan dan cuti bersama tetap dihitung efektif kecuali ditandai libur oleh sekolah.
+   ${kalSumber[Y]?`<a href="${kalSumber[Y]}" target="_blank" rel="noopener">Libur dan cuti ${Y} · Kemenko PMK ↗</a>`:'<b>SKB tahun ini belum tersedia di aplikasi. Hitungan sementara hanya mencakup libur bertanggal tetap, akhir pekan, dan libur sekolah.</b>'}</p>
    ${w ? `<h3 style="margin-top:14px">Tambah agenda</h3><div class="row" style="gap:8px;flex-wrap:wrap"><label class="f">Mulai<input type="date" id="kaM" value="${ym}-01"></label><label class="f">Selesai<input type="date" id="kaS"></label><label class="f">Jenis<select id="kaJ">${optHtml(KAL_JENIS.map(x => x[0]), 'Kegiatan sekolah')}</select></label><label class="f">Nama agenda<input id="kaNm" style="min-width:240px"></label><button class="btn pri" id="kaGo" style="align-self:end">Simpan</button><label class="btn" style="align-self:end;cursor:pointer">Impor Excel<input type="file" id="kaI" accept=".xlsx,.xls" hidden></label></div>` : ''}
-   <h3 style="margin-top:14px">Agenda bulan ini</h3><div class="scroll"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Agenda</th><th></th></tr></thead><tbody>${bulanIni.map(e => `<tr><td class="small">${tgl2(e.mulai)}${e.selesai && e.selesai !== e.mulai ? ' – ' + tgl2(e.selesai) : ''}</td><td><span style="color:${kalWarna(e.jenis)}">●</span> ${esc(e.jenis)}</td><td>${esc(e.nama)}</td><td>${w ? `<button class="btn sm" data-kh="${e.id}">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="mut">Tidak ada.</td></tr>'}</tbody></table></div>
+   <h3 style="margin-top:14px">Agenda bulan ini</h3><div class="scroll"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Agenda</th><th></th></tr></thead><tbody>${bulanIni.map(e => `<tr><td class="small">${tgl2(e.mulai)}${e.selesai && e.selesai !== e.mulai ? ' – ' + tgl2(e.selesai) : ''}</td><td><span style="color:${kalWarna(e.jenis)}">●</span> ${esc(e.jenis)}</td><td>${esc(e.nama)}</td><td>${w && !e.nasional ? `<button class="btn sm" data-kh="${e.id}">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="mut">Tidak ada.</td></tr>'}</tbody></table></div>
    <div class="btns" style="margin-top:8px"><button class="btn sm" id="kaX">Unduh Excel (semua agenda)</button></div></div>`;
+  el.querySelectorAll('[data-tgl]').forEach(b=>b.onclick=()=>{
+    el.querySelector('[data-tgl][aria-pressed]')?.removeAttribute('aria-pressed');
+    b.setAttribute('aria-pressed','true');
+    $('#kaDetail').textContent=b.getAttribute('aria-label');
+    if(w) $('#kaM').value=b.dataset.tgl;
+  });
   const geser = n => { const d = new Date(Y, M - 1 + n, 1); LS.set('kalM', `${d.getFullYear()}-${pad(d.getMonth() + 1)}`); render(); };
   $('#kaP').onclick = () => geser(-1); $('#kaN').onclick = () => geser(1); $('#kaT').onclick = () => { LS.set('kalM', todayISO().slice(0, 7)); render(); };
-  $('#kaX').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Mulai', 'Selesai', 'Jenis', 'Agenda'], ...E.map(e => [e.mulai, e.selesai, e.jenis, e.nama])]), 'Kalender'); saveFile('Kalender Akademik.xlsx', xlsxBlob(wb)); };
+  $('#kaX').onclick = () => {
+    const wb = XLSX.utils.book_new();
+    const sheet = (nama,rows) => XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Mulai','Selesai','Jenis','Agenda'], ...rows.map(e=>[e.mulai,e.selesai,e.jenis,e.nama])]),nama);
+    sheet('Kalender',E);
+    sheet('Nasional '+Y,hariNasional_(Y).sort(urut));
+    saveFile('Kalender Akademik.xlsx', xlsxBlob(wb));
+  };
   if (!w) return;
   el.querySelectorAll('[data-kh]').forEach(b => b.onclick = () => { upsertLocal('kalender', [Object.assign({}, E.find(e => e.id === b.dataset.kh), { hapus: '1' })], { undoLabel: 'hapus agenda' }); render(); });
   $('#kaGo').onclick = () => { const n = $('#kaNm').value.trim(), m = $('#kaM').value; if (!n || !m) { toast('Isi tanggal dan nama agenda'); return; } upsertLocal('kalender', [{ id: uid('kl'), mulai: m, selesai: $('#kaS').value || m, jenis: $('#kaJ').value, nama: n, ket: '', hapus: '' }], { undoLabel: 'tambah agenda' }); render(); toast('Tersimpan', true); };
@@ -4486,7 +4580,7 @@ function jpDashboard(el,t=todayISO(),jam=0,filter='Semua',tingkat=''){
   const sp=new Set(live('supervisi').filter(x=>periode(x)&&x.status==='Selesai').map(x=>x.guruId));
   const nilai=new Set(live('nilai').filter(periode).map(x=>x.rombelId)), rb=rombelTP();
   const info=[[3,'Konfirmasi kelas',ok,list.length,''],[2,'Perangkat lengkap',pa,guru.length,'perangkat'],[14,'Kelas dengan data nilai',rb.filter(r=>nilai.has(r.id)).length,rb.length,'nilai'],[1,'Guru disupervisi',guru.filter(g=>sp.has(g.id)).length,guru.length,'supervisi']];
-  const agenda=live('kalender').filter(a=>a.mulai<=t&&(a.selesai||a.mulai)>=t);
+  const agenda=agendaKalender(t).filter(a=>a.mulai<=t&&(a.selesai||a.mulai)>=t);
   const title=!list.length?(hariLibur(t)?'Hari libur':'Tidak ada jadwal'):perlu.length?(perlu.length===1?esc(perlu[0].kelas):perlu.length+' kelas')+' perlu guru pengganti':'Tidak ada laporan kekurangan guru';
   el.innerHTML=`<div class="jp-dash">
     <div class="btns"><h2>Dashboard Kurikulum</h2><input type="date" aria-label="Tanggal pantauan" value="${esc(t)}">
@@ -4506,7 +4600,7 @@ function jpDashboard(el,t=todayISO(),jam=0,filter='Semua',tingkat=''){
     <div class="btns">${['Semua',...label].map(l=>`<button class="chip ${filter===l?'on':''}" data-status="${l}">${l}</button>`).join('')}</div>
     <div class="jp-list">${matches.map(x=>`<details data-rid="${esc(x.rid)}"><summary><b>${esc(x.kelas)}</b> ${esc(mapelOf(x.mid).nama||x.mid)} <span class="tag ${x.status===label[0]?'no':x.record?'ok':'wait'}">${x.status}</span></summary>
     <p>Guru terjadwal · ${esc(userName(x.asal))}${x.guru!==x.asal?'<br>Pengganti · '+esc(userName(x.guru)):''}</p></details>`).join('')||'<p>Tidak ada kelas untuk pilihan ini.</p>'}</div></section>
-    <section class="jp-card"><h3>Agenda ${hariIni?'hari ini':esc(tglID(t))}</h3>${agenda.map(a=>'<p>'+esc(a.nama)+'</p>').join('')||'<p>Belum ada agenda kalender.</p>'}<a href="#kalender">Kalender akademik →</a></section></div></div>`;
+    <section class="jp-card"><h3>Agenda ${hariIni?'hari ini':esc(tglID(t))}</h3>${agenda.map(a=>'<p>'+esc(labelAgenda(a))+'</p>').join('')||'<p>Belum ada agenda kalender.</p>'}<a href="#kalender">Kalender akademik →</a></section></div></div>`;
   const q=k=>el.querySelector(k);
   const pilihanJam=otomatis?0:jam;
   if(q('[data-jp-info]'))jpAwasi(el,t,pilihanJam,jam,filter,tingkat);
@@ -6220,7 +6314,7 @@ const selisihHari = iso => Math.round((new Date(iso + 'T00:00:00') - new Date(to
 const bisaKepeg = () => bisaSub('kepegawaian');
 
 /* hari kerja (Senin–Jumat, Sabtu bila dikonfigurasi), tanpa libur kalender */
-function hariKerja(iso, sabtu) { const d = new Date(iso + 'T00:00:00').getDay(); if (d === 0 || (d === 6 && !sabtu)) return false; return !hariLibur(iso); }
+function hariKerja(iso, sabtu) { const d = new Date(iso + 'T00:00:00').getDay(); if (d === 0 || (d === 6 && !sabtu)) return false; return !hariLibur(iso, true); }
 function hitungHariKerja(a, b, sabtu) { if (!a || !b || b < a) return 0; let n = 0; for (let d = new Date(a + 'T00:00:00'); d <= new Date(b + 'T00:00:00'); d.setDate(d.getDate() + 1)) { const iso = isoLokal(d); if (hariKerja(iso, sabtu)) n++; } return n; }
 
 /* ---------- perkiraan KGB, kenaikan pangkat, pensiun (bukan penetapan resmi) ---------- */
@@ -6887,7 +6981,7 @@ function hitungNotif() {
   if (ada('rapat')) live('rapat').filter(r => (r.tanggal === t || r.tanggal === besok) && !isCetakRapat(r)).forEach(r => { if (!pesertaRapat(r).some(g => g.id === S.id)) return; const h = hadirRapat(r.id)[S.id];
     add('rapat|' + r.id, r.tanggal === t ? 3 : 2, `Rapat ${r.tanggal === t ? 'hari ini' : 'besok'}: ${r.acara || ''}`, `${r.mulai || ''} ${r.tempat || ''}${r.tanggal === t && !(h && h.status) ? ' · isi kehadiran dengan kode' : ''}`, 'rapat', 'Rapat'); });
   if (ada('disposisi')) live('disposisi').filter(d => d.status !== 'Selesai' && String(d.kepada).split(',').includes(S.id)).forEach(d => add('disp|' + d.id, 2, 'Disposisi untuk Anda' + (d.batas ? ' (batas ' + tgl2(d.batas) + ')' : ''), d.ringkas || d.instruksi || '', 'tu', 'Persuratan'));
-  if (ada('pengganti')) live('pengganti').filter(p => p.tanggal === t && p.penggantiId === S.id).forEach(p => add('ganti|' + p.id, 3, 'Anda guru pengganti hari ini', `Kelas ${rombelTP().find(r=>r.id===p.rombelId)?.nama||'–'} · ${kodeMapel(p.mapelId)} · Jam ke-${p.jam} · ${p.ket||(p.tugas==='Ya'?'Ada tugas dari guru mapel':p.tugas==='Tidak'?'Tidak ada tugas':'Tugas belum dicatat')}`, 'beranda', 'Piket'));
+  if (ada('pengganti') && !hariLibur(t)) live('pengganti').filter(p => p.tanggal === t && p.penggantiId === S.id).forEach(p => add('ganti|' + p.id, 3, 'Anda guru pengganti hari ini', `Kelas ${rombelTP().find(r=>r.id===p.rombelId)?.nama||'–'} · ${kodeMapel(p.mapelId)} · Jam ke-${p.jam} · ${p.ket||(p.tugas==='Ya'?'Ada tugas dari guru mapel':p.tugas==='Tidak'?'Tidak ada tugas':'Tugas belum dicatat')}`, 'beranda', 'Piket'));
   if (ada('pegRiwayat')) {
     live('pegRiwayat').filter(r => r.pegawaiId === S.id && ['cuti', 'izin'].includes(r.jenis) && ['Disetujui', 'Ditolak'].includes(r.status) && r.tanggal >= t).forEach(r => add('cuti|' + r.id + '|' + r.status, 1, `Pengajuan cuti/izin ${r.status.toLowerCase()}`, tgl2(r.tanggal), 'kepeg-saya', 'Kepegawaian'));
     if (bisaSub('kepegawaian')) { const aju = live('pegRiwayat').filter(r => r.status === 'Diajukan').length; if (aju) add('cutiaju|' + aju, 2, `${aju} pengajuan cuti/izin menunggu keputusan`, '', 'kepeg', 'Kepegawaian');
@@ -6906,7 +7000,7 @@ function hitungNotif() {
   if (ada('dapodikCek') && bisaSub('dapodik')) { try { const n = cekDapodik().filter(x => !['Sudah diperbaiki', 'Diabaikan'].includes(statusIsu(x.id).status)).length; if (n) add('dapo|' + n, 1, `${n} temuan data Dapodik perlu diperbaiki`, '', 'dapodik-op', 'Dapodik'); } catch (e) { } }
   if (isAdmin()) { const b = LS.get('backupTerakhir', ''), hari = b ? Math.round((new Date(t) - new Date(b)) / 864e5) : 999; if (hari > 7) add('backup|' + t.slice(0, 7), 2, b ? `Backup terakhir ${hari} hari lalu` : 'Belum pernah backup', 'Unduh backup lengkap secara berkala.', 'sistem', 'Sistem');
     const aj = live('pengajuan').filter(q => q.status === 'Menunggu').length; if (aj) add('aju|' + aj, 2, `${aj} pengajuan peran menunggu`, '', 'setuju', 'Sistem'); }
-  if (ada('kalender')) live('kalender').filter(k => k.mulai === besok && k.jenis !== 'Libur').forEach(k => add('kal|' + k.id, 1, 'Agenda besok: ' + (k.nama || ''), k.jenis || '', 'kalender', 'Kalender'));
+  if (ada('kalender')) agendaKalender(besok).filter(k => k.mulai === besok && k.jenis !== 'Libur').forEach(k => add('kal|' + k.id, 1, 'Agenda besok: ' + labelAgenda(k), k.jenis || '', 'kalender', 'Kalender'));
   return N.sort((a, b) => b.tingkat - a.tingkat);
 }
 const notifBaca = () => new Set(LS.get('notifBaca:' + S.id, []));

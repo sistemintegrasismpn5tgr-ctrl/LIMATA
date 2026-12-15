@@ -225,3 +225,10 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 - Tahap 9 lulus lokal untuk 107 regresi, 1.003 pemeriksaan akses, sembilan skrip Chromium, emulator 24 guru dan paket uji. Sesi Chromium bukan dua perangkat fisik. Pengujian Google terpisah, kuota pada kondisi nyata, leger sekolah dan cetak fisik belum diverifikasi.
 - Tahap 10 selesai. GitHub Actions https://github.com/sistemintegrasismpn5tgr-ctrl/LIMATA/actions/runs/49433858665 sukses untuk validate dan deploy pada Apps Script yang sudah digunakan. Halaman https://sistemintegrasismpn5tgr-ctrl.github.io/LIMATA/ dan assets/sekolah.webp cocok byte demi byte dengan artefak lokal. GET Apps Script tanpa data merespons HTTP 200. Tidak ada login produksi atau penulisan presensi fiktif ke sekolah saat validasi ini.
 - Lanjutan berupa verifikasi pemakaian oleh sekolah, termasuk sinkronisasi pada dua perangkat, pemantauan kuota dan cetak F4. Jangan memasukkan data simulasi ke produksi. Tidak perlu mengulang rilis ini.
+
+## 15 Des 2026 — Kalender nasional dan sekolah lima hari
+- Cabang `kalender-nasional` dari 80eadf2. Pratinjau lokal selesai, belum digabung ke main atau diterapkan ke sekolah.
+- Sabtu, Minggu, libur nasional dan libur sekolah berwarna merah. Hari efektif dihitung per tanggal tanpa duplikasi. Cuti bersama dan peringatan tetap efektif sampai sekolah menambah agenda Libur. Sabtu kerja pegawai TU tetap mengikuti pengaturan TU.
+- Sumber tanggal libur dan cuti 2026 serta 2027 dari Kemenko PMK, tautan di kalSumber dalam src/jurnal.js. Tambahkan SKB berikutnya secara manual ke hariNasional_ di Code.gs dan kalSumber lalu jalankan sh build.sh. Build menyertakan blok KALENDER RI yang sama ke browser. Tahun lain menampilkan peringatan dan tanggal tetap.
+- Agenda nasional hanya baca, ekspor di lembar kedua. Kalender terhubung dengan beranda, pengingat, jurnal, laporan, jadwal dan validasi konfirmasi JP.
+- Uji lokal lulus dengan data fiktif melalui tests/kalender.py (1280, 390, 320), regression.cjs, peran.cjs, paket9.cjs, kurikulum.py, presensi.py dan integrasi.py. Belum diuji di perangkat fisik atau server sekolah.

@@ -2011,7 +2011,7 @@ function simpanJP_(p,s) {
   if(!s.peran.some(k=>['Guru','Wali Kelas','Kurikulum'].includes(k))) throw Error('Peran tidak sesuai.');
   if(!tp||!sem||p.tp!==tp||p.sem!==sem||t!==Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd')) throw Error('Konfirmasi hanya untuk jadwal hari ini.');
   const hari=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(t+'T00:00:00Z').getUTCDay()];
-  if(aktif('kalender').some(k=>k.jenis==='Libur'&&k.mulai<=t&&(k.selesai||k.mulai)>=t)) throw Error('Hari libur.');
+  if(liburRI_(t)||aktif('kalender').some(k=>k.jenis==='Libur'&&k.mulai<=t&&(k.selesai||k.mulai)>=t)) throw Error('Hari libur.');
   const r=aktif('rombel').find(x=>x.tp===tp&&x.id===rid);
   if(!r||!r.nama||!Array.isArray(p.jam)||!p.jam.length||p.jam.length>30) throw Error('Kelas atau jam tidak valid.');
   const jadwal=aktif('jadwal').filter(x=>x.tp===tp&&x.sem===sem&&x.hari===hari&&x.rombelId===rid);
@@ -2084,3 +2084,43 @@ function validasiPenggantiKur_(rows){
     tugas.add(kunci(x));
   }
 }
+
+// BEGIN KALENDER RI
+// Disertakan juga oleh build.sh. Sumber SKB Kemenko PMK ditautkan di kalender.
+function hariNasional_(tahun) {
+  const tetap = {'01-01':'Tahun Baru Masehi','05-01':'Hari Buruh Internasional','06-01':'Hari Lahir Pancasila','08-17':'Hari Kemerdekaan RI','12-25':'Natal'};
+  const isra='Isra Mikraj Nabi Muhammad SAW', maulid='Maulid Nabi Muhammad SAW', imlek='Tahun Baru Imlek',
+    nyepi='Hari Suci Nyepi', fitri='Idulfitri', wafat='Wafat Yesus Kristus', paskah='Paskah',
+    kenaikan='Kenaikan Yesus Kristus', adha='Iduladha', waisak='Hari Raya Waisak', hijriah='Tahun Baru Islam';
+  const libur = {
+    2026:{'01-16':isra,'02-17':imlek,'03-19':nyepi,'03-21':fitri,'03-22':fitri,'04-03':wafat,'04-05':paskah,
+      '05-14':kenaikan,'05-27':adha,'05-31':waisak,'06-16':hijriah,'08-25':maulid},
+    2027:{'01-05':isra,'02-06':imlek,'03-08':nyepi,'03-10':fitri,'03-11':fitri,'03-26':wafat,'03-28':paskah,
+      '05-06':kenaikan,'05-17':adha,'05-20':waisak,'06-06':hijriah,'08-15':maulid,'12-26':isra}
+  };
+  const cuti = {
+    2026:{'02-16':imlek,'03-18':nyepi,'03-20':fitri,'03-23':fitri,'03-24':fitri,'05-15':kenaikan,'05-28':adha,'12-24':'Natal'},
+    2027:{'02-05':imlek,'03-09':fitri,'03-12':fitri,'03-15':fitri,'03-25':wafat,'05-18':adha,'05-19':waisak,'12-24':'Natal'}
+  };
+  const peringatan = {
+    '01-03':'Hari Amal Bakti Kementerian Agama','01-25':'Hari Gizi Nasional','02-09':'Hari Pers Nasional',
+    '02-21':'Hari Peduli Sampah Nasional','03-09':'Hari Musik Nasional','04-21':'Hari Kartini',
+    '05-02':'Hari Pendidikan Nasional','05-20':'Hari Kebangkitan Nasional','06-29':'Hari Keluarga Nasional',
+    '07-23':'Hari Anak Nasional','08-14':'Hari Pramuka','09-09':'Hari Olahraga Nasional',
+    '10-01':'Hari Kesaktian Pancasila','10-02':'Hari Batik Nasional','10-22':'Hari Santri','10-28':'Hari Sumpah Pemuda',
+    '11-10':'Hari Pahlawan','11-12':'Hari Kesehatan Nasional','11-25':'Hari Guru Nasional',
+    '12-19':'Hari Bela Negara','12-22':'Hari Ibu'
+  };
+  const rows = (jenis, daftar) => Object.entries(daftar).map(([md,nama]) => {
+    const mulai=tahun+'-'+md;
+    return {id:'ri-'+jenis+'-'+mulai, nasional:true, mulai, selesai:mulai, jenis, nama};
+  });
+  return rows('Libur nasional',Object.assign(tetap,libur[tahun])).concat(rows('Cuti bersama',cuti[tahun]||{}),rows('Peringatan',peringatan));
+}
+function liburRI_(t, tanpaAkhirPekan) {
+  const resmi=hariNasional_(String(t).slice(0,4)).find(a=>a.mulai===t && a.jenis==='Libur nasional');
+  if(resmi) return resmi;
+  const d=new Date(t+'T00:00:00Z').getUTCDay();
+  return !tanpaAkhirPekan && (d===0 || d===6) ? {nama:'Libur akhir pekan',jenis:'Libur'} : null;
+}
+// END KALENDER RI

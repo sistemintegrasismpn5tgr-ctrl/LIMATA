@@ -16,7 +16,7 @@ function hitungNotif() {
   if (ada('rapat')) live('rapat').filter(r => (r.tanggal === t || r.tanggal === besok) && !isCetakRapat(r)).forEach(r => { if (!pesertaRapat(r).some(g => g.id === S.id)) return; const h = hadirRapat(r.id)[S.id];
     add('rapat|' + r.id, r.tanggal === t ? 3 : 2, `Rapat ${r.tanggal === t ? 'hari ini' : 'besok'}: ${r.acara || ''}`, `${r.mulai || ''} ${r.tempat || ''}${r.tanggal === t && !(h && h.status) ? ' · isi kehadiran dengan kode' : ''}`, 'rapat', 'Rapat'); });
   if (ada('disposisi')) live('disposisi').filter(d => d.status !== 'Selesai' && String(d.kepada).split(',').includes(S.id)).forEach(d => add('disp|' + d.id, 2, 'Disposisi untuk Anda' + (d.batas ? ' (batas ' + tgl2(d.batas) + ')' : ''), d.ringkas || d.instruksi || '', 'tu', 'Persuratan'));
-  if (ada('pengganti')) live('pengganti').filter(p => p.tanggal === t && p.penggantiId === S.id).forEach(p => add('ganti|' + p.id, 3, 'Anda guru pengganti hari ini', `Kelas ${rombelTP().find(r=>r.id===p.rombelId)?.nama||'–'} · ${kodeMapel(p.mapelId)} · Jam ke-${p.jam} · ${p.ket||(p.tugas==='Ya'?'Ada tugas dari guru mapel':p.tugas==='Tidak'?'Tidak ada tugas':'Tugas belum dicatat')}`, 'beranda', 'Piket'));
+  if (ada('pengganti') && !hariLibur(t)) live('pengganti').filter(p => p.tanggal === t && p.penggantiId === S.id).forEach(p => add('ganti|' + p.id, 3, 'Anda guru pengganti hari ini', `Kelas ${rombelTP().find(r=>r.id===p.rombelId)?.nama||'–'} · ${kodeMapel(p.mapelId)} · Jam ke-${p.jam} · ${p.ket||(p.tugas==='Ya'?'Ada tugas dari guru mapel':p.tugas==='Tidak'?'Tidak ada tugas':'Tugas belum dicatat')}`, 'beranda', 'Piket'));
   if (ada('pegRiwayat')) {
     live('pegRiwayat').filter(r => r.pegawaiId === S.id && ['cuti', 'izin'].includes(r.jenis) && ['Disetujui', 'Ditolak'].includes(r.status) && r.tanggal >= t).forEach(r => add('cuti|' + r.id + '|' + r.status, 1, `Pengajuan cuti/izin ${r.status.toLowerCase()}`, tgl2(r.tanggal), 'kepeg-saya', 'Kepegawaian'));
     if (bisaSub('kepegawaian')) { const aju = live('pegRiwayat').filter(r => r.status === 'Diajukan').length; if (aju) add('cutiaju|' + aju, 2, `${aju} pengajuan cuti/izin menunggu keputusan`, '', 'kepeg', 'Kepegawaian');
@@ -35,7 +35,7 @@ function hitungNotif() {
   if (ada('dapodikCek') && bisaSub('dapodik')) { try { const n = cekDapodik().filter(x => !['Sudah diperbaiki', 'Diabaikan'].includes(statusIsu(x.id).status)).length; if (n) add('dapo|' + n, 1, `${n} temuan data Dapodik perlu diperbaiki`, '', 'dapodik-op', 'Dapodik'); } catch (e) { } }
   if (isAdmin()) { const b = LS.get('backupTerakhir', ''), hari = b ? Math.round((new Date(t) - new Date(b)) / 864e5) : 999; if (hari > 7) add('backup|' + t.slice(0, 7), 2, b ? `Backup terakhir ${hari} hari lalu` : 'Belum pernah backup', 'Unduh backup lengkap secara berkala.', 'sistem', 'Sistem');
     const aj = live('pengajuan').filter(q => q.status === 'Menunggu').length; if (aj) add('aju|' + aj, 2, `${aj} pengajuan peran menunggu`, '', 'setuju', 'Sistem'); }
-  if (ada('kalender')) live('kalender').filter(k => k.mulai === besok && k.jenis !== 'Libur').forEach(k => add('kal|' + k.id, 1, 'Agenda besok: ' + (k.nama || ''), k.jenis || '', 'kalender', 'Kalender'));
+  if (ada('kalender')) agendaKalender(besok).filter(k => k.mulai === besok && k.jenis !== 'Libur').forEach(k => add('kal|' + k.id, 1, 'Agenda besok: ' + labelAgenda(k), k.jenis || '', 'kalender', 'Kalender'));
   return N.sort((a, b) => b.tingkat - a.tingkat);
 }
 const notifBaca = () => new Set(LS.get('notifBaca:' + S.id, []));

@@ -1,6 +1,6 @@
 const perluGS = (el, t) => { if (S.d && t in S.d) return false; el.innerHTML = `<div class="sheet"><p class="note">Menu ini butuh <b>Code.gs versi terbaru</b> di Apps Script. Isian belum bisa disimpan sampai Code.gs diperbarui (Terapkan → Kelola penerapan → Edit → Versi baru), lalu buka ulang LIMATA dengan Ctrl+F5.</p></div>`; return true; };
 /* ===== KURIKULUM: JADWAL PELAJARAN (anti-bentrok, susun otomatis, cetak F4) ===== */
-const HARI_ALL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const HARI_ALL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
 const JW_DEF = { hari: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'], durasi: 40,
   per: { Senin: { jp: 8, mulai: '07:00', pembuka: 40, ketPembuka: 'Upacara / Pembiasaan', ist: '4:20,6:30' }, Selasa: { jp: 8, mulai: '07:00', pembuka: 15, ketPembuka: 'Pembiasaan', ist: '4:20,6:30' },
     Rabu: { jp: 8, mulai: '07:00', pembuka: 15, ketPembuka: 'Pembiasaan', ist: '4:20,6:30' }, Kamis: { jp: 8, mulai: '07:00', pembuka: 15, ketPembuka: 'Pembiasaan', ist: '4:20,6:30' },
@@ -9,7 +9,7 @@ const JW_DEF = { hari: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'], durasi: 40
 function JW() { let o = {}; try { o = JSON.parse(cfg('jadwalWaktu') || '{}'); } catch (e) { } const W = Object.assign({}, JW_DEF, o); W.per = {}; HARI_ALL.forEach(h => W.per[h] = Object.assign({}, JW_DEF.per[h], (o.per || {})[h] || {})); return W; }
 function jwSimpan(ubah) { const W = JW(); ubah(W); upsertLocal('config', [{ id: 'jadwalWaktu', value: JSON.stringify(W) }], { undoLabel: 'ubah pengaturan waktu jadwal' }); toast('Tersimpan', true); }
 const jpHari = h => nNum(JW().per[h].jp);
-const hariAktif = () => JW().hari.filter(h => jpHari(h) > 0);
+const hariAktif = () => JW().hari.filter(h => HARI_ALL.includes(h) && jpHari(h) > 0);
 const maxJP = () => Math.max(0, ...hariAktif().map(jpHari));
 const menit = t => { const m = String(t || '').match(/(\d{1,2})[.:](\d{2})/); return m ? +m[1] * 60 + +m[2] : 420; };
 const jamStr = m => `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`;
@@ -23,7 +23,7 @@ function baris_waktu(h) {
   return out;
 }
 const jdId = (rid, h, j) => `${tpAktif()}|${semAktif()}|${rid}|${h}|${j}`;
-const jadwalAktif = () => live('jadwal').filter(x => x.tp === tpAktif() && x.sem === semAktif() && x.mapelId);
+const jadwalAktif = () => live('jadwal').filter(x => HARI_ALL.includes(x.hari) && x.tp === tpAktif() && x.sem === semAktif() && x.mapelId);
 function jdIndex() { const byCell = {}, byGuru = {}; jadwalAktif().forEach(x => { byCell[x.rombelId + '|' + x.hari + '|' + x.jam] = x; const k = x.guruId + '|' + x.hari + '|' + x.jam; (byGuru[k] = byGuru[k] || []).push(x); }); return { byCell, byGuru }; }
 const kodeGuru = g => { const p = prof(g.id || g); return p.kode || String(userName(g.id || g)).split(/[ ,.]+/).filter(w => w && w === w.toUpperCase() && w.length > 1).slice(0, 2).map(w => w[0]).join('') || '?'; };
 const mapelOf = id => live('mapel').find(m => m.id === id) || {};
