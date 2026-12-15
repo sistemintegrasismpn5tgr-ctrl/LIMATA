@@ -258,3 +258,6 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 - Ekspor seluruh semester. Impor dari lembar Daftar, cocokkan pembagian tugas dan periode, tinjau perbedaan sebelum menerapkan. Menghapus baris di berkas tidak menghapus JP. Penyimpanan memakai antrean standar, tidak ada perubahan server.
 - Cetak dari tab induk mengikuti filter. Simulasi Chromium 24 kelas per hari menghasilkan dua lembar F4 atau satu lembar A3 mendatar. Uji tests/induk.py pada 1440, 390 dan 320 piksel. Belum diuji pada printer fisik atau akun produksi.
 - Revisi tahap 14. Kelas berjajar ke kanan, JP beserta waktu ke bawah pada layar dan cetak jadwal induk. Uji 24 kelas lulus.
+
+## Lanjutan jadwal induk — validasi server
+- Cabang jadwal-induk-validasi dari tahap-14-jadwal-induk 7f67c94. Pertahankan layout, poster, kalender dan cetak Codex. Validasi jadwal di dalam kunci server, memeriksa slot kelas, bentrok guru, pembagian tugas, periode dan ID; batch perubahan dikirim bersama hingga 3000 baris. Uji emulator tests/jadwal-server.cjs dan CI terpisah, tanpa deployment. Belum menggabungkan cabang uji-integrasi-tahap12 (prioritas wali/piket). Konflik versi untuk edit slot yang sama tanpa bentrok serta pemulihan antrean tertolak masih perlu disempurnakan. Tidak ada perubahan data sekolah.

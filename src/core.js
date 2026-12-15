@@ -62,7 +62,7 @@ async function flush() {
   flushing = true; setSync('busy');
   try {
     for (const t of ts) {
-      const batch = Object.values(Q[t]).slice(0, 300);
+      const batch = Object.values(Q[t]).slice(0, t === 'jadwal' ? 3000 : 300);
       const r = await api('upsert', { table: t, rows: batch });
       if (!r.ok) { toast('Belum tersimpan: ' + r.error); throw Error(r.error || 'Server menolak perubahan'); }
       if (r.n !== batch.length) throw Error('Konfirmasi jumlah baris tidak cocok');

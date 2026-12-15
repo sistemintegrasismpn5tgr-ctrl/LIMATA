@@ -1,0 +1,25 @@
+name: Uji validasi jadwal induk
+on:
+  push:
+    branches: [jadwal-induk-validasi]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validasi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node tests/jadwal-server.cjs
+          node tests/regression.cjs
+          node tests/peran.cjs
+          sh build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jadwal-induk-build-uji
+          path: index.html

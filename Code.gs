@@ -261,7 +261,7 @@ function handle_(p) {
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
-        const n = withLock_(function () { if(['presensi','pengganti','absenGuru'].includes(t)) cekPiketJP_(t,rows,siapa); return upsert_(t, t === 'lapWali' ? validasiLapWali_(rows, siapa) : t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
+        const n = withLock_(function () { if(['presensi','pengganti','absenGuru'].includes(t)) cekPiketJP_(t,rows,siapa); if(t==='jadwal') validasiJadwalInduk_(rows); return upsert_(t, t === 'lapWali' ? validasiLapWali_(rows, siapa) : t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
@@ -2062,6 +2062,42 @@ function cekPiketJP_(t,rows,s){
 }
 
 // Dipanggil dalam kunci penulisan piket, termasuk saat dua petugas bekerja bersamaan.
+
+// Validasi satu permintaan utuh, di dalam kunci penulisan. Konflik lama di luar slot
+// yang diubah tetap dapat dibenahi bertahap; tidak membuat konflik baru.
+function validasiJadwalInduk_(rows){
+  const {tp,sem}=lwTindakPeriode_();
+  const hari=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
+  const live=t=>baca_(t).filter(x=>x.hapus!=='1');
+  const prev=new Map(baca_('jadwal').map(x=>[x.id,x]));
+  const next=new Map([...prev].filter(([id,x])=>x.hapus!=='1'&&x.tp===tp&&x.sem===sem));
+  const kelas=new Set(live('rombel').filter(x=>x.tp===tp).map(x=>x.id));
+  const tugas=new Set(live('tugas').filter(x=>x.tp===tp&&x.sem===sem).map(x=>[x.rombelId,x.guruId,x.mapelId].join('|')));
+  const cell=x=>[x.rombelId,x.hari,Number(x.jam)].join('|');
+  const teacher=x=>[x.guruId,x.hari,Number(x.jam)].join('|');
+  const ids=new Set(), affected=[];
+  for(const x of rows){
+    const old=prev.get(x.id);
+    if(!tp||!sem||x.tp!==tp||x.sem!==sem||ids.has(x.id))throw Error('Periode jadwal tidak aktif atau ID ganda.');
+    ids.add(x.id);
+    if(!hari.includes(x.hari)||!/^\d+$/.test(String(x.jam))||+x.jam<1||+x.jam>30||!x.rombelId)throw Error('Hari, kelas atau JP tidak valid.');
+    if(old&&(old.tp!==tp||old.sem!==sem||cell(old)!==cell(x)))throw Error('ID jadwal tidak sesuai slot semula.');
+    if(!old&&x.id!==[tp,sem,x.rombelId,x.hari,+x.jam].join('|'))throw Error('ID jadwal tidak sesuai slot.');
+    if(x.hapus==='1'){next.delete(x.id);continue;}
+    if(!kelas.has(x.rombelId)||!x.guruId||!x.mapelId||!tugas.has([x.rombelId,x.guruId,x.mapelId].join('|')))throw Error('Jadwal tidak sesuai pembagian tugas aktif.');
+    next.set(x.id,x);affected.push(x);
+  }
+  const nc=new Map(),ng=new Map();
+  for(const x of next.values()){
+    nc.set(cell(x),(nc.get(cell(x))||0)+1);
+    if(x.guruId)ng.set(teacher(x),(ng.get(teacher(x))||0)+1);
+  }
+  for(const x of affected){
+    if(nc.get(cell(x))>1)throw Error('Bentrok kelas: satu kelas memiliki dua pelajaran pada JP yang sama.');
+    if(ng.get(teacher(x))>1)throw Error('Bentrok guru: guru mengajar dua kelas pada '+x.hari+' JP '+x.jam+'.');
+  }
+}
+
 function validasiPenggantiKur_(rows){
   const baru=rows.filter(r=>r.hapus!=='1'&&r.penggantiId);
   if(!baru.length)return;
