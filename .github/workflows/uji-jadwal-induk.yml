@@ -20,6 +20,7 @@ jobs:
           node tests/jadwal-pola.cjs
           node tests/jadwal-kunci.cjs
           node tests/jadwal-kualitas.cjs
+          node tests/jadwal-perbaikan.cjs
           node tests/jadwal-skala.cjs
           node tests/regression.cjs
           node tests/peran.cjs

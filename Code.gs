@@ -2182,6 +2182,99 @@ function jbAlternatif(list,candidate,limit=3){
   if(list.some(x=>x.sig===sig))return list;
   return [...list,{...candidate,sig}].sort(jbBanding).slice(0,limit);
 }
+
+// Perbaikan lokal setelah greedy: pindahkan blok utuh, bukan menghapus JP.
+// Setiap percobaan yang gagal dipulihkan. Baris tetap/terkunci tidak dapat digeser.
+function jbRepair(candidate,tetap,T,raw,hari,maxH,deadline){
+  if(!candidate.gagal)return candidate;
+  const M=jbModel(raw,hari),H=Object.keys(hari).filter(h=>hari[h]>0),cells=new Map(),teachers=new Map(),blocks=[],trail=[];
+  const ck=(r,h,j)=>[r,h,j].join('|'),gk=(g,h,j)=>[g,h,j].join('|'),tk=b=>[b.r,b.g,b.m].join('|');
+  const apply=(b,pos)=>{
+    if(b.pos)for(let d=0;d<b.len;d++){cells.delete(ck(b.r,b.pos.h,b.pos.j+d));teachers.delete(gk(b.g,b.pos.h,b.pos.j+d));}
+    b.pos=pos;
+    if(pos)for(let d=0;d<b.len;d++){cells.set(ck(b.r,pos.h,pos.j+d),b);teachers.set(gk(b.g,pos.h,pos.j+d),b);}
+  };
+  const set=(b,pos)=>{trail.push([b,b.pos]);apply(b,pos);};
+  const rollback=n=>{while(trail.length>n){const [b,pos]=trail.pop();apply(b,pos);}};
+  for(const x of tetap){const b={r:x.rombelId,g:x.guruId,m:x.mapelId,len:1,fixed:true,pos:null};blocks.push(b);apply(b,{h:x.hari,j:+x.jam});}
+  const grouped=new Map();
+  for(const x of candidate.add){const k=[x.r,x.g,x.m,x.h].join('|'),arr=grouped.get(k)||[];arr.push(x);grouped.set(k,arr);}
+  for(const a of grouped.values()){
+    a.sort((x,y)=>x.j-y.j);let b;
+    for(const x of a){if(b&&x.j===b.pos.j+b.len){const pos=b.pos;apply(b,null);b.len++;apply(b,pos);}else{b={r:x.r,g:x.g,m:x.m,len:1,pos:null};blocks.push(b);apply(b,{h:x.h,j:x.j});}}
+  }
+  const hardSlot=(b,h,j)=>{for(let d=0;d<b.len;d++)if(M.mode(b.g,h,j+d)==='wajib')return false;return true;};
+  const can=(b,h,j)=>{
+    if(!hardSlot(b,h,j))return false;
+    const seq=[];let same=0;
+    for(let n=1;n<=hari[h];n++){
+      if(teachers.has(gk(b.g,h,n)))seq.push(n);
+      const x=cells.get(ck(b.r,h,n));if(x?.m===b.m)same++;
+    }
+    if(jbPola(T[tk(b)])?same>0:same+b.len>maxH)return false;
+    if(seq.length+b.len>M.cap(h,b.g))return false;
+    for(let d=0;d<b.len;d++){if(cells.has(ck(b.r,h,j+d))||teachers.has(gk(b.g,h,j+d)))return false;seq.push(j+d);}
+    return jbRun(seq)<=M.urut(b.g);
+  };
+  function options(b,depth,forbid){
+    const out=[];
+    for(const h of H)for(let j=1;j+b.len-1<=hari[h];j++){
+      if(!hardSlot(b,h,j))continue;
+      const hit=new Set();let pref=0;
+      for(let d=0;d<b.len;d++){
+        const c=cells.get(ck(b.r,h,j+d)),g=teachers.get(gk(b.g,h,j+d));if(c)hit.add(c);if(g)hit.add(g);
+        if(M.mode(b.g,h,j+d)==='preferensi')pref++;
+      }
+      if(jbPola(T[tk(b)]))for(let n=1;n<=hari[h];n++){const x=cells.get(ck(b.r,h,n));if(x?.m===b.m)hit.add(x);}
+      if(hit.size>(depth?2:0)||[...hit].some(x=>x.fixed||forbid.has(x)))continue;
+      if(!hit.size&&!can(b,h,j))continue;
+      out.push({h,j,hit:[...hit],score:hit.size*100+pref*30+Math.random()*4});
+    }
+    return out.sort((a,b)=>a.score-b.score);
+  }
+  function place(b,depth,forbid){
+    if(Date.now()>=deadline)return false;
+    const opts=options(b,depth,forbid);
+    for(const o of opts.slice(0,depth?22:40)){
+      if(Date.now()>=deadline)return false;
+      const mark=trail.length;
+      for(const x of o.hit)set(x,null);
+      if(!can(b,o.h,o.j)){rollback(mark);continue;}
+      set(b,{h:o.h,j:o.j});
+      const f=new Set(forbid);f.add(b);let ok=true;
+      for(const x of o.hit.sort((a,b)=>b.len-a.len)){
+        if(!place(x,depth-1,f)){ok=false;break;}f.add(x);
+      }
+      if(ok)return true;
+      rollback(mark);
+    }
+    return false;
+  }
+  const missing=[];
+  for(const [k,n] of Object.entries(T)){
+    const [r,g,m]=k.split('|'),have=blocks.filter(b=>tk(b)===k&&b.pos);
+    const rows=have.flatMap(b=>Array.from({length:b.len},(_,d)=>({hari:b.pos.h,jam:b.pos.j+d})));
+    const p=jbSisaPola(n,rows);
+    const left=p?(p.ok?p.sisa:[]):Array(Math.max(0,n-rows.length)).fill(1);
+    for(const len of left)missing.push({r,g,m,len,pos:null});
+  }
+  // Blok paling panjang dahulu; satu atau dua putaran pemulihan.
+  missing.sort((a,b)=>b.len-a.len);
+  for(let pass=0;pass<2&&Date.now()<deadline;pass++){
+    for(const b of missing){if(b.pos||Date.now()>=deadline)continue;const mark=trail.length;
+      if(place(b,pass?2:1,new Set())){blocks.push(b);trail.length=0;}else rollback(mark);
+    }
+  }
+  const add=blocks.filter(b=>!b.fixed&&b.pos).flatMap(b=>Array.from({length:b.len},(_,d)=>({r:b.r,g:b.g,m:b.m,h:b.pos.h,j:b.pos.j+d})));
+  const hasil=tetap.concat(add.map(x=>({rombelId:x.r,guruId:x.g,mapelId:x.m,hari:x.h,jam:x.j})));
+  const audit=jbAudit(hasil,raw,hari);
+  if(audit.hard.length||jbPolaAudit(hasil,T).some(x=>!x.ok))return candidate;
+  const gagal=candidate.gagal+candidate.add.length-add.length;
+  if(gagal<0)return candidate;
+  const next={...candidate,add,gagal,penalti:audit.soft.length,kualitas:jbKualitas(hasil,raw,hari),diperbaiki:candidate.gagal-gagal};
+  return jbBanding(next,candidate)<0?next:candidate;
+}
+
 // END JADWAL BATAS
 
 // Snapshot isi slot, tanpa migrasi kolom. Baris terhapus diperlakukan kosong.

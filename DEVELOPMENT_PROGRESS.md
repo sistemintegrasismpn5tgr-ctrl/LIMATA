@@ -279,3 +279,6 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 
 ## Simulasi skala sekolah (24 rombel)
 - tests/jadwal-skala.cjs membangun referensi jadwal layak 864 JP/11 mapel, guru fiktif dialokasikan tanpa bentrok, batasan hari kosong dan preferensi serta blok terkunci. Menjalankan solver asli, memeriksa setiap alternatif terhadap bentrok, batasan, pola, target, kunci, dan menyimpan kandidat terbaik ke emulator melalui doPost. Hasil JSON dan log SIMULASI_JADWAL melaporkan kelengkapan sebenarnya; tes tidak menganggap solusi parsial sebagai jadwal lengkap. Tidak mengakses database sekolah. Waktu emulator bukan ukuran performa Apps Script nyata.
+
+## Pemulihan blok setelah simulasi pertama
+- Hasil awal 841/864 JP, 23 kurang, 0 bentrok/aturan wajib/preferensi, 24 rombel/40 guru/11 mapel (run 49470535742). Ditambah jbRepair: mencoba memindahkan blok utuh yang menghalangi JP belum terpasang dengan rollback jika gagal; slot tetap/kunci tidak dipindah, hasil harus lolos audit dan hanya diterima jika ranking membaik. Batas pencarian pemulihan 1,8 detik di samping pencarian awal. Uji sintetis dan simulasi skala ulang di CI. Tidak menjamin optimum atau kelengkapan 100%.

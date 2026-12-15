@@ -290,6 +290,13 @@ function jdAuto(ulang) {
     alternatif=jbAlternatif(alternatif,{add,gagal,penalti,kualitas,it:it+1,terkunci:locked.map(x=>x.id)});
     if(it>=24&&alternatif.length>=3&&alternatif[0].gagal===0&&alternatif[0].penalti===0)break;
   }
+  const repairDeadline=Date.now()+1800;
+  for(const v of alternatif.slice()){
+    if(!v.gagal||Date.now()>=repairDeadline)break;
+    const next=jbRepair(v,tetap,T,M.r,M.hari,maxH,repairDeadline);
+    if(next!==v)alternatif=jbAlternatif(alternatif,next);
+    if(alternatif[0].gagal===0)break;
+  }
   const best=alternatif[0];return {...best,alternatif};
 }
 function jdTerapkan(r, ulang) {
