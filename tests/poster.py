@@ -89,6 +89,7 @@ with sync_playwright() as pw:
         assert all(t[1:3]==[162.5,'center'] for t in teks if '–' in str(t[0]) and '.' in str(t[0]))
         assert any(t[0]=='Bahasa Indonesia' and '18px' in t[3] for t in teks)
         assert sum(t[0]=='PJOK' for t in teks)==3
+        assert sum(t[0]=='Pendidikan Pancasila' for t in teks)==3
         for nama in ('Pendidikan Agama Islam dan Budi Pekerti','Muhammad Aditya Pratama Wijaya, S.Pd., M.Or.'):
             assert any(t[0]==nama and ' 18px ' not in ' '+t[3] and t[4]<=t[5]+1 for t in teks)
         expect(q('#jdPoster canvas')).to_have_attribute('aria-label','Jadwal Kelas 7E. Rincian ada di tabel berikut.')

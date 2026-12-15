@@ -3028,10 +3028,9 @@ function waktuKelas(h,acuan){
 
 // Perluas singkatan pada lembar cetak tanpa mengubah data master.
 const namaMapelCetak=new Map(MAPEL_STD.map(([kode,nama])=>[kode,nama]));
-for(const [alias,kode] of Object.entries({BIND:'BIN',BINDO:'BIN',BING:'BIG',BINGGRIS:'BIG',MAT:'MTK',PPANCASILA:'PP',SENI:'SB'}))
+for(const [alias,kode] of Object.entries({BIND:'BIN',BINDO:'BIN',BING:'BIG',BINGGRIS:'BIG',MAT:'MTK',PPANCASILA:'PP',PPKN:'PP',PENDIDIKANPANCASILA:'PP',PENDIDIKANPANCASILADANKEWARGANEGARAAN:'PP',SENI:'SB'}))
   namaMapelCetak.set(alias,namaMapelCetak.get(kode));
 namaMapelCetak.set('BK','Bimbingan dan Konseling');
-namaMapelCetak.set('PPKN','Pendidikan Pancasila dan Kewarganegaraan');
 namaMapelCetak.set('KKA','Koding dan Kecerdasan Artifisial');
 function mapelLengkap(id){
   const nama=String(mapelOf(id).nama||kodeMapel(id)).trim();
