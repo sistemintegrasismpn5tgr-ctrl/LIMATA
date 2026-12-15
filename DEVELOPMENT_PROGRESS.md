@@ -276,3 +276,6 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 
 ## Pemerataan, jeda dan alternatif jadwal
 - Prioritas fleksibel 0–3 per semester (default sedang = 2). Nilai kualitas menghitung variasi JP harian pada hari tersedia dan jumlah JP kosong di antara jam pertama dan terakhir mengajar; bukan istirahat atau awal/akhir hari. Solver memperhitungkan biaya tambahan dan menyimpan maksimal 3 hasil unik, diurutkan berdasarkan JP kurang, preferensi belum terpenuhi, lalu skor kualitas. Pengguna membandingkan dan memilih sebelum menerapkan, dengan rincian guru per hari. Pencarian heuristik terbatas 2,5 detik, dapat menghasilkan kurang dari 3 alternatif; tidak menjamin solusi optimal. Belum uji browser/produksi. Uji sintetis tests/jadwal-kualitas.cjs.
+
+## Simulasi skala sekolah (24 rombel)
+- tests/jadwal-skala.cjs membangun referensi jadwal layak 864 JP/11 mapel, guru fiktif dialokasikan tanpa bentrok, batasan hari kosong dan preferensi serta blok terkunci. Menjalankan solver asli, memeriksa setiap alternatif terhadap bentrok, batasan, pola, target, kunci, dan menyimpan kandidat terbaik ke emulator melalui doPost. Hasil JSON dan log SIMULASI_JADWAL melaporkan kelengkapan sebenarnya; tes tidak menganggap solusi parsial sebagai jadwal lengkap. Tidak mengakses database sekolah. Waktu emulator bukan ukuran performa Apps Script nyata.
