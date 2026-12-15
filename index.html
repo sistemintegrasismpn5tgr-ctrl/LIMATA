@@ -358,6 +358,28 @@ body.kurikulum-jp:has(#app:not([hidden])){--bg:#f7f7fe;--ink:#272449;--muted:#68
 .kaDay small{display:none}.kaDay b{display:block}.kaDay span{display:inline-block;background:var(--ink);width:6px;height:6px;border:none;padding:0;margin:2px 1px;border-radius:50%;font-size:0;overflow:hidden}
 .kaNav b{min-width:0;font-size:.9rem}#kaTotal{width:100%}
 }
+.jiBar,.jiTools,.jiInfo,.jiTitle{display:flex;flex-wrap:wrap;align-items:end;gap:9px}
+.jiBar .f{flex:1 1 115px;min-width:0}.jiBar select{width:100%;min-width:0}
+.jiTools{align-items:center;margin:12px 0}.jiTools select{width:75px;font:inherit;font-size:.85rem;padding:7px;border-radius:9px;border:1px solid var(--line)}
+.jiHelp{margin:8px 0 14px;line-height:1.55}.jiHelp summary{cursor:pointer;color:#5148a3}
+.jiInfo{align-items:center;font-size:.83rem;color:#5546ad}.jiInfo b{background:#efedff;padding:6px 11px;border-radius:12px}
+.jiInfo .jiRed,.jiAlert{color:#a42441;background:#ffedf1}.jiAlert{padding:9px;border-radius:10px;font-size:.84rem;margin:6px 0}
+.jiScroll{overflow:auto;max-height:65vh;border:1px solid var(--line);border-radius:14px}
+.jiScroll table,.jiPage table{width:100%;table-layout:fixed;border-spacing:0;border-collapse:separate}
+.jiScroll th,.jiPage th{color:#38326d;background:#eeedfc;text-align:center}
+.jiScroll th:first-child,.jiPage th:first-child{width:74px;background:#5148a3;color:white}
+.jiScroll th{padding:11px 2px;position:sticky;top:0;z-index:2}
+.jiScroll tbody th{top:auto;z-index:1}.jiScroll th:first-child{left:0}.jiScroll thead th:first-child{z-index:3}
+.jiScroll td{padding:2px;white-space:normal}.jiScroll small,.jiPage small{display:block;font-weight:400;font-size:.72rem;margin-top:3px}
+.jiSlot{display:block;width:100%;min-height:58px;padding:6px 3px;border-radius:9px;border:1px solid transparent;background:var(--bg);color:#30295a;cursor:pointer;font:inherit;font-size:.83rem}
+.jiSlot[draggable=true]{cursor:grab}.jiSlot small,.jiSlot b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.jiSlot span{color:#918db2}.jiSlot.jiBad{background:#ffe1e6;color:#a01d37;border-color:#ed8199}
+.jiSlot.jiDim{background:#f3f4f9;color:#78758b}.jiSlot:hover,.jiSlot.jiPilih,.jiSlot.jiTujuan,.jiSlot:focus-visible{outline:2px solid #6354cd;outline-offset:-2px}
+.rp-page.dk.land.a3{width:420mm;min-height:297mm}
+.jiPage{color:#182653;font:8pt Arial,sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.jiPage .jiTitle{font-size:12pt;justify-content:space-between}
+.jiPage td,.jiPage th{height:8.5mm;padding:1px;border:1px solid white;font-size:8pt;text-align:center;white-space:normal;overflow-wrap:anywhere}
+.jiPage small{font-size:7pt;margin:0}.jiPage p{margin:2mm 0;line-height:1.3}
 </style>
 </head>
 <body>
@@ -1386,7 +1408,8 @@ function pratinjau(judul, pages, { xlsx } = {}) {
   pv.innerHTML = `<div class="pvbar"><b>${esc(judul)}</b><span class="mut small">${pages.length} halaman · Folio/F4</span><span style="flex:1"></span>${xlsx ? '<button class="btn sm" id="pvX">Unduh Excel</button>' : ''}<button class="btn pri sm" id="pvP">Cetak / Simpan PDF</button><button class="btn sm" id="pvC">Tutup</button></div>
    <p class="small mut pvtip">Untuk menyimpan sebagai PDF: klik Cetak, lalu pilih tujuan <b>Simpan sebagai PDF</b> dan ukuran kertas <b>F4/Folio</b> (atau 215 × 330 mm), margin <b>Tidak ada</b>, dan hilangkan centang <b>Header dan footer</b> bila masih muncul tanggal/judul di atas kertas.</p>
    <div class="pvpg">${pages.join('')}</div>`;
-  const ukuran=pages.length && pages.every(p=>p.includes('rp-page dk a4'))?'A4':'Folio/F4';
+  const ukuran=pages[0]?.includes('jiPage a3')?'A3':pages.length && pages.every(p=>p.includes('rp-page dk a4'))?'A4':'Folio/F4';
+  if(ukuran==='A3') pv.querySelector('.pvtip').textContent='Gunakan kertas A3 mendatar (420 × 297 mm) tanpa margin, header atau footer.';
   if(ukuran==='A4') pv.querySelector('.pvtip').textContent='Gunakan kertas A4, margin tidak ada, dan nonaktifkan header serta footer.';
   document.body.append(pv);
   $('#pvC').onclick = () => pv.remove();
@@ -1407,7 +1430,7 @@ function paginasi(box) {
   while (pg && jaga++ < 400) {
     if (!pg.classList.contains('rp-page')) { pg = pg.nextElementSibling; continue; }
     const cs = getComputedStyle(pg), pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0;
-    const a4 = pg.classList.contains('a4'), ld = pg.classList.contains('land'), top0 = pg.getBoundingClientRect().top + pt, batas = (a4 ? (ld ? 210 : 297) : (ld ? 215 : 330)) * MM - pt - pb - 3;
+    const a4 = pg.classList.contains('a4'), ld = pg.classList.contains('land'), top0 = pg.getBoundingClientRect().top + pt, batas = (pg.classList.contains('a3') ? 297 : a4 ? (ld ? 210 : 297) : (ld ? 215 : 330)) * MM - pt - pb - 3;
     const lewat = el => bawah(el) - top0 > batas, kids = [...pg.children], idx = kids.findIndex(lewat);
     if (idx < 0) { pg = pg.nextElementSibling; continue; }
     const k = kids[idx], tb = k.tagName === 'TABLE' ? k : k.querySelector('table');
@@ -1427,7 +1450,7 @@ function paginasi(box) {
 function cetakHTML(pages) {
   let st = $('#pgSize'); if (!st) { st = document.createElement('style'); st.id = 'pgSize'; document.head.append(st); }
   const nL = pages.filter(p => p.includes('rp-page dk land')).length, a4 = pages.some(p => /rp-page dk[^"]* a4/.test(p));
-  st.textContent = a4 ? `@media print{@page{size:${nL ? '297mm 210mm' : '210mm 297mm'};margin:0}}` : !nL ? '' : nL === pages.length ? '@media print{@page{size:330mm 215mm;margin:0}}' : '@media print{@page land{size:330mm 215mm;margin:0}body.pr .rp-page.land{page:land}}';
+  st.textContent = pages[0]?.includes('jiPage a3') ? '@media print{@page{size:420mm 297mm;margin:0}}' : a4 ? `@media print{@page{size:${nL ? '297mm 210mm' : '210mm 297mm'};margin:0}}` : !nL ? '' : nL === pages.length ? '@media print{@page{size:330mm 215mm;margin:0}}' : '@media print{@page land{size:330mm 215mm;margin:0}body.pr .rp-page.land{page:land}}';
   $('#printArea').innerHTML = pages.join('');
   document.body.classList.add('pr');
   let sudah = false; const done = () => { if (sudah) return; sudah = true; document.body.classList.remove('pr'); $('#printArea').innerHTML = ''; window.removeEventListener('afterprint', done); };
@@ -2561,7 +2584,7 @@ VIEWS.jadwal = el => {
     $('#kuBack').onclick=()=>{LS.set('jdTab','kelas');render()};kurLaporan($('#kuBody'));return;
   }
   if (!rb.length || !tugasAktif().length) { el.innerHTML = '<div class="sheet"><p class="mut">Jadwal disusun dari <a href="#tugas">Pembagian Tugas</a>. Lengkapi rombel dan pembagian tugas semester ini dulu.</p></div>'; return; }
-  const TAB = [['kelas', 'Per kelas'], ['guru', 'Per guru'], ['harian', 'Rekap harian'], ['cek', 'Bentrok & kekurangan'], ['susun', 'Susun otomatis'], ['waktu', 'Waktu pelajaran'], ['cetak', 'Cetak & Excel'], ...(isAdmin()||has('Kurikulum','Kepala Sekolah')?[['laporan','Laporan Kurikulum']]:[])];
+  const TAB = [['induk', 'Jadwal induk'], ['kelas', 'Per kelas'], ['guru', 'Per guru'], ['harian', 'Rekap harian'], ['cek', 'Bentrok & kekurangan'], ['susun', 'Susun otomatis'], ['waktu', 'Waktu pelajaran'], ['cetak', 'Cetak & Excel'], ...(isAdmin()||has('Kurikulum','Kepala Sekolah')?[['laporan','Laporan Kurikulum']]:[])];
   let tab = LS.get('jdTab', 'kelas'); if (!TAB.some(t => t[0] === tab)) tab = 'kelas';
   const B = jdBentrok(), T = jdTarget(), P = jdTerpasang(), kurang = Object.keys(T).filter(k => (P[k] || 0) < T[k]).reduce((a, k) => a + T[k] - (P[k] || 0), 0);
   el.innerHTML = `<div class="sheet"><span class="pill">Jadwal pelajaran · TP ${esc(tpAktif())} · Semester ${esc(semAktif())}</span>
@@ -2570,7 +2593,7 @@ VIEWS.jadwal = el => {
     <div class="stat"><b${kurang ? ' style="color:var(--bad)"' : ''}>${kurang}</b><span>JP belum terpasang</span></div><div class="stat"><b${B.length ? ' style="color:var(--bad)"' : ''}>${B.length}</b><span>bentrok guru</span></div></div>
    <div class="chips" id="jdT" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="jdB"></div></div>`;
   $('#jdT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('jdTab', b.dataset.k); render(); } };
-  ({ kelas: jdKelas, guru: jdGuru, harian: jdHarian, cek: jdCek, susun: jdSusun, waktu: jdWaktu, cetak: jdCetak, laporan: kurLaporan })[tab]($('#jdB'), w);
+  ({ induk: jdInduk, kelas: jdKelas, guru: jdGuru, harian: jdHarian, cek: jdCek, susun: jdSusun, waktu: jdWaktu, cetak: jdCetak, laporan: kurLaporan })[tab]($('#jdB'), w);
 };
 function jdGrid(rowsFn) { const H = hariAktif(), mx = maxJP();
   const rowsW = {}; H.forEach(h => rowsW[h] = baris_waktu(h));
@@ -2801,6 +2824,205 @@ function sknRen(o) { dialog(`<h2>Ubah cadangan</h2><label class="f">Nama<input i
   $('#srNo').onclick = close; $('#srOk').onclick = () => { close(); upsertLocal('skenario', [Object.assign({}, o.parts[0], { nama: $('#srN').value.trim() || o.nama, ket: $('#srK').value.trim() })], { undoLabel: 'ubah nama cadangan' }); render(); }; }); }
 function sknDel(o) { dialog(`<h2>Hapus cadangan "${esc(o.nama)}"?</h2><p class="small">Data yang sedang dipakai tidak berubah. Bisa dibatalkan dengan Urungkan.</p><div class="btns" style="justify-content:flex-end"><button class="btn" id="sdNo">Batal</button><button class="btn pri" id="sdOk">Hapus</button></div>`, close => {
   $('#sdNo').onclick = close; $('#sdOk').onclick = () => { close(); upsertLocal('skenario', o.parts.map(p => Object.assign({}, p, { hapus: '1' })), { undoLabel: 'hapus cadangan ' + o.nama }); render(); }; }); }
+// Jadwal induk memakai satu kunci per kelas, hari dan JP seperti editor Per kelas.
+const jiKey = r => jdId(r.rombelId,r.hari,r.jam);
+const jiGuru = r => [r.guruId,r.hari,r.jam].join('|');
+const jiSama = (a,b) => a?.guruId===b?.guruId && a?.mapelId===b?.mapelId;
+const jiNama = r => r ? kodeMapel(r.mapelId)+' · '+userName(r.guruId) : 'Kosong';
+const jiPalet = ['#ebe6ff','#dbf2fc','#ffe6ed','#e1f5e8','#fff0cd','#dce5ff','#f8e3fa','#d4f4f1','#ffe5d9','#e9f4ce'];
+function jiWarna(id){
+  let n=0;
+  for(const c of String(id))n=(n*31+c.charCodeAt(0))>>>0;
+  return jiPalet[n%jiPalet.length];
+}
+function jiRencana(usulan){
+  const lama=jadwalAktif(), sel=new Map(lama.map(r=>[jiKey(r),r])), baru=new Map(sel), beda=[];
+  if(sel.size!==lama.length)throw Error('Ada dua isian pada jam yang sama untuk satu kelas. Periksa data jadwal.');
+  for(const r of usulan){
+    const k=jiKey(r), asal=sel.get(k);
+    if(r.hapus==='1'?!asal:jiSama(asal,r))continue;
+    const isi={...r,id:asal?.id||k,tp:tpAktif(),sem:semAktif(),jam:String(r.jam)};
+    if(r.hapus==='1')baru.delete(k);else baru.set(k,isi);
+    beda.push(isi);
+  }
+  const guru=new Map();
+  for(const r of baru.values()){
+    const k=jiGuru(r);
+    if(!guru.has(k))guru.set(k,[]);
+    guru.get(k).push(r);
+  }
+  const nama=new Map(rombelTP().map(r=>[r.id,r.nama]));
+  for(const r of beda.filter(r=>r.hapus!=='1')){
+    const list=guru.get(jiGuru(r));
+    if(list.length>1)throw Error('Bentrok '+r.hari+' JP '+r.jam+' · '+userName(r.guruId)+' di '+list.map(x=>nama.get(x.rombelId)).join(' dan ')+'.');
+  }
+  return {beda,sel};
+}
+function jiSimpan(rows,aksi){
+  if(!can('jadwal')||!rows.length)return;
+  upsertLocal('jadwal',rows,{undoLabel:'jadwal induk · '+aksi});
+  render();toast('Perubahan masuk antrean simpan.',true);
+}
+function jdInduk(el,w){
+  const hari=hariAktif(), rb=rombelTP(), rows=jadwalAktif(), {byGuru}=jdIndex();
+  if(!hari.length){el.innerHTML='<p>Atur hari dan jam aktif di Waktu pelajaran.</p>';return}
+  const key='jiFilter|'+S.id+'|'+tpAktif()+'|'+semAktif();
+  const f=LS.get(key,{hari:hari[0]}), map=new Map(rows.map(r=>[jiKey(r),r]));
+  const tingkat=r=>jenjangOf(r.nama)||String(r.nama).match(/^(VIII|VII|IX)/i)?.[1]?.toUpperCase()||'';
+  const grup=uniq(rb.map(tingkat).filter(Boolean));
+  const guru=uniq([...rows,...tugasAktif()].map(r=>r.guruId).filter(Boolean)).map(id=>[id,userName(id)||id]).sort((a,b)=>a[1].localeCompare(b[1]));
+  if(f.hari&&!hari.includes(f.hari))f.hari=hari[0];
+  if(!grup.includes(f.tingkat))f.tingkat='';
+  const kelas=rb.filter(r=>!f.tingkat||tingkat(r)===f.tingkat);
+  if(!kelas.some(r=>r.id===f.kelas))f.kelas='';
+  if(!guru.some(([id])=>id===f.guru))f.guru='';
+  const hariPilih=hari.filter(h=>!f.hari||h===f.hari);
+  const bentrok=r=>r&&(byGuru[jiGuru(r)]||[]).length>1;
+  const blok=hariPilih.map(h=>{
+    const jam=baris_waktu(h).filter(x=>x.t==='jp');
+    const daftar=kelas.filter(r=>!f.kelas||f.kelas===r.id).map(r=>({r,slots:jam.map(({j})=>{
+      const id=jdId(r.id,h,j),isi=map.get(id);
+      return {id,hari:h,jam:j,rombelId:r.id,isi,bt:bentrok(isi)};
+    })})).filter(x=>!f.guru||x.slots.some(s=>s.isi?.guruId===f.guru));
+    return {h,jam,daftar};
+  }).filter(b=>b.daftar.length);
+  const sel=blok.flatMap(b=>b.daftar.flatMap(x=>x.slots));
+  const tampil=sel.filter(s=>s.isi&&(!f.guru||s.isi.guruId===f.guru));
+  const konflik=uniq(tampil.filter(s=>s.bt).map(s=>jiGuru(s.isi)));
+  const pilih=(k,label,opsi)=>`<label class="f">${label}<select data-ji="${k}">${optHtml([['','Semua '+label.toLowerCase()],...opsi],f[k]||'')}</select></label>`;
+  const bisaUndo=UNDO.at(-1)?.label.startsWith('jadwal induk · ');
+  const nama=id=>rb.find(r=>r.id===id)?.nama||'?';
+  function kotak(s){
+    const r=s.isi, lain=f.guru&&r&&r.guruId!==f.guru;
+    const ket=[nama(s.rombelId),s.hari,'JP '+s.jam,jiNama(r)].join(' · ');
+    return `<td><button class="jiSlot${s.bt?' jiBad':lain?' jiDim':''}" style="--bg:${r?jiWarna(r.mapelId):'#fafbff'}" data-slot="${esc(s.id)}" draggable="${!!(w&&r)}" title="${esc(ket)}" aria-label="${esc(ket)}${s.bt?' bentrok':''}">
+      ${r?`<b>${s.bt?'⚠ ':''}${esc(kodeMapel(r.mapelId))}</b><small>${esc(userName(r.guruId)||'–')}</small>`:'<span>–</span>'}</button></td>`;
+  }
+  el.innerHTML=`<section class="ji">
+    <div class="jiBar">${pilih('hari','Hari',hari)}${pilih('tingkat','Tingkat',grup)}${pilih('kelas','Kelas',kelas.map(r=>[r.id,r.nama]))}${pilih('guru','Guru',guru)}
+    <button class="btn sm" id="jiReset">Atur ulang</button></div>
+    <div class="jiTools">${w?`<button class="btn sm" id="jiUndo" ${bisaUndo?'':'disabled'}>↶ Urungkan</button><label class="btn sm" style="cursor:pointer">Impor Excel<input hidden type="file" id="jiFile" accept=".xlsx,.xls"></label>`:''}
+    <button class="btn sm" id="jiX" title="Semua kelas dan hari, termasuk yang disembunyikan filter">Ekspor semua ke Excel</button><select aria-label="Ukuran kertas" id="jiPaper"><option>F4</option><option>A3</option></select><button class="btn pri sm" id="jiPrint" ${sel.length?'':'disabled'}>Cetak / PDF</button></div>
+    ${w?'<details class="small jiHelp"><summary>Cara mengimpor jadwal</summary>Unduh Excel, lalu sunting lembar <b>Daftar</b>. Gunakan satu baris per kelas, hari, dan jam dengan nama guru sesuai Pembagian Tugas. Ekspor dan impor mencakup seluruh semester aktif. Baris yang dihapus dari file tidak menghapus jam di aplikasi. Gunakan Per kelas untuk mengosongkan jam.</details>':''}
+    <div class="jiInfo"><b>${tampil.length} JP ditampilkan</b> <b class="${konflik.length?'jiRed':''}">${konflik.length} bentrok</b></div>
+    <p class="small" role="status" id="jiHint">${w?'Seret atau pilih pelajaran, lalu pilih tujuan di kelas yang sama. Dua jam terisi akan bertukar.':'Pilih jam untuk melihat rincian.'}${f.guru?' Mapel guru lain diredupkan.':''}</p>
+    ${konflik.map(k=>{const list=byGuru[k],r=list[0];return `<p class="jiAlert">${esc(r.hari)} · JP ${esc(r.jam)} · ${esc(userName(r.guruId))} mengajar di ${esc(list.map(x=>nama(x.rombelId)).join(', '))}</p>`}).join('')}
+    <div class="jiScroll">${blok.map(({h,jam,daftar})=>`<table style="min-width:${74+jam.length*96}px"><thead><tr><th>${h}</th>${jam.map(t=>`<th>JP ${t.j}<small>${t.w}</small></th>`).join('')}</tr></thead>
+    <tbody>${daftar.map(x=>`<tr><th>${esc(x.r.nama)}</th>${x.slots.map(kotak).join('')}</tr>`).join('')}</tbody></table>`).join('')||'<p>Tidak ada kelas yang sesuai dengan filter.</p>'}</div></section>`;
+  el.querySelectorAll('[data-ji]').forEach(e=>e.onchange=()=>{
+    f[e.dataset.ji]=e.value;if(e.dataset.ji==='tingkat')f.kelas='';LS.set(key,f);render();
+  });
+  $('#jiReset').onclick=()=>{LS.set(key,{hari:hari[0]});render()};
+  $('#jiX').onclick=jadwalExcel;
+  $('#jiPrint').onclick=()=>jiCetak(blok,$('#jiPaper').value,f.guru);
+  const hint=$('#jiHint'), awal=hint.textContent, indeks=new Map(sel.map(s=>[s.id,s]));
+  let asal;
+  function batal(msg=awal){
+    asal=null;hint.textContent=msg;el.querySelector('.jiPilih')?.classList.remove('jiPilih');
+  }
+  function pindah(t){
+    const a=asal;
+    if(!a||a===t)return batal();
+    if(t.rombelId!==a.rombelId)return batal('Pindahkan jam di kelas yang sama agar pembagian tugas tetap sesuai.');
+    const isi=(s,r)=>({rombelId:s.rombelId,hari:s.hari,jam:s.jam,guruId:r?.guruId||'',mapelId:r?.mapelId||'',hapus:r?'':'1'});
+    try{
+      const {beda}=jiRencana([isi(t,a.isi),isi(a,t.isi)]);
+      if(!beda.length)return batal('Tidak ada perubahan.');
+      const scroll=el.querySelector('.jiScroll'), {scrollTop,scrollLeft}=scroll;
+      jiSimpan(beda,(t.isi?'tukar':'pindah')+' JP '+nama(t.rombelId));
+      $('#jdB .jiScroll')?.scrollTo(scrollLeft,scrollTop);
+    }catch(e){batal(e.message);toast(e.message)}
+  }
+  el.querySelectorAll('[data-slot]').forEach(b=>{
+    const s=indeks.get(b.dataset.slot);
+    function pilihSlot(){batal(b.title+' · Pilih tujuan atau tekan Esc untuk batal.');asal=s;b.classList.add('jiPilih')}
+    b.onclick=()=>{
+      if(!w)return batal(b.title);
+      if(asal)return pindah(s);
+      if(s.isi)pilihSlot();else batal(b.title+' · Isi jam baru melalui Per kelas.');
+    };
+    if(!w)return;
+    b.ondragstart=e=>{if(!s.isi)return e.preventDefault();pilihSlot();e.dataTransfer.setData('text/plain',s.id)};
+    b.ondragover=e=>{if(asal){e.preventDefault();b.classList.add('jiTujuan')}};
+    b.ondragleave=()=>b.classList.remove('jiTujuan');
+    b.ondrop=e=>{e.preventDefault();b.classList.remove('jiTujuan');if(asal)pindah(s)};
+    b.ondragend=()=>{if(asal)batal()};
+  });
+  el.onkeydown=e=>{if(e.key==='Escape')batal()};
+  if(w){
+    $('#jiUndo').onclick=()=>{if(UNDO.at(-1)?.label.startsWith('jadwal induk · '))doUndo()};
+    $('#jiFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)jiImpor(file,hint)};
+  }
+}
+
+// Impor hanya mengubah baris yang disebutkan di lembar Daftar.
+async function jiImpor(file,hint){
+  try{
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+    if(!hint.isConnected||!can('jadwal'))return;
+    const asal=wb.Sheets.Induk?.A1?.v;
+    if(typeof asal==='string'&&asal.startsWith('JADWAL PELAJARAN INDUK · TP ')&&asal!=='JADWAL PELAJARAN INDUK · TP '+tpAktif()+' · Semester '+semAktif())
+      throw Error('Periode berkas berbeda dari semester aktif. Periksa tahun pelajaran dan semester.');
+    const sheet=wb.Sheets.Daftar;
+    if(!sheet)throw Error('Gunakan lembar Daftar dari Ekspor Excel. Lembar Induk hanya untuk dibaca.');
+    const [head,...values]=XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',raw:false,blankrows:true});
+    const norm=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase();
+    const cols=['hari','jam','kelas','mapel','guru'].map(k=>(head||[]).map(norm).indexOf(k));
+    if(cols.includes(-1))throw Error('Kolom wajib di Daftar adalah Hari, Jam, Kelas, Mapel dan Guru.');
+    const rb=rombelTP(), tugas=tugasAktif(), H=hariAktif(), cek=new Set(), usulan=[];
+    const cocok=(teks,kandidat,label,i)=>{
+      const ids=uniq(kandidat.filter(([,s])=>norm(s)===teks).map(([id])=>id));
+      if(!teks||ids.length!==1)throw Error('Baris '+i+' · '+label+' kosong, tidak ditemukan atau ambigu.');
+      return ids[0];
+    };
+    const kelas=rb.map(r=>[r.id,r.nama]);
+    const daftar=tugas.map(r=>({...r,guru:userName(r.guruId),mapel:mapelOf(r.mapelId)}));
+    values.forEach((row,n)=>{
+      if(!row.some(v=>norm(v)))return;
+      const [h,j,r,m,g]=cols.map(i=>norm(row[i])), i=n+2;
+      const hari=H.find(a=>norm(a)===h), jam=Number(j);
+      if(!hari||!Number.isInteger(jam)||jam<1||jam>jpHari(hari))throw Error('Baris '+i+' · Hari atau JP tidak aktif.');
+      const rombelId=cocok(r,kelas,'Kelas',i), ops=daftar.filter(t=>t.rombelId===rombelId);
+      const mapelId=cocok(m,ops.flatMap(t=>[t.mapel.nama,t.mapel.kode].map(x=>[t.mapelId,x])),'Mapel pada pembagian tugas',i);
+      const guruId=cocok(g,ops.filter(t=>t.mapelId===mapelId).map(t=>[t.guruId,t.guru]),'Guru pada pembagian tugas',i);
+      const data={rombelId,hari,jam,mapelId,guruId,hapus:''}, key=jiKey(data);
+      if(cek.has(key))throw Error('Baris '+i+' · Jam kelas tercantum dua kali.');
+      cek.add(key);usulan.push(data);
+    });
+    const {beda,sel}=jiRencana(usulan);
+    if(!beda.length)throw Error('Tidak ada perubahan untuk diimpor.');
+    const jadwalAwal=JSON.stringify(jadwalAktif()), periode=[tpAktif(),semAktif()].join(' · ');
+    const jumlah=beda.filter(r=>sel.has(jiKey(r))).length;
+    dialog(`<div data-wide><h2>Periksa impor jadwal</h2><p>${esc(periode)} · ${beda.length-jumlah} jam baru · ${jumlah} jam diganti</p>
+      <p>Impor mencakup seluruh lembar Daftar, terlepas dari filter layar. Jam yang tidak tercantum tetap dipertahankan.</p>
+      <div class="scroll" style="max-height:45vh"><table><thead><tr><th>Kelas</th><th>Hari dan JP</th><th>Sebelum</th><th>Sesudah</th></tr></thead><tbody>
+      ${beda.map(r=>`<tr><td>${esc(rb.find(x=>x.id===r.rombelId).nama)}</td><td>${r.hari} · ${r.jam}</td><td>${esc(jiNama(sel.get(jiKey(r))))}</td><td>${esc(jiNama(r))}</td></tr>`).join('')}</tbody></table></div>
+      <div class="btns"><button class="btn" id="jiNo">Batal</button><button class="btn pri" id="jiYes">Terapkan ${beda.length} perubahan</button></div></div>`,close=>{
+      $('#jiNo').onclick=close;
+      $('#jiYes').onclick=()=>{
+        close();
+        if(!hint.isConnected||periode!==[tpAktif(),semAktif()].join(' · ')||jadwalAwal!==JSON.stringify(jadwalAktif()))return toast('Data berubah. Periksa kembali berkas impor.');
+        jiSimpan(beda,'impor '+beda.length+' JP');
+      };
+    });
+  }catch(e){hint.textContent=e.message;toast(e.message)}
+}
+
+function jiCetak(blok,kertas,guru){
+  const besar=kertas==='A3', batas=besar?24:16, pages=[];
+  for(const {h,jam,daftar} of blok){
+    for(let i=0;i<daftar.length;i+=batas){
+      const isi=daftar.slice(i,i+batas);
+      pages.push(`<div class="rp-page dk land jiPage${besar?' a3':''}">
+        <div class="jiTitle"><b>Jadwal Induk · ${h}</b><span>${esc(cfg('sekolah'))}</span></div>
+        <p>TP ${esc(tpAktif())} · Semester ${esc(semAktif())} · ${guru?'Sorotan '+esc(userName(guru))+' · ':''}Bagian ${1+i/batas} dari ${Math.ceil(daftar.length/batas)}</p>
+        <table><thead><tr><th>Kelas</th>${jam.map(t=>`<th>JP ${t.j}<small>${t.w}</small></th>`).join('')}</tr></thead>
+        <tbody>${isi.map(({r,slots})=>`<tr><th>${esc(r.nama)}</th>${slots.map(({isi:x,bt})=>x?`<td style="background:${bt?'#ffd8df':guru&&guru!==x.guruId?'#f1f1f1':jiWarna(x.mapelId)}">${bt?'⚠ ':''}${esc(kodeMapel(x.mapelId))}<small>${esc(kodeGuru(x.guruId))}</small></td>`:'<td></td>').join('')}</tr>`).join('')}</tbody></table>
+        <p>⚠ Jadwal bentrok　·　${uniq(isi.flatMap(x=>x.slots.map(s=>s.isi?.guruId)).filter(Boolean)).map(id=>esc(kodeGuru(id)+' = '+userName(id))).join('　·　')}</p></div>`);
+    }
+  }
+  if(pages.length)pratinjau('Jadwal induk',pages);
+}
 // Poster per kelas dan per guru. Seluruh gambar dirender di perangkat pengguna.
 const temaGuru = [
   ['Sains',/\b(ipa|ipas|sains|biologi|kimia|fisika)\b|pengetahuan alam/,'#c6eee5','#ffdce4','#d9c5f8',['planet','atom','lab','mikroskop','dna','molekul']],

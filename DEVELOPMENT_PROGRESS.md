@@ -251,3 +251,9 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 ## Format pilihan untuk jadwal per kelas — Folio/F4
 - Menggantikan A4 pada Per kelas. Gunakan desain contoh 7E, Folio 215 × 330 mm tegak, jarak baris lebih lega. PNG mengikuti rasio F4. Jam, kegiatan dan data guru tetap sesuai sumber masing-masing.
 - PDF 7A dan contoh 7E diuji satu halaman per kelas di Chromium. Uji poster tiga ukuran layar dan 107 pemeriksaan regresi lulus. Hanya contoh fiktif yang masuk GitHub. Belum diterapkan ke sekolah.
+
+## Tahap 14 — Jadwal induk
+- Cabang tahap-14-jadwal-induk melanjutkan bf1c2e2, mencakup kalender dan jadwal tematik. Belum ke main atau produksi. Tinjau docs/induk-laptop.png dan docs/induk-hp.png dengan data fiktif.
+- Jadwal Pelajaran → Jadwal induk. Filter hari, tingkat, kelas dan guru. Guru lain diredupkan. Bentrok dihitung terhadap seluruh jadwal. Seret atau ketuk dua jam di kelas yang sama, termasuk lintas hari melalui Semua hari. Pemindahan atau pertukaran yang menghasilkan bentrok ditolak. Urungkan melalui riwayat lokal aplikasi.
+- Ekspor seluruh semester. Impor dari lembar Daftar, cocokkan pembagian tugas dan periode, tinjau perbedaan sebelum menerapkan. Menghapus baris di berkas tidak menghapus JP. Penyimpanan memakai antrean standar, tidak ada perubahan server.
+- Cetak dari tab induk mengikuti filter. Simulasi Chromium 24 kelas per hari menghasilkan dua lembar F4 atau satu lembar A3 mendatar. Uji tests/induk.py pada 1440, 390 dan 320 piksel. Belum diuji pada printer fisik atau akun produksi.
