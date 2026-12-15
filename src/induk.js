@@ -37,10 +37,12 @@ function jiSimpan(rows,aksi){
   upsertLocal('jadwal',rows,{undoLabel:'jadwal induk · '+aksi});
   render();toast('Perubahan masuk antrean simpan.',true);
 }
-function jiTabel(h,jam,kelas,sel,cetak=false){
+function jiTabel(h,kelas,sel,cetak=false){
   const lebar=cetak?'':` style="min-width:${100+kelas.length*96}px"`;
   return `<table${lebar}><thead><tr><th scope="col">${esc(h)}</th>${kelas.map(x=>`<th scope="col">${esc(x.r.nama)}</th>`).join('')}</tr></thead>
-    <tbody>${jam.map((t,i)=>`<tr><th scope="row">JP ${t.j}<small>${esc(t.w)}</small></th>${kelas.map(x=>sel(x.slots[i])).join('')}</tr>`).join('')}</tbody></table>`;
+    <tbody>${baris_waktu(h).map(t=>!t.j?
+      `<tr class="jiJeda"><th scope="row">${esc(t.w)}</th><td colspan="${kelas.length}"><span>${esc(t.ket)}</span></td></tr>`:
+      `<tr class="jiJP"><th scope="row">JP ${t.j}<small>${esc(t.w)}</small></th>${kelas.map(x=>sel(x.slots[t.j-1])).join('')}</tr>`).join('')}</tbody></table>`;
 }
 function jdInduk(el,w){
   const hari=hariAktif(), rb=rombelTP(), rows=jadwalAktif(), {byGuru}=jdIndex();
@@ -63,7 +65,7 @@ function jdInduk(el,w){
       const id=jdId(r.id,h,j),isi=map.get(id);
       return {id,hari:h,jam:j,rombelId:r.id,isi,bt:bentrok(isi)};
     })})).filter(x=>!f.guru||x.slots.some(s=>s.isi?.guruId===f.guru));
-    return {h,jam,daftar};
+    return {h,daftar};
   }).filter(b=>b.daftar.length);
   const sel=blok.flatMap(b=>b.daftar.flatMap(x=>x.slots));
   const tampil=sel.filter(s=>s.isi&&(!f.guru||s.isi.guruId===f.guru));
@@ -86,7 +88,7 @@ function jdInduk(el,w){
     <div class="jiInfo"><b>${tampil.length} JP ditampilkan</b> <b class="${konflik.length?'jiRed':''}">${konflik.length} bentrok</b></div>
     <p class="small" role="status" id="jiHint">${w?'Seret atau pilih pelajaran, lalu pilih tujuan di kelas yang sama. Dua jam terisi akan bertukar.':'Pilih jam untuk melihat rincian.'}${f.guru?' Mapel guru lain diredupkan.':''}</p>
     ${konflik.map(k=>{const list=byGuru[k],r=list[0];return `<p class="jiAlert">${esc(r.hari)} · JP ${esc(r.jam)} · ${esc(userName(r.guruId))} mengajar di ${esc(list.map(x=>nama(x.rombelId)).join(', '))}</p>`}).join('')}
-    <div class="jiScroll">${blok.map(({h,jam,daftar})=>jiTabel(h,jam,daftar,kotak)).join('')||'<p>Tidak ada kelas yang sesuai dengan filter.</p>'}</div></section>`;
+    <div class="jiScroll">${blok.map(({h,daftar})=>jiTabel(h,daftar,kotak)).join('')||'<p>Tidak ada kelas yang sesuai dengan filter.</p>'}</div></section>`;
   el.querySelectorAll('[data-ji]').forEach(e=>e.onchange=()=>{
     f[e.dataset.ji]=e.value;if(e.dataset.ji==='tingkat')f.kelas='';LS.set(key,f);render();
   });
@@ -188,13 +190,13 @@ async function jiImpor(file,hint){
 
 function jiCetak(blok,kertas,guru){
   const besar=kertas==='A3', batas=besar?24:16, pages=[];
-  for(const {h,jam,daftar} of blok){
+  for(const {h,daftar} of blok){
     for(let i=0;i<daftar.length;i+=batas){
       const isi=daftar.slice(i,i+batas);
       pages.push(`<div class="rp-page dk land jiPage${besar?' a3':''}">
         <div class="jiTitle"><b>Jadwal Induk · ${h}</b><span>${esc(cfg('sekolah'))}</span></div>
         <p>TP ${esc(tpAktif())} · Semester ${esc(semAktif())} · ${guru?'Sorotan '+esc(userName(guru))+' · ':''}Bagian ${1+i/batas} dari ${Math.ceil(daftar.length/batas)}</p>
-        ${jiTabel(h,jam,isi,({isi:x,bt})=>x?`<td style="background:${bt?'#ffd8df':guru&&guru!==x.guruId?'#f1f1f1':jiWarna(x.mapelId)}">${bt?'⚠ ':''}${esc(kodeMapel(x.mapelId))}<small>${esc(kodeGuru(x.guruId))}</small></td>`:'<td></td>',true)}
+        ${jiTabel(h,isi,({isi:x,bt})=>x?`<td style="background:${bt?'#ffd8df':guru&&guru!==x.guruId?'#f1f1f1':jiWarna(x.mapelId)}">${bt?'⚠ ':''}${esc(kodeMapel(x.mapelId))}<small>${esc(kodeGuru(x.guruId))}</small></td>`:'<td></td>',true)}
         <p>⚠ Jadwal bentrok　·　${uniq(isi.flatMap(x=>x.slots.map(s=>s.isi?.guruId)).filter(Boolean)).map(id=>esc(kodeGuru(id)+' = '+userName(id))).join('　·　')}</p></div>`);
     }
   }

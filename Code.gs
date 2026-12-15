@@ -260,6 +260,7 @@ function handle_(p) {
         if (t === 'bk' && !punya('BK')) throw new Error('Catatan BK hanya bisa diubah oleh Guru BK');
         if (!admin && !TULIS[t].some(punya)) throw new Error('Peran Anda belum berwenang mengubah ' + t + '. Diperlukan: ' + TULIS[t].join(' / '));
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
+        if (t==='jadwal' && rows.some(r=>r.hapus!=='1'&&!jpSah_(r.hari,r.jam))) throw Error('JP tidak valid. Senin–Kamis 1–9, Jumat 1–5.');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
         const n = withLock_(function () { if(['presensi','pengganti','absenGuru'].includes(t)) cekPiketJP_(t,rows,siapa); return upsert_(t, t === 'lapWali' ? validasiLapWali_(rows, siapa) : t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
@@ -2030,7 +2031,7 @@ function simpanJP_(p,s) {
   }
   let asal;
   const rows=p.jam.map((j,i)=>{
-    if(!Number.isInteger(j)||j<1||(i&&j!==p.jam[i-1]+1)) throw Error('Jam harus berurutan.');
+    if(!Number.isInteger(j)||!jpSah_(hari,j)||(i&&j!==p.jam[i-1]+1)) throw Error('Jam harus berurutan.');
     const x=jadwal.find(a=>+a.jam===j);
     if(!x||!x.mapelId||x.mapelId!==p.mid||(i&&asal!==x.guruId)) throw Error('Jadwal berubah.');
     asal=x.guruId;
@@ -2076,6 +2077,7 @@ function validasiPenggantiKur_(rows){
   const tugas=new Set(aktif('pengganti').filter(x=>x.penggantiId&&!ids.has(x.id)).map(kunci));
   for(const x of baru){
     const hari=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(x.tanggal+'T00:00:00Z').getUTCDay()];
+    if(!jpSah_(hari,x.jam))throw Error('JP di luar jadwal sekolah.');
     const slot=jadwal.filter(a=>a.hari===hari&&+a.jam===+x.jam);
     if(x.id!==[x.tanggal,x.rombelId,+x.jam].join('|')||!slot.some(a=>a.rombelId===x.rombelId&&a.guruId===x.guruId&&a.mapelId===x.mapelId))
       throw Error('Jadwal kelas berubah. Periksa kembali penugasan.');
@@ -2122,5 +2124,12 @@ function liburRI_(t, tanpaAkhirPekan) {
   if(resmi) return resmi;
   const d=new Date(t+'T00:00:00Z').getUTCDay();
   return !tanpaAkhirPekan && (d===0 || d===6) ? {nama:'Libur akhir pekan',jenis:'Libur'} : null;
+}
+// Aturan SMP Negeri 5 Tangerang sesuai PDF 7A. Dipakai juga oleh build.sh.
+function jumlahJP_(h){
+  return h==='Jumat'?5:['Senin','Selasa','Rabu','Kamis'].includes(h)?9:0;
+}
+function jpSah_(h,j){
+  return /^[1-9]$/.test(String(j)) && +j<=jumlahJP_(h);
 }
 // END KALENDER RI

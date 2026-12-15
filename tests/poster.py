@@ -7,7 +7,7 @@ url='http://localhost/index.html'
 hook="""
 window.ujiPoster=()=>{
  const tp='2026/2027',sem='Ganjil',guruId='g',mapelId='ipa',x={tp,sem,guruId,mapelId};
- const per=Object.fromEntries(HARI_ALL.map(h=>[h,{jp:h==='Jumat'?5:9}]));
+ const per=Object.fromEntries(HARI_ALL.map(h=>[h,{jp:h==='Jumat'?6:8}]));
  const jadwal=[];
  for(const [hari,kelas] of [['Selasa','IIIJJ  HH'],['Rabu','JJJHHH'],['Kamis','    II']])
    Array.from(kelas).forEach((r,i)=>{if(r!==' ')jadwal.push({...x,hari,jam:String(i+1),rombelId:r})});
@@ -16,7 +16,7 @@ window.ujiPoster=()=>{
  users:[{id:guruId,nama:'Guru Contoh, S.Pd.'},{id:'b',nama:'Guru Dua'}],siswa:[],kalender:[],
  rombel:['I','J','H'].map(id=>({id,nama:'9'+id,tp})),mapel:[{id:'ipa',nama:'IPA'},{id:'m',nama:'Matematika',kode:'MTK'}],
  tugas:[{...x,jp:15},{...x,guruId:'b',jp:1}],jadwal:[...jadwal,{...jadwal[0],guruId:'b',mapelId:'m'}, {...jadwal[1],guruId:'b'}]}});
- window.waktuKelas=waktuKelas;
+ window.waktuKelas=baris_waktu;
  window.contohKelas=()=>{
    const kode=['MTK','IPA','B.Ind','IPS','PJOK','B.Ing','PAI','Seni','PPKn','TIK','BK'];
    const rombelId='7E';
@@ -74,6 +74,14 @@ with sync_playwright() as pw:
             expect(q('#psInfo')).to_contain_text('Tema '+v)
         assert p.evaluate("waktuKelas('Jumat',true).map(b=>b.w)") == ['07.00–07.40','07.40–08.15','08.15–08.50','08.50–09.25','09.25–09.50','09.50–10.15','10.15–10.50','10.50–11.25']
         assert p.evaluate("waktuKelas('Kamis',true).slice(-7).map(b=>b.w)") == ['10.20–10.55','10.55–11.30','11.30–12.05','12.05–12.40','12.40–13.15','13.15–13.50','13.50–14.25']
+        for day,name in zip(['Senin','Selasa','Rabu','Kamis','Jumat'],['Upacara Bendera','Literasi Budaya','Kepramukaan','Budaya Membaca','Pengajian']):
+            slots=p.evaluate('h=>waktuKelas(h)',day)
+            assert slots[0]['ket']==name
+            assert [x['j'] for x in slots if x['t']=='jp']==list(range(1,6 if day=='Jumat' else 10))
+            assert [x['w'] for x in slots[:5]]==['07.00–07.40','07.40–08.15','08.15–08.50','08.50–09.25','09.25–09.50']
+            assert slots[5]['t']=='mbg'
+            if day!='Jumat':
+                assert [x['w'] for x in slots[5:]]==['09.50–10.20','10.20–10.55','10.55–11.30','11.30–12.05','12.05–12.40','12.40–13.15','13.15–13.50','13.50–14.25']
         p.evaluate("""()=>{
           window.cetakTeks=[];
           const asli=CanvasRenderingContext2D.prototype.fillText;
@@ -108,8 +116,8 @@ with sync_playwright() as pw:
             if os.getenv('FOLIO'):Path(os.environ['FOLIO']).write_bytes(pdf)
             p.evaluate("window.dispatchEvent(new Event('afterprint'))")
         q('#pvC').click()
-        q('#psJam').select_option('pdf')
-        expect(q('#psInfo')).to_contain_text('Waktu mengikuti PDF')
+        expect(q('#psJam')).to_have_count(0)
+        expect(q('#psInfo')).to_contain_text('Senin–Kamis 9 JP, Jumat 5 JP.')
         assert p.evaluate("document.querySelector('#jdPoster canvas').height===3806")
         q('#psTema').select_option('Sains')
         expect(q('#psInfo')).to_contain_text('Sains · 41 JP')

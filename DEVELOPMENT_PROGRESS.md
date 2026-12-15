@@ -2,6 +2,16 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Acuan tetap jadwal sekolah • tahap 14
+Gunakan PDF 7A SMP Negeri 5 Tangerang untuk semua kelas, termasuk contoh fiktif, pratinjau, impor, ekspor dan cetak. Aturan ini menggantikan pembagian lama. Ubah hanya atas permintaan eksplisit pengguna. Kelas ke samping dan jam ke bawah pada jadwal induk.
+- Senin–Kamis masing-masing 9 JP, Jumat 5 JP. Total 41 JP per kelas per minggu, 35 menit per JP. Sabtu dan Minggu libur.
+- 07.00–07.40 berturut-turut Senin sampai Jumat adalah Upacara Bendera, Literasi Budaya, Kepramukaan, Budaya Membaca dan Pengajian.
+- Semua hari sekolah mulai JP 1–3 pukul 07.40–09.25, istirahat 09.25–09.50.
+- Senin–Kamis MBG 09.50–10.20, JP 4–6 pukul 10.20–12.05, Ishoma 12.05–12.40, JP 7–9 pukul 12.40–14.25.
+- Jumat MBG 09.50–10.15, JP 4–5 pukul 10.15–11.25.
+- Gunakan baris_waktu di src/jadwal.js dan jumlahJP_ serta jpSah_ di Code.gs. Server memvalidasi jadwal, konfirmasi JP dan guru pengganti. Periksa contoh Senin dan Jumat di docs/induk-laptop.png dan docs/induk-jumat.png.
+- Tahap 14 selesai diuji lokal di cabang tahap-14-jadwal-induk. Belum diterapkan ke sekolah. Berikutnya tahap 15, pemerataan jam mengajar guru.
+
 ## Cara kerja repo
 - Sumber di `src/*.js` + `src/head.html`, digabung `sh build.sh` → `index.html` (CI menolak bila tidak sinkron).
 - Backend `Code.gs` (Apps Script + Google Sheets). Tabel baru otomatis dibuat; **jangan menyisipkan kolom di tengah tabel lama** (kolom JEJAK di akhir akan bergeser). Tambah tabel baru saja.

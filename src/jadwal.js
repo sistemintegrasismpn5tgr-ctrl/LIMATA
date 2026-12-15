@@ -1,29 +1,42 @@
 const perluGS = (el, t) => { if (S.d && t in S.d) return false; el.innerHTML = `<div class="sheet"><p class="note">Menu ini butuh <b>Code.gs versi terbaru</b> di Apps Script. Isian belum bisa disimpan sampai Code.gs diperbarui (Terapkan → Kelola penerapan → Edit → Versi baru), lalu buka ulang LIMATA dengan Ctrl+F5.</p></div>`; return true; };
 /* ===== KURIKULUM: JADWAL PELAJARAN (anti-bentrok, susun otomatis, cetak F4) ===== */
 const HARI_ALL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
-const JW_DEF = { hari: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'], durasi: 40,
-  per: { Senin: { jp: 8, mulai: '07:00', pembuka: 40, ketPembuka: 'Upacara / Pembiasaan', ist: '4:20,6:30' }, Selasa: { jp: 8, mulai: '07:00', pembuka: 15, ketPembuka: 'Pembiasaan', ist: '4:20,6:30' },
-    Rabu: { jp: 8, mulai: '07:00', pembuka: 15, ketPembuka: 'Pembiasaan', ist: '4:20,6:30' }, Kamis: { jp: 8, mulai: '07:00', pembuka: 15, ketPembuka: 'Pembiasaan', ist: '4:20,6:30' },
-    Jumat: { jp: 6, mulai: '07:00', pembuka: 30, ketPembuka: 'Jumat Bersih / Imtaq', ist: '3:20', durasi: 35 }, Sabtu: { jp: 0, mulai: '07:00', pembuka: 0, ketPembuka: '', ist: '' } },
-  maxHarian: 2, blok: 1 };
-function JW() { let o = {}; try { o = JSON.parse(cfg('jadwalWaktu') || '{}'); } catch (e) { } const W = Object.assign({}, JW_DEF, o); W.per = {}; HARI_ALL.forEach(h => W.per[h] = Object.assign({}, JW_DEF.per[h], (o.per || {})[h] || {})); return W; }
+// Konfigurasi lama hanya dipakai untuk preferensi penyusunan, bukan jam bel.
+function JW(){
+  let o={};
+  try{o=JSON.parse(cfg('jadwalWaktu')||'{}')||{}}catch(e){}
+  return {maxHarian:o.maxHarian??2,blok:o.blok??1,maksGuru:o.maksGuru};
+}
 function jwSimpan(ubah) { const W = JW(); ubah(W); upsertLocal('config', [{ id: 'jadwalWaktu', value: JSON.stringify(W) }], { undoLabel: 'ubah pengaturan waktu jadwal' }); toast('Tersimpan', true); }
-const jpHari = h => nNum(JW().per[h].jp);
-const hariAktif = () => JW().hari.filter(h => HARI_ALL.includes(h) && jpHari(h) > 0);
+const jpHari=jumlahJP_;
+const hariAktif=()=>HARI_ALL.slice();
 const maxJP = () => Math.max(0, ...hariAktif().map(jpHari));
 const menit = t => { const m = String(t || '').match(/(\d{1,2})[.:](\d{2})/); return m ? +m[1] * 60 + +m[2] : 420; };
 const jamStr = m => `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`;
-/* baris waktu satu hari: pembuka, JP 1..n, istirahat */
-function baris_waktu(h) {
-  if(!HARI_ALL.includes(h))return [];
-  const W = JW(), P = W.per[h], dur = nNum(P.durasi) || nNum(W.durasi) || 40, ist = {}; String(P.ist || '').split(',').forEach(x => { const [a, b] = x.split(':').map(nNum); if (a) ist[a] = b || 15; });
-  let t = menit(P.mulai); const out = [];
-  if (nNum(P.pembuka)) { out.push({ t: 'kg', ket: P.ketPembuka || 'Kegiatan', w: `${jamStr(t)}–${jamStr(t + nNum(P.pembuka))}` }); t += nNum(P.pembuka); }
-  for (let j = 1; j <= nNum(P.jp); j++) { out.push({ t: 'jp', j, w: `${jamStr(t)}–${jamStr(t + dur)}` }); t += dur; if (ist[j] && j < nNum(P.jp)) { out.push({ t: 'ist', ket: 'Istirahat', w: `${jamStr(t)}–${jamStr(t + ist[j])}` }); t += ist[j]; } }
+// Satu acuan untuk semua kelas, contoh, presensi, impor dan cetak.
+function baris_waktu(h){
+  if(!jpHari(h))return [];
+  const pembuka=['Upacara Bendera','Literasi Budaya','Kepramukaan','Budaya Membaca','Pengajian'];
+  const out=[];
+  let m=7*60;
+  function tambah(t,durasi,ket,j){
+    const awal=jamStr(m);m+=durasi;
+    out.push({t,j,ket,w:awal+'–'+jamStr(m)});
+  }
+  tambah('kg',40,pembuka[HARI_ALL.indexOf(h)]);
+  for(let j=1;j<=jpHari(h);j++){
+    tambah('jp',35,'',j);
+    if(j===3){
+      tambah('ist',25,'Istirahat 1');
+      tambah('mbg',h==='Jumat'?25:30,'Makan Bergizi Gratis (MBG)');
+    }
+    if(j===6)tambah('ist',35,'Istirahat 2 (Ishoma)');
+  }
   return out;
 }
 const jdId = (rid, h, j) => `${tpAktif()}|${semAktif()}|${rid}|${h}|${j}`;
-const jadwalAktif = () => live('jadwal').filter(x => HARI_ALL.includes(x.hari) && x.tp === tpAktif() && x.sem === semAktif() && x.mapelId);
+const jadwalSemester = () => live('jadwal').filter(x => x.tp === tpAktif() && x.sem === semAktif() && x.mapelId);
+const jadwalAktif = () => jadwalSemester().filter(x=>jpSah_(x.hari,x.jam));
 function jdIndex() { const byCell = {}, byGuru = {}; jadwalAktif().forEach(x => { byCell[x.rombelId + '|' + x.hari + '|' + x.jam] = x; const k = x.guruId + '|' + x.hari + '|' + x.jam; (byGuru[k] = byGuru[k] || []).push(x); }); return { byCell, byGuru }; }
 const kodeGuru = g => { const p = prof(g.id || g); return p.kode || String(userName(g.id || g)).split(/[ ,.]+/).filter(w => w && w === w.toUpperCase() && w.length > 1).slice(0, 2).map(w => w[0]).join('') || '?'; };
 const mapelOf = id => live('mapel').find(m => m.id === id) || {};
@@ -43,11 +56,13 @@ VIEWS.jadwal = el => {
   if (!rb.length || !tugasAktif().length) { el.innerHTML = '<div class="sheet"><p class="mut">Jadwal disusun dari <a href="#tugas">Pembagian Tugas</a>. Lengkapi rombel dan pembagian tugas semester ini dulu.</p></div>'; return; }
   const TAB = [['induk', 'Jadwal induk'], ['kelas', 'Per kelas'], ['guru', 'Per guru'], ['harian', 'Rekap harian'], ['cek', 'Bentrok & kekurangan'], ['susun', 'Susun otomatis'], ['waktu', 'Waktu pelajaran'], ['cetak', 'Cetak & Excel'], ...(isAdmin()||has('Kurikulum','Kepala Sekolah')?[['laporan','Laporan Kurikulum']]:[])];
   let tab = LS.get('jdTab', 'kelas'); if (!TAB.some(t => t[0] === tab)) tab = 'kelas';
+  const luar=jadwalSemester().filter(x=>!jpSah_(x.hari,x.jam));
   const B = jdBentrok(), T = jdTarget(), P = jdTerpasang(), kurang = Object.keys(T).filter(k => (P[k] || 0) < T[k]).reduce((a, k) => a + T[k] - (P[k] || 0), 0);
   el.innerHTML = `<div class="sheet"><span class="pill">Jadwal pelajaran · TP ${esc(tpAktif())} · Semester ${esc(semAktif())}</span>
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0">
     <div class="stat"><b>${jadwalAktif().length}</b><span>JP terpasang</span></div><div class="stat"><b>${Object.values(T).reduce((a, b) => a + b, 0)}</b><span>JP dari pembagian tugas</span></div>
     <div class="stat"><b${kurang ? ' style="color:var(--bad)"' : ''}>${kurang}</b><span>JP belum terpasang</span></div><div class="stat"><b${B.length ? ' style="color:var(--bad)"' : ''}>${B.length}</b><span>bentrok guru</span></div></div>
+   ${luar.length?`<details class="note warn"><summary>${luar.length} jam lama di luar aturan sekolah. Data tetap tersimpan dan tidak dihitung.</summary>${luar.map(x=>esc([x.hari,'JP '+x.jam,rb.find(r=>r.id===x.rombelId)?.nama,kodeMapel(x.mapelId),userName(x.guruId)].join(' · '))).join('<br>')}</details>`:''}
    <div class="chips" id="jdT" style="margin-bottom:12px">${TAB.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div><div id="jdB"></div></div>`;
   $('#jdT').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { LS.set('jdTab', b.dataset.k); render(); } };
   ({ induk: jdInduk, kelas: jdKelas, guru: jdGuru, harian: jdHarian, cek: jdCek, susun: jdSusun, waktu: jdWaktu, cetak: jdCetak, laporan: kurLaporan })[tab]($('#jdB'), w);
@@ -156,17 +171,12 @@ function jdTerapkan(r, ulang) {
   render(); toast(`${r.add.length} JP terpasang${r.gagal ? `; ${r.gagal} JP tidak muat (lihat tab Bentrok & kekurangan)` : ''}`, true);
 }
 /* ---------- waktu ---------- */
-function jdWaktu(el, w) {
-  const W = JW(), dis = w ? '' : 'disabled';
-  el.innerHTML = `<p class="small mut">Atur jumlah JP, jam mulai, kegiatan pembuka (upacara/pembiasaan), dan istirahat per hari. Istirahat ditulis <b>setelah JP ke-:menit</b>, mis. <code>4:20,6:30</code>. Tersimpan otomatis.</p>
-   <div class="row" style="margin:8px 0"><label class="f">Lama 1 JP (menit)<input id="jwD" type="number" value="${esc(W.durasi)}" style="width:90px" ${dis}></label></div>
-   <div class="scroll"><table><thead><tr><th>Hari</th><th class="c">Dipakai</th><th class="c">Jumlah JP</th><th>Mulai</th><th class="c">Pembuka (menit)</th><th>Kegiatan pembuka</th><th>Istirahat</th><th class="c">Lama JP khusus</th><th>Selesai</th></tr></thead><tbody>
-   ${HARI_ALL.map(h => { const P = W.per[h], b = baris_waktu(h), on = W.hari.includes(h); return `<tr><td><b>${h}</b></td><td class="c"><input type="checkbox" data-on="${h}" ${on ? 'checked' : ''} ${dis}></td><td class="c"><input data-w="${h}|jp" type="number" min="0" max="12" value="${esc(P.jp)}" style="width:64px" ${dis}></td><td><input data-w="${h}|mulai" value="${esc(P.mulai)}" style="width:76px" ${dis}></td>
-    <td class="c"><input data-w="${h}|pembuka" type="number" value="${esc(P.pembuka)}" style="width:64px" ${dis}></td><td><input data-w="${h}|ketPembuka" value="${esc(P.ketPembuka)}" style="width:170px" ${dis}></td><td><input data-w="${h}|ist" value="${esc(P.ist)}" style="width:100px" ${dis}></td><td class="c"><input data-w="${h}|durasi" type="number" value="${esc(P.durasi || '')}" placeholder="${esc(W.durasi)}" style="width:64px" ${dis}></td><td class="small">${on && b.length ? b[b.length - 1].w.split('–')[1] : '–'}</td></tr>`; }).join('')}</tbody></table></div>`;
-  if (!w) return;
-  $('#jwD').onchange = e => { jwSimpan(W => W.durasi = nNum(e.target.value) || 40); render(); };
-  el.querySelectorAll('[data-on]').forEach(c => c.onchange = () => { jwSimpan(W => { const s = new Set(W.hari); c.checked ? s.add(c.dataset.on) : s.delete(c.dataset.on); W.hari = HARI_ALL.filter(h => s.has(h)); }); render(); });
-  el.querySelectorAll('[data-w]').forEach(i => i.onchange = () => { const [h, k] = i.dataset.w.split('|'); jwSimpan(W => { W.per[h] = Object.assign({}, W.per[h], { [k]: i.value.trim() }); }); render(); });
+function jdWaktu(el){
+  el.innerHTML=`<p><b>41 JP per minggu</b> · Senin–Kamis 9 JP, Jumat 5 JP · 35 menit per JP · WIB</p>
+    <div class="grid2">${hariAktif().map(h=>`<section><h3>${h} · ${jpHari(h)} JP</h3>
+    <table><thead><tr><th>Waktu</th><th>Kegiatan</th></tr></thead><tbody>
+    ${baris_waktu(h).map(b=>`<tr><td>${b.w}</td><td>${b.j?'JP '+b.j:'<b>'+b.ket+'</b>'}</td></tr>`).join('')}
+    </tbody></table></section>`).join('')}</div>`;
 }
 /* ---------- cetak ---------- */
 function wakaKur() { const t = ttAktif().find(x => x.kategori === 'Wakil Kepala Sekolah' && /kurikulum|akademik/i.test(x.jenis)); return t ? (S.d.users || []).find(u => u.id === t.guruId) || {} : {}; }
@@ -178,13 +188,13 @@ function gJadwalKelas(r) { const { byCell } = jdIndex();
   return halaman(judulJd('JADWAL PELAJARAN', 'KELAS ' + esc(r.nama)) + `<p style="font-size:11pt">Wali kelas: ${esc(userName(r.waliId) || '……………………')}</p>` + gridCetak((h, j) => { const c = byCell[r.id + '|' + h + '|' + j]; return c ? `<b>${esc(mapelOf(c.mapelId).nama || '')}</b><br><span class="g">${esc(userName(c.guruId))}</span>` : ''; }) + ttdJadwal()); }
 function gJadwalGuru(g) { const { byGuru } = jdIndex(), rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), n = jadwalAktif().filter(x => x.guruId === g.id).length;
   return halaman(judulJd('JADWAL MENGAJAR GURU', esc(String(g.nama).toUpperCase())) + `<p style="font-size:11pt">NIP. ${esc(g.nip || '-')} · Jumlah ${n} JP per minggu</p>` + gridCetak((h, j) => (byGuru[g.id + '|' + h + '|' + j] || []).map(x => `<b>${esc(rbN[x.rombelId] || '')}</b><br><span class="g">${esc(mapelOf(x.mapelId).nama || '')}</span>`).join('<br>')) + ttdJadwal()); }
-function gJadwalInduk(h) { const rb = rombelTP(), { byCell } = jdIndex(), RW = baris_waktu(h).filter(x => x.t === 'jp');
-  return halaman(judulJd('JADWAL PELAJARAN INDUK', 'HARI ' + h.toUpperCase()) + `<table class="t jdc ind"><thead><tr><th style="width:24mm">JAM</th>${rb.map(r=>`<th>${esc(r.nama)}</th>`).join('')}</tr></thead><tbody>${RW.map(t=>`<tr><th>JP ${t.j}<div class="wk">${t.w}</div></th>${rb.map(r=>{const c=byCell[r.id+'|'+h+'|'+t.j];return `<td class="c">${c?`<b>${esc(kodeMapel(c.mapelId))}</b><br><span class="g">${esc(kodeGuru(c.guruId))}</span>`:''}</td>`}).join('')}</tr>`).join('')}</tbody></table>
+function gJadwalInduk(h) { const rb = rombelTP(), { byCell } = jdIndex(), RW = baris_waktu(h);
+  return halaman(judulJd('JADWAL PELAJARAN INDUK', 'HARI ' + h.toUpperCase()) + `<table class="t jdc ind"><thead><tr><th style="width:24mm">JAM</th>${rb.map(r=>`<th>${esc(r.nama)}</th>`).join('')}</tr></thead><tbody>${RW.map(t=>!t.j?`<tr><th>${t.w}</th><td colspan="${rb.length}" class="c">${t.ket}</td></tr>`:`<tr><th>JP ${t.j}<div class="wk">${t.w}</div></th>${rb.map(r=>{const c=byCell[r.id+'|'+h+'|'+t.j];return `<td class="c">${c?`<b>${esc(kodeMapel(c.mapelId))}</b><br><span class="g">${esc(kodeGuru(c.guruId))}</span>`:''}</td>`}).join('')}</tr>`).join('')}</tbody></table>
    <p style="font-size:8.5pt;margin-top:4px">Kode guru: ${uniq(jadwalAktif().map(x => x.guruId)).map(id => `${esc(kodeGuru(id))} = ${esc(userName(id))}`).sort().join(' · ')}</p>` + ttdJadwal(), true); }
 function jadwalExcel() {
   const wb = XLSX.utils.book_new(), rb = rombelTP(), H = hariAktif(), { byCell } = jdIndex();
   const rows = [['JADWAL PELAJARAN INDUK · TP ' + tpAktif() + ' · Semester ' + semAktif()], [], ['Hari', 'Jam', 'Waktu', ...rb.map(r => r.nama)]];
-  H.forEach(h => baris_waktu(h).filter(x => x.t === 'jp').forEach(x => rows.push([h, x.j, x.w, ...rb.map(r => { const c = byCell[r.id + '|' + h + '|' + x.j]; return c ? `${kodeMapel(c.mapelId)} / ${kodeGuru(c.guruId)}` : ''; })])));
+  H.forEach(h => baris_waktu(h).forEach(x => x.j ? rows.push([h, x.j, x.w, ...rb.map(r => { const c = byCell[r.id + '|' + h + '|' + x.j]; return c ? `${kodeMapel(c.mapelId)} / ${kodeGuru(c.guruId)}` : ''; })]) : rows.push([h,'',x.w,x.ket])));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Induk');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Hari', 'Jam', 'Kelas', 'Mapel', 'Guru'], ...jadwalAktif().sort((a, b) => HARI_ALL.indexOf(a.hari) - HARI_ALL.indexOf(b.hari) || a.jam - b.jam).map(x => [x.hari, +x.jam, (rb.find(r => r.id === x.rombelId) || {}).nama, mapelOf(x.mapelId).nama, userName(x.guruId)])]), 'Daftar');
   saveFile(`Jadwal Pelajaran ${tpAktif().replace('/', '-')} ${semAktif()}.xlsx`, xlsxBlob(wb));

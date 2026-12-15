@@ -13,13 +13,17 @@ window.indukUji=()=>{
  const users=['Anisa','Bagas','Dian','Fajar','Gita','Hana','Irfan','Joko','Laila','Nisa','Putri','Raka','Sari','Taufik','Wulan','Yusuf','Arum','Bima','Citra','Dewi','Eka','Farah','Gilang','Hadi'].map((nama,i)=>({nama:nama+' Contoh',id:'g'+i,jenis:'Guru'}));
  Object.assign(S,{id:'k',nama:'Kurikulum',peran:['Kurikulum'],d:{config:[{id:'tp',value:tp},{id:'sem',value:sem}],rombel,mapel,users,tugas:[],jadwal:[],siswa:[],kalender:[],profil:users.map((g,i)=>({id:g.id,data:JSON.stringify({kode:'G'+(i+1)})}))}});
  for(const [i,r] of rombel.entries()){
-   for(let j=1;j<=8;j++){
+   for(let j=1;j<=9;j++){
      const n=(i+Math.floor((j-1)/2))%24;
      const row={tp,sem,hari:'Senin',jam:String(j),rombelId:r.id,guruId:'g'+n,mapelId:'m'+(n%8),id:jdId(r.id,'Senin',j)};
-     if(j%2)S.d.tugas.push({...row,jp:2});
+     if(j%2)S.d.tugas.push({...row,jp:j===9?1:2});
      if(i===0&&j===8||i===1&&j===3||i===23&&j===5)continue;
      if(i===3&&j===4){row.guruId='g3';row.mapelId='m3'}
      S.d.jadwal.push(row);
+   }
+   for(let j=1;j<=5;j++){
+     const n=(i+Math.floor((j-1)/2))%24;
+     S.d.jadwal.push({tp,sem,hari:'Jumat',jam:String(j),rombelId:r.id,guruId:'g'+n,mapelId:'m'+(n%8),id:jdId(r.id,'Jumat',j)});
    }
  }
  S.d.jadwal.find(x=>x.rombelId==='r2'&&x.jam==='4').guruId='g3';
@@ -53,15 +57,24 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
         p.goto(url)
         p.evaluate('localStorage.clear();indukUji()')
         expect(q('.jiScroll thead th[scope=col]')).to_have_count(25)
-        expect(q('.jiScroll tbody tr')).to_have_count(8)
+        expect(q('.jiScroll tbody tr.jiJP')).to_have_count(9)
         expect(q('.jiScroll thead th').nth(1)).to_have_text('7A')
-        expect(q('.jiScroll tbody tr').nth(1).locator('th')).to_contain_text('JP 2')
+        expect(q('.jiScroll tbody tr.jiJP').nth(1).locator('th')).to_contain_text('JP 2')
         assert p.evaluate('document.body.scrollWidth<=innerWidth'),w
         expect(q('.jiBad')).to_have_count(2)
         if os.getenv('INDUK') and w!=320:
+            p.add_style_tag(content='.jiScroll{max-height:none!important}')
             if w==390:
                 p.add_style_tag(content='@media screen{.app .top,aside{visibility:hidden!important}}')
             q('.ji').screenshot(path=os.environ['INDUK']+str(w)+'.png',animations='disabled')
+        expect(at(0,9)).to_be_attached()
+        expect(q('.jiScroll .jiJeda')).to_have_count(4)
+        pilih('hari','Jumat')
+        expect(q('.jiScroll .jiJP')).to_have_count(5)
+        expect(q('.jiScroll .jiJeda')).to_have_count(3)
+        expect(q('.jiScroll .jiJP').last).to_contain_text('10.50–11.25')
+        if os.getenv('INDUK') and w==1440:q('.ji').screenshot(path=os.environ['INDUK']+'-jumat.png',animations='disabled')
+        pilih('hari','Senin')
         pilih('tingkat','7')
         expect(q('.jiScroll thead th')).to_have_count(9)
         pilih('kelas','r0')
@@ -88,6 +101,8 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
             row=['Selasa',1,'7A','MTK','Anisa Contoh']
             file([['Senin',8,'7A','IPA','Bagas Contoh']])
             expect(q('#jiHint')).to_contain_text('Bentrok')
+            file([['Jumat',6,'7A','MTK','Anisa Contoh']])
+            expect(q('#jiHint')).to_contain_text('Hari atau JP tidak aktif')
             file([row,row])
             expect(q('#jiHint')).to_contain_text('dua kali')
             file([row,['Selasa',2,'7A','IPA','Pengajar lain']])
@@ -114,7 +129,7 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
                 q('#jiPrint').click()
                 expect(q('#pv .jiPage')).to_have_count(1 if paper=='A3' else 2)
                 expect(q('#pv .jiPage').first.locator('thead th').nth(1)).to_have_text('7A')
-                expect(q('#pv .jiPage').first.locator('tbody tr')).to_have_count(8)
+                expect(q('#pv .jiPage').first.locator('tbody tr.jiJP')).to_have_count(9)
                 p.evaluate('window.print=()=>{window.printed=true};window.printed=false')
                 q('#pvP').click()
                 p.wait_for_function('window.printed')

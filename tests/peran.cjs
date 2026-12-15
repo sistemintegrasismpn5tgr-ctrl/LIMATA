@@ -335,6 +335,12 @@ console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa'
  seed('rombel',[{id:'jp-r',nama:'7 Uji',waliId:wid,tp}]);
  seed('siswa',['jp-a','jp-b'].map(id=>({id,kelas:'7 Uji',nama:id})));
  const jadwal=[3,4].map(jam=>({id:'jp-'+jam,tp,sem,hari:'Senin',jam:String(jam),rombelId:'jp-r',mapelId:'jp-m',guruId:gid}));
+ for(const hari of ['Senin','Selasa','Rabu','Kamis','Jumat']){
+   const batas=hari==='Jumat'?5:9;
+   assert(ctx.jpSah_(hari,batas));
+   const bad=call({...akun('Kurikulum'),action:'upsert',table:'jadwal',rows:[{...jadwal[0],hari,jam:String(batas+1)}]});
+   assert(!bad.ok && /JP tidak valid/.test(bad.error));
+ }
  seed('jadwal',jadwal);
  const harian={id:t+'|jp-a',tanggal:t,siswaId:'jp-a',kelas:'7 Uji',status:'S'};
  const tulis=(r,row)=>call({...akun(r),action:'upsert',table:'presensi',rows:[row]});
