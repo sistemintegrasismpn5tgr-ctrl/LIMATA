@@ -24,6 +24,7 @@ jobs:
           node tests/jadwal-skala.cjs
           node tests/jadwal-piket.cjs
           node tests/jadwal-piket-silang.cjs
+          node tests/gabungan.cjs
           node tests/regression.cjs
           node tests/peran.cjs
           sh build.sh
@@ -33,3 +34,4 @@ jobs:
           path: |
             index.html
             hasil-simulasi-jadwal.json
+            hasil-gabungan.json

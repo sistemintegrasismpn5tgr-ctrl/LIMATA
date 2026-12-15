@@ -24,3 +24,11 @@ a.equal(req(team).ok,true);
 ctx.MEMO_={};const tt=ctx.baca_('tt').filter(x=>x.hapus!=='1');a.equal(tt.filter(x=>x.kategori==='Piket Harian').length,25);a(tt.some(x=>x.id==='lain'));
 a.equal(req(team).ok,false); // snapshot lama
 console.log('LULUS: JP kosong preferensi, 5 petugas/hari, satu hari/minggu, cakupan, pengecualian dan simpan Tugas Tambahan.');
+
+// Pada cakupan setara, dahulukan beban <30 JP kemudian nomor DUK lebih besar.
+const calon=people.slice(0,26), beban={'r|g25|m':30};
+const pilih=list=>ctx.jbPiketPlan([],list,{},hari,beban);
+a.equal(pilih(calon).high,0);
+a.equal(pilih(calon.slice(1)).high,1);
+a.equal(pilih(calon.slice(2)).short,1);
+a.equal(ctx.jbPiketPlan([],calon,{},hari,{}).duk,350); // 2..26

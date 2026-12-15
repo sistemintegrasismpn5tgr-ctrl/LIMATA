@@ -294,3 +294,33 @@ Cabang aktif jadwal-induk-validasi. T11 tetap catatan rilis produksi. Perubahan 
 - Pemulihan jadwal batal jika draf berubah saat menunggu. Antrean campuran berhenti mengulang pengiriman jadwal yang ditolak. Respons lama diperiksa terhadap sesi dan antrean.
 - Setelah sh build.sh, tests/induk.py dengan SheetJS 0.18.5 lokal lulus pada Chromium 1440/1280/390/320. Mencakup pindah, pratinjau susun ulang dan batal, buka batasan/kunci/piket, penolakan tiruan dan edit selama pemulihan. Impor, tukar dan PDF F4/A3 diuji pada 1440. tests/presensi.py lulus. Sembilan skrip jadwal Node, regresi, peran, prioritas wali dan integrasi bidang lulus lokal. Satu simulasi 24 rombel menghasilkan 864/864 JP tanpa bentrok atau pelanggaran wajib, 1 preferensi belum terpenuhi dan 124 JP jeda.
 - Berikutnya T14.A lanjutan: uji simpan batas guru, kunci, pengecualian piket dan penerapan alternatif melalui browser dengan emulator Code.gs. Audit pemuatan bertahap per peran. T14.B masih perlu menggabungkan 24 rombel dan roster beberapa seed. Belum ada merge ke main atau deployment.
+
+## T14.B — Uji gabungan jadwal dan piket, 15 Desember 2026
+
+Cabang jadwal-induk-validasi. Penyusun mencoba relokasi hingga tiga tingkat untuk blok tersisa dalam batas waktu semula. Urutan calon piket memakai variasi tetap per kursi agar usulan tidak berubah saat dihitung ulang dengan masukan yang sama. Penerapan piket tetap melalui konfirmasi terpisah.
+
+- Jalankan node tests/gabungan.cjs untuk seed 14, 27 dan 53. Laporan hasil-gabungan.json merinci jumlah petugas bebas setiap JP, hari tanpa petugas bebas kelas, DUK, beban, pelanggaran, waktu dan hasil tulis emulator. Data fiktif memakai 24 rombel, 40 guru, 11 mapel dan lima hari × 8 JP. Setiap kelas memerlukan 36 JP. Angka hasil dapat berubah mengikuti kecepatan mesin karena pencarian berbatas waktu.
+- Pada uji awal sebelum perubahan, dua pencarian kekurangan blok 3 JP. Emulator menolak penerapan piket untuk keduanya. Pada pengujian setelah perubahan, ketiga seed pernah mencapai 864/864 JP, 25 petugas unik, minimal satu bebas kelas setiap hari dan seluruh JP tercakup. Tidak ada bentrok, pelanggaran wajib atau beban mengajar di atas 5 JP pada hari piket. Uji kecil terpisah memeriksa cadangan beban 30 JP, prioritas DUK dan kekurangan calon.
+- Setelah sh build.sh, jalankan python tests/gabungan.py dengan Playwright dan Chromium. Uji browser lokal mencakup login Kurikulum, pratinjau, penerapan 861 JP baru bersama 3 JP terkunci dan konfirmasi 25 penugasan ke TT. Tidak mengakses sekolah.
+- Lanjutan T14.C adalah ketersediaan aktual petugas dan pengganti. Cakupan T14.B hanya berdasarkan jadwal. Audit pemuatan per peran dan penyuntingan batas/kunci dari T14.A tetap terbuka. Belum ada izin merge ke main atau deploy.
+
+Hasil lokal terakhir. Cakupan menunjukkan jumlah petugas tanpa jadwal mengajar di JP 1 sampai 8.
+
+- Seed 14 • 3113 ms • 864 JP • 134 JP jeda • 0 preferensi belum terpenuhi • jumlah nomor DUK 631 • 0 petugas ≥30 JP/minggu
+  - Senin 3 3 4 4 3 5 3 3
+  - Selasa 2 2 4 5 4 4 5 5
+  - Rabu 3 3 3 3 4 4 3 3
+  - Kamis 4 4 2 3 2 3 2 3
+  - Jumat 3 4 3 3 4 4 3 3
+- Seed 27 • 3172 ms • 864 JP • 115 JP jeda • 1 preferensi belum terpenuhi • jumlah nomor DUK 636 • 0 petugas ≥30 JP/minggu
+  - Senin 4 3 4 3 3 4 3 3
+  - Selasa 3 3 3 3 3 4 4 4
+  - Rabu 3 3 3 4 5 5 3 3
+  - Kamis 3 3 3 4 2 4 3 4
+  - Jumat 3 4 2 3 3 4 4 4
+- Seed 53 • 3276 ms • 864 JP • 122 JP jeda • 0 preferensi belum terpenuhi • jumlah nomor DUK 638 • 0 petugas ≥30 JP/minggu
+  - Senin 2 3 5 5 4 3 2 2
+  - Selasa 4 3 3 3 4 3 3 1
+  - Rabu 4 3 4 4 5 4 2 2
+  - Kamis 3 3 2 4 3 4 4 4
+  - Jumat 3 3 4 3 4 2 3 3

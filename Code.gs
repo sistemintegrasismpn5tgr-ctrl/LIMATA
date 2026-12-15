@@ -2281,11 +2281,11 @@ function jbRepair(candidate,tetap,T,raw,hari,maxH,deadline){
     const left=p?(p.ok?p.sisa:[]):Array(Math.max(0,n-rows.length)).fill(1);
     for(const len of left)missing.push({r,g,m,len,pos:null});
   }
-  // Blok paling panjang dahulu; satu atau dua putaran pemulihan.
+  // Dahulukan blok panjang. Coba rantai relokasi lebih dalam hanya untuk sisa blok.
   missing.sort((a,b)=>b.len-a.len);
-  for(let pass=0;pass<2&&Date.now()<deadline;pass++){
+  for(let pass=0;pass<3&&Date.now()<deadline;pass++){
     for(const b of missing){if(b.pos||Date.now()>=deadline)continue;const mark=trail.length;
-      if(place(b,pass?2:1,new Set())){blocks.push(b);trail.length=0;}else rollback(mark);
+      if(place(b,pass+1,new Set())){blocks.push(b);trail.length=0;}else rollback(mark);
     }
   }
   const add=blocks.filter(b=>!b.fixed&&b.pos).flatMap(b=>Array.from({length:b.len},(_,d)=>({r:b.r,g:b.g,m:b.m,h:b.pos.h,j:b.pos.j+d})));
@@ -2320,7 +2320,19 @@ function jbPiketPlan(rows,people,raw,hari,T){
   const cmp=(a,b)=>a.short-b.short||a.uncovered-b.uncovered||a.noFree-b.noFree||a.high-b.high||b.duk-a.duk;
   let best=null;
   for(let pass=0;pass<16;pass++){
-    const choices=seats.map(s=>by[s.h].slice().sort((a,b)=>(s.i===0?Number(b.teaches===0)-Number(a.teaches===0):0)||Number(a.week>=30)-Number(b.week>=30)||((pass%3===0?b.duk-a.duk:0)+(pass?Math.random()*20-10:0))||a.teaches-b.teaches||b.duk-a.duk));
+    // Variasi tetap per kursi. Input sama harus menghasilkan usulan sama saat tab dibuka ulang.
+    const choices=seats.map((s,i)=>{
+      const rank=g=>{
+        let hash=(pass*2654435761+i*2246822519)>>>0;
+        for(const c of String(g.id))hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0;
+        hash=Math.imul(hash^(hash>>>16),2246822519)>>>0;
+        return (pass%3===0?g.duk:0)+(pass?hash/4294967296*20:0);
+      };
+      return by[s.h].map(g=>({g,score:rank(g)})).sort((a,b)=>
+        (s.i===0?Number(b.g.teaches===0)-Number(a.g.teaches===0):0)||
+        Number(a.g.week>=30)-Number(b.g.week>=30)||b.score-a.score||
+        a.g.teaches-b.g.teaches||b.g.duk-a.g.duk||String(a.g.id).localeCompare(String(b.g.id))).map(x=>x.g);
+    });
     const assign=Array(seats.length).fill(null),used=new Map();
     function match(i,seen){for(const g of choices[i]){if(seen.has(g.id))continue;seen.add(g.id);const k=used.get(g.id);if(k==null||match(k,seen)){assign[i]=g;used.set(g.id,i);return true;}}return false;}
     const order=seats.map((_,i)=>i).sort((i,j)=>seats[i].i-seats[j].i||choices[i].length-choices[j].length);
