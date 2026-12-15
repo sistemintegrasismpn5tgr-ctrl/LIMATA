@@ -1,0 +1,42 @@
+// Hanya untuk proyek Apps Script baru yang terikat ke spreadsheet kosong bernama LIMATA-UJI-9.
+// Jalankan dari editor. Tidak memerlukan deployment web. Jangan gunakan setup produksi.
+function ujiLokalGoogle9(){
+  const ss=SpreadsheetApp.getActiveSpreadsheet();
+  const props=PropertiesService.getScriptProperties();
+  if(SHEET_ID||!ss||ss.getName()!=='LIMATA-UJI-9'||ss.getSheets().length!==1||
+      ss.getSheets()[0].getLastRow()!==0||Object.keys(props.getProperties()).length)
+    throw Error('Dihentikan. Gunakan spreadsheet kosong baru dan proyek baru.');
+  props.setProperty('PIN_ADMIN',Utilities.getUuid());
+  const tanggal=Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd');
+  const y=+tanggal.slice(0,4), genap=+tanggal.slice(5,7)<=6;
+  const tp=genap?(y-1)+'/'+y:y+'/'+(y+1),sem=genap?'Genap':'Ganjil';
+  const hari=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(tanggal+'T00:00:00Z').getUTCDay()];
+  const secret=Utilities.getUuid();
+  const seed=(t,rows)=>upsert_(t,rows,'SIMULASI');
+  const kelas=Array.from({length:24},(_,i)=>({id:'r'+i,nama:'Uji '+i,tp}));
+  const guru=kelas.map((r,i)=>({id:'g'+i,nama:'Guru '+i,peran:'Guru'}));
+  const siswa=kelas.flatMap(r=>Array.from({length:32},(_,i)=>({id:r.id+'-'+i,nama:'Uji '+i,kelas:r.nama,status:'Aktif'})));
+  seed('config',[{id:'tp',value:tp},{id:'sem',value:sem}]);
+  seed('users',[...guru,{id:'w',nama:'Wakasek Uji',peran:'Kurikulum'}].map(u=>({...u,aktif:'1',jenis:'Guru',pinHash:hash_(u.id,secret)})));
+  seed('rombel',kelas);
+  seed('mapel',[{id:'m',nama:'Matematika',kode:'MTK'}]);
+  seed('jadwal',kelas.flatMap((r,i)=>[3,4].map(j=>({id:r.id+'|'+j,tp,sem,hari,jam:String(j),rombelId:r.id,guruId:guru[i].id,mapelId:'m'}))));
+  seed('siswa',siswa);
+  SpreadsheetApp.flush();
+  const kirim=(user,body)=>{
+    const payload={user,pin:secret,tanggal,tp,sem,...body};
+    const res=JSON.parse(doPost({postData:{contents:JSON.stringify(payload)}}).getContent());
+    if(!res.ok)throw Error(res.error);
+    return res;
+  };
+  const awal=Date.now();
+  for(const [i,r] of kelas.entries()){
+    const dasar=siswa.filter(s=>s.kelas===r.nama).map(s=>s.id).sort().map(id=>[id,'']);
+    kirim(guru[i].nama,{action:'konfirmasiJP',rid:r.id,mid:'m',jam:[3,4],versi:['',''],ubah:[],dasar});
+  }
+  SpreadsheetApp.flush();
+  const baca=Date.now();
+  const n=kirim('Wakasek Uji',{action:'pantauJP'}).data.konfirmasiJP.length;
+  if(n!==48)throw Error('Jumlah JP berbeda dari 48.');
+  console.log(JSON.stringify({jp:n,simpanMs:baca-awal,pantauMs:Date.now()-baca}));
+}

@@ -212,3 +212,9 @@ Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji 
 - Perubahan lokal pada cabang rapor. Tidak ada unggahan, penerapan atau akses data sekolah. Lihat docs/kurikulum.md, src/kurikulum-lanjut.js dan tests/kurikulum.py.
 - Tahap 4 mencakup urutan kandidat pengganti, pemeriksaan bentrok di server untuk penugasan, detail pemberitahuan dan batas peringatan JP. Tahap 5 mengisi draf rapor dari buku nilai dan presensi harian tanpa menimpa isian. Tahap 6 menambah filter dokumen dan pembatasan data perangkat per guru. Tahap 7 meliputi jadwal terlewat, validasi skor serta perbaikan penyimpanan catatan dan tindak lanjut. Tahap 8 menambah rekap rentang tanggal, Excel tiga lembar, dan F4.
 - Lulus build, regresi, emulator hak akses dan rangkaian Chromium lokal dengan data fiktif. Berikutnya tahap 9 untuk lingkungan uji Apps Script, dua perangkat dan kuota. Tahap 10 penerapan sekolah menunggu persetujuan. Jangan mengunggah perubahan tanpa persetujuan.
+
+## Lanjut dari sini · Tahap 9 sesudah edeeb74
+
+Cabang rapor. Tahap 1–8 selesai lokal. Uji tahap 9 yang lulus mencakup dua sesi Chromium melalui satu emulator Code.gs, login guru dan Wakasek, simpan 2 JP, pembaruan dashboard dan muat ulang. Simulasi 24 guru berurutan menghasilkan 48 JP untuk 768 siswa fiktif. Sebanyak 60 pemeriksaan dengan cache hangat tidak membaca lembar lagi di emulator. Paket uji Google dan pemeriksaan sasaran ada di tests/tahap9.gs.txt dan tests/paket9.cjs.
+
+Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database sekolah. Belum ada sasaran uji Google terverifikasi. Lanjutkan dari docs/tahap9.md untuk server Google terpisah, kuota dan perangkat fisik. Verifikasi leger sekolah dan hasil cetak fisik juga tersisa. Jangan langsung menerapkan tahap 10. Pertahankan palet lavender–biru, ikon 3D dan jurnal opsional. Tinjau tampilan bersama pengguna sebelum rilis.
