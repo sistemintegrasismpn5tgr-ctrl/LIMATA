@@ -2,6 +2,9 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Penerimaan tahap 30
+Cabang penerimaan-tahap-30 menyimpan [hasil lokal, contoh cetak F4 dan langkah T11](docs/penerimaan30.md) untuk kandidat 41c1446. Lanjut dari T11.01. Semua 12 skenario lapangan belum diuji. Belum ada penerapan kandidat ke sekolah.
+
 ## Tahap 26–30 dan Pulang cepat
 - Cabang tahap-26-30-pulang dari 97c86f4. Belum ke main atau produksi. Baca docs/rilis30.md. Pratinjau fiktif docs/pulang-*.png. Tujuan berikutnya verifikasi lapangan dan peninjauan penerapan.
 - 26. Dashboard Kurikulum menampilkan per tanggal JP yang tetap berjalan, JP pengganti, tugas, jam tanpa penanganan, JP ditiadakan dan jumlah izin. Pulang cepat tersedia lewat Dasbor Guru Piket. Cakupan sekolah, kelas dan siswa sudah dikonfirmasi pengguna.
