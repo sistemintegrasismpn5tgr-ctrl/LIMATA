@@ -19,6 +19,7 @@ jobs:
           node tests/jadwal-batas.cjs
           node tests/jadwal-pola.cjs
           node tests/jadwal-kunci.cjs
+          node tests/jadwal-kualitas.cjs
           node tests/regression.cjs
           node tests/peran.cjs
           sh build.sh

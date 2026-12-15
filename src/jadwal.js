@@ -196,10 +196,12 @@ function jdSusun(el, w) {
   el.innerHTML = `<p class="note small">Aturan aktif: minimal ${aturan.minKosong} JP kosong per guru per hari · ${aturan.guru.length} guru dengan batasan khusus. <button class="btn sm" id="jsBatas">Atur batasan</button></p><p class="small">Penyusun otomatis memasang JP dari Pembagian Tugas ke jam yang kosong tanpa bentrok guru. Pola wajib per minggu: <b>3 JP = 3 · 4 JP = 2+2 · 5 JP = 3+2 · 6 JP = 3+3</b>. Tiap pertemuan utuh pada hari berbeda. Untuk alokasi lain, batas umum ${W.maxHarian} JP per hari tetap berlaku. Hasilnya masih bisa diubah manual di tab Per kelas, dan seluruh proses bisa dibatalkan dengan <b>Urungkan</b>.</p>
    <div class="row" style="gap:12px;margin:10px 0"><label class="f">Batas peringatan JP guru per minggu<input type="number" id="jsMax" min="1" max="100" value="${esc(W.maksGuru||MAX_JTM)}" ${w?'':'disabled'}></label><label class="f">Maks. JP per hari (alokasi selain 3–6 JP)<input id="jsM" type="number" min="1" max="6" value="${esc(W.maxHarian)}" style="width:90px" ${w ? '' : 'disabled'}></label>
     <label class="small" style="align-self:end"><input type="checkbox" id="jsB" ${+W.blok ? 'checked' : ''} ${w ? '' : 'disabled'}> Utamakan dua jam berurutan (alokasi lainnya)</label></div>
-   ${w ? `<div class="btns"><button class="btn pri" id="jsGo">Isi jam yang masih kosong</button><button class="btn" id="jsAll">Susun ulang semua (hapus jadwal lama)</button></div><p class="small mut" id="jsI" style="margin-top:8px"></p>` : '<p class="mut small">Hanya Kurikulum/Admin yang bisa menyusun.</p>'}
+   <div class="row" style="gap:12px;flex-wrap:wrap"><label class="f">Pemerataan JP per hari<select id="jsRata" ${w?'':'disabled'}>${optHtml([['0','Nonaktif'],['1','Rendah'],['2','Sedang'],['3','Tinggi']],String(aturan.rata))}</select></label><label class="f">Kurangi jeda kosong antarjam<select id="jsJeda" ${w?'':'disabled'}>${optHtml([['0','Nonaktif'],['1','Rendah'],['2','Sedang'],['3','Tinggi']],String(aturan.jeda))}</select></label></div><p class="small mut">Kelengkapan JP dan preferensi guru lebih dahulu. Pemerataan dan jeda menjadi pembanding hasil yang sama baiknya; hari wajib kosong tidak dihitung dalam pemerataan.</p>
+   ${w ? `<div class="btns"><button class="btn pri" id="jsGo">Isi jam yang masih kosong</button><button class="btn" id="jsAll">Susun ulang & bandingkan alternatif</button></div><p class="small mut" id="jsI" style="margin-top:8px"></p>` : '<p class="mut small">Hanya Kurikulum/Admin yang bisa menyusun.</p>'}
    <p class="small mut">Saran: simpan dulu di <a href="#skenario">Cadangan &amp; Skenario</a> sebelum menyusun ulang semua.</p>`;
   $('#jsBatas').onclick=()=>{LS.set('jdTab','batas');render()};
   if (!w) return;
+  for(const [id,k] of [['jsRata','rata'],['jsJeda','jeda']])$('#'+id).onchange=e=>{jbSimpan({...jbAturan(),[k]:Number(e.target.value)});render()};
   $('#jsMax').onchange=e=>{const n=+e.target.value;if(!Number.isInteger(n)||n<1||n>100){e.target.value=W.maksGuru||MAX_JTM;return toast('Masukkan 1–100 JP.')}jwSimpan(o=>o.maksGuru=n)};
   $('#jsM').onchange = e => jwSimpan(W => W.maxHarian = Math.max(1, nNum(e.target.value) || 2));
   $('#jsB').onchange = e => jwSimpan(W => W.blok = e.target.checked ? 1 : 0);
@@ -207,18 +209,35 @@ function jdSusun(el, w) {
     if(Q.config?.[jbKunci(tpAktif(),semAktif())]||Q.config?.jadwalWaktu)return toast('Simpan pengaturan batasan dan waktu ke server terlebih dahulu.');
     $('#jsI').textContent='Menyusun alternatif…';
     setTimeout(()=>{try{
-      const r=jdAuto(ulang),fixed=ulang?jbLockedRows(jadwalAktif(),jbAturan()):jadwalAktif(),hasil=fixed.concat(r.add.map(x=>({rombelId:x.r,guruId:x.g,mapelId:x.m,hari:x.h,jam:x.j}))),audit=jbAudit(hasil,jbAturan(),jbHari()),pola=jbPolaAudit(hasil,jdTarget());
-      $('#jsI').textContent=r.add.length+' JP diusulkan · '+r.gagal+' JP belum terpasang · '+audit.hard.length+' pelanggaran wajib · '+audit.soft.length+' preferensi belum terpenuhi.';
-      if(audit.hard.length||pola.some(x=>!x.ok))return toast('Jadwal lama melanggar batasan atau pola pertemuan. Perbaiki atau pilih susun ulang.');
-      if(!r.add.length&&r.gagal)return toast('Tidak ada slot yang memenuhi semua batasan.');
-      dialog(`<h2>Pratinjau hasil penyusunan</h2><p>${r.add.length} JP diusulkan · ${r.gagal} JP belum terpasang · ${audit.soft.length} preferensi belum terpenuhi. Aturan wajib terpenuhi.</p>
-      ${r.gagal?'<p class="note">Jadwal belum lengkap. Tinjau pembagian tugas dan batasan sebelum menerapkan. Tidak ada pelanggaran wajib yang dipaksakan.</p>':''}
-      <details><summary>Rincian preferensi belum terpenuhi</summary>${audit.soft.map(x=>'<p>'+esc(userName(x.g)||x.g)+' · '+esc(x.h)+' JP '+x.j+'</p>').join('')||'<p>Semua preferensi terpenuhi.</p>'}</details><div class="btns"><button class="btn" id="jsNo">Batal</button><button class="btn pri" id="jsApply">Terapkan usulan</button></div>`,close=>{$('#jsNo').onclick=close;$('#jsApply').onclick=()=>{close();jdTerapkan(r,ulang)}});
+      const r=jdAuto(ulang),fixed=ulang?jbLockedRows(jadwalAktif(),jbAturan()):jadwalAktif();
+      const candidates=(r.alternatif||[r]).map(v=>{
+        const hasil=fixed.concat(v.add.map(x=>({rombelId:x.r,guruId:x.g,mapelId:x.m,hari:x.h,jam:x.j})));
+        return {...v,hasil,audit:jbAudit(hasil,jbAturan(),jbHari()),pola:jbPolaAudit(hasil,jdTarget())};
+      }).filter(v=>!v.audit.hard.length&&v.pola.every(x=>x.ok));
+      if(!candidates.length)return toast('Jadwal lama melanggar batasan atau pola pertemuan. Perbaiki atau pilih susun ulang.');
+      if(!candidates[0].add.length&&candidates[0].gagal)return toast('Tidak ada slot yang memenuhi semua batasan.');
+      $('#jsI').textContent=candidates.length+' alternatif ditemukan. Pilih sebelum diterapkan.';
+      jdPilihAlternatif(candidates,ulang);
+
     }catch(e){toast(e.message);$('#jsI').textContent='Penyusunan gagal.'}},30);
   };
   $('#jsGo').onclick = () => go(false);
   $('#jsAll').onclick = () => dialog(`<h2>Susun ulang semua?</h2><p>Alternatif disusun dari Pembagian Tugas. Jadwal lama tidak diubah sampai usulan diterapkan. Bisa dibatalkan dengan Urungkan.</p><div class="btns" style="justify-content:flex-end"><button class="btn" id="jaNo">Batal</button><button class="btn pri" id="jaOk">Susun ulang</button></div>`, close => { $('#jaNo').onclick = close; $('#jaOk').onclick = () => { close(); go(true); }; });
 }
+
+function jdPilihAlternatif(candidates,ulang){
+  let pilih=0;
+  const h=hariAktif();
+  dialog(`<h2>Bandingkan alternatif jadwal</h2><p class="small">Urutan: JP belum terpasang paling sedikit, preferensi belum terpenuhi paling sedikit, lalu skor pemerataan dan jeda (lebih rendah lebih baik). Hasil pencarian terbatas, bukan jaminan optimum.</p><div class="scroll"><table><thead><tr><th>Pilih</th><th>JP baru</th><th>JP kurang</th><th>Preferensi belum terpenuhi</th><th>Jeda JP</th><th>Skor kualitas</th></tr></thead><tbody>${candidates.map((v,i)=>'<tr><td><label><input type="radio" name="jsAlt" value="'+i+'" '+(i===0?'checked':'')+'> Alternatif '+(i+1)+(i===0?' (rekomendasi)':'')+'</label></td><td>'+v.add.length+'</td><td>'+v.gagal+'</td><td>'+v.penalti+'</td><td>'+v.kualitas.jeda+'</td><td>'+v.kualitas.skor+'</td></tr>').join('')}</tbody></table></div><div id="jsRincian"></div><div class="btns"><button class="btn" id="jsNo">Batal</button><button class="btn pri" id="jsApply">Terapkan pilihan</button></div>`,close=>{
+    function rincian(){
+      const v=candidates[pilih],q=v.kualitas;
+      $('#jsRincian').innerHTML=`<p class="note small">${v.gagal?'Jadwal belum lengkap: '+v.gagal+' JP. ':''}Tidak ada pelanggaran batasan wajib/pola blok pada alternatif ini. Jeda terpanjang ${q.jedaMax} JP di satu hari, beban tertinggi ${q.bebanMax} JP.</p><details><summary>Distribusi JP dan jeda per guru</summary><div class="scroll"><table><thead><tr><th>Guru</th>${h.map(x=>'<th>'+esc(x)+'</th>').join('')}<th>Total JP</th><th>Total jeda</th></tr></thead><tbody>${q.guru.slice().sort((a,b)=>String(userName(a.g)||a.g).localeCompare(String(userName(b.g)||b.g))).map(g=>'<tr><td>'+esc(userName(g.g)||g.g)+'</td>'+h.map(day=>{const x=g.harian.find(x=>x.h===day);return '<td>'+ (x?.n||0)+(x?.jeda?' (jeda '+x.jeda+')':'')+'</td>'}).join('')+'<td>'+g.total+'</td><td>'+g.gaps+'</td></tr>').join('')}</tbody></table></div></details><details><summary>Preferensi yang belum terpenuhi</summary>${v.audit.soft.map(x=>'<p>'+esc(userName(x.g)||x.g)+' · '+esc(x.h)+' JP '+x.j+'</p>').join('')||'<p>Semua terpenuhi.</p>'}</details>`;
+    }
+    document.querySelectorAll('[name="jsAlt"]').forEach(b=>b.onchange=()=>{pilih=+b.value;rincian()});
+    $('#jsNo').onclick=close;$('#jsApply').onclick=()=>{const v=candidates[pilih];close();jdTerapkan(v,ulang)};rincian();
+  });
+}
+
 function jdAuto(ulang) {
   const W = JW(), H = hariAktif(), maxH = nNum(W.maxHarian) || 2, blok = +W.blok, M=jbModel(jbAturan(),jbHari());
   const all=jadwalAktif(),locked=jbLockedRows(all,M.r),tetap=ulang?locked:all, T = jdTarget();
@@ -228,8 +247,8 @@ function jdAuto(ulang) {
   const todo=tugas.filter(t=>t.n>0);
   const beban = {}; todo.forEach(t => beban[t.g] = (beban[t.g] || 0) + t.n);
   const pecah = n => { if (!blok) return Array(n).fill(1); const a = []; while (n >= 2) { a.push(2); n -= 2; } if (n) a.push(1); return a; };
-  const t0 = Date.now(); let best = null;
-  for (let it = 0; it < 400 && Date.now() - t0 < 2500; it++) {
+  const t0 = Date.now(); let alternatif = [];
+  for (let it = 0; it < 400 && (it===0||Date.now() - t0 < 2500); it++) {
     const cell = {}, gur = {}, hm = {}, gd={}, add = [];
     let penalti=0;
     const bebas=(g,h,j,len)=>{
@@ -240,6 +259,11 @@ function jdAuto(ulang) {
       return jbRun(seq)<=M.urut(g);
     };
     const biaya=(g,h,j,len)=>Array.from({length:len},(_,d)=>M.mode(g,h,j+d)==='preferensi'?1:0).reduce((a,b)=>a+b,0);
+    const mutu=(g,h,j,len)=>{
+      const before=[];for(let n=1;n<=jpHari(h);n++)if(gur[g+'|'+h+'|'+n])before.push(n);
+      const after=before.concat(Array.from({length:len},(_,d)=>j+d));
+      return M.r.rata*(2*before.length*len+len*len)+M.r.jeda*3*(jbJeda(after)-jbJeda(before));
+    };
     const catat=(g,h,j,len)=>{gd[g+'|'+h]=(gd[g+'|'+h]||0)+len;penalti+=biaya(g,h,j,len);};
     tetap.forEach(x => { catat(x.guruId,x.hari,+x.jam,1); cell[x.rombelId + '|' + x.hari + '|' + x.jam] = 1; gur[x.guruId + '|' + x.hari + '|' + x.jam] = 1; const k = x.rombelId + '|' + x.mapelId + '|' + x.hari; hm[k] = (hm[k] || 0) + 1; });
     const urut = todo.slice().sort((a,b)=> (Number(!!b.p)-Number(!!a.p))*40 + (beban[b.g]-beban[a.g])+(Math.random()-.5)*(it?30:0));
@@ -250,7 +274,7 @@ function jdAuto(ulang) {
       (t.p?t.p.sisa:pecah(t.n)).forEach(len => {
         const cand = [];
         H.forEach(h => { const k = t.r + '|' + t.m + '|' + h, sudah = hm[k] || 0; if(t.p?(terpakai.has(h)||sudah>0):sudah+len>maxH)return;
-          for (let j = 1; j + len - 1 <= jpHari(h); j++) { let ok = bebas(t.g,h,j,len); for (let d = 0; d < len; d++) if (cell[t.r + '|' + h + '|' + (j + d)] || gur[t.g + '|' + h + '|' + (j + d)]) { ok = false; break; } if (ok) cand.push({ h, j, s: biaya(t.g,h,j,len)*1000 + sudah * 10 + Math.random() * 4 + (j > jpHari(h) - 1 ? 1 : 0) }); } });
+          for (let j = 1; j + len - 1 <= jpHari(h); j++) { let ok = bebas(t.g,h,j,len); for (let d = 0; d < len; d++) if (cell[t.r + '|' + h + '|' + (j + d)] || gur[t.g + '|' + h + '|' + (j + d)]) { ok = false; break; } if (ok) cand.push({ h, j, s: biaya(t.g,h,j,len)*1000 + mutu(t.g,h,j,len) + sudah * 10 + Math.random() * (it%3===2?20:4) + (j > jpHari(h) - 1 ? 1 : 0) }); } });
         if (!cand.length) { sisa.push(len); return; }
         cand.sort((a, b) => a.s - b.s); const c = cand[0]; catat(t.g,c.h,c.j,len);if(t.p)terpakai.add(c.h);
         for (let d = 0; d < len; d++) { cell[t.r + '|' + c.h + '|' + (c.j + d)] = 1; gur[t.g + '|' + c.h + '|' + (c.j + d)] = 1; add.push({ r: t.r, g: t.g, m: t.m, h: c.h, j: c.j + d }); }
@@ -258,13 +282,15 @@ function jdAuto(ulang) {
       });
       if(t.p){gagal+=sisa.reduce((a,b)=>a+b,0);return;} // blok wajib tidak boleh dipecah
       /* blok alokasi lain yang gagal dicoba sebagai jam tunggal */
-      sisa.forEach(len => { for (let u = 0; u < len; u++) { const cand = []; H.forEach(h => { const k = t.r + '|' + t.m + '|' + h; if ((hm[k] || 0) >= maxH) return; for (let j = 1; j <= jpHari(h); j++) if (bebas(t.g,h,j,1)&&!cell[t.r + '|' + h + '|' + j] && !gur[t.g + '|' + h + '|' + j]) cand.push({ h, j, s: biaya(t.g,h,j,1)*1000+(hm[k] || 0) * 10 + Math.random() * 4 }); });
+      sisa.forEach(len => { for (let u = 0; u < len; u++) { const cand = []; H.forEach(h => { const k = t.r + '|' + t.m + '|' + h; if ((hm[k] || 0) >= maxH) return; for (let j = 1; j <= jpHari(h); j++) if (bebas(t.g,h,j,1)&&!cell[t.r + '|' + h + '|' + j] && !gur[t.g + '|' + h + '|' + j]) cand.push({ h, j, s: biaya(t.g,h,j,1)*1000+mutu(t.g,h,j,1)+(hm[k] || 0) * 10 + Math.random() * (it%3===2?20:4) }); });
         if (!cand.length) { gagal++; continue; } cand.sort((a, b) => a.s - b.s); const c = cand[0]; catat(t.g,c.h,c.j,1); cell[t.r + '|' + c.h + '|' + c.j] = 1; gur[t.g + '|' + c.h + '|' + c.j] = 1; add.push({ r: t.r, g: t.g, m: t.m, h: c.h, j: c.j }); hm[t.r + '|' + t.m + '|' + c.h] = (hm[t.r + '|' + t.m + '|' + c.h] || 0) + 1; } });
     });
-    if (!best || gagal < best.gagal || gagal===best.gagal&&penalti<best.penalti) best = { add, gagal, penalti, it: it + 1, terkunci:locked.map(x=>x.id) };
-    if (!gagal&&!penalti) break;
+    const hasil=tetap.concat(add.map(x=>({rombelId:x.r,guruId:x.g,mapelId:x.m,hari:x.h,jam:x.j})));
+    const kualitas=jbKualitas(hasil,M.r,M.hari);
+    alternatif=jbAlternatif(alternatif,{add,gagal,penalti,kualitas,it:it+1,terkunci:locked.map(x=>x.id)});
+    if(it>=24&&alternatif.length>=3&&alternatif[0].gagal===0&&alternatif[0].penalti===0)break;
   }
-  return best;
+  const best=alternatif[0];return {...best,alternatif};
 }
 function jdTerapkan(r, ulang) {
   const rows = [], baru = new Set(r.terkunci||[]);

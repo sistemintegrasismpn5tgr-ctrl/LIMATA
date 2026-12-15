@@ -2092,7 +2092,9 @@ function jbNormal(raw){
     if(!Array.isArray(x)||x.length!==5||typeof x[0]!=='string'||!x[0]||!['Senin','Selasa','Rabu','Kamis','Jumat'].includes(x[1])||!Number.isInteger(x[2])||x[2]<1||x[2]>12||x.slice(3).some(v=>typeof v!=='string'||!v)||x.some(v=>String(v).length>150))throw Error('Slot terkunci tidak valid.');
     const k=x.slice(0,3).join('|');if(ls.has(k))throw Error('Slot terkunci ganda.');ls.add(k);return x.slice();
   });
-  return {minKosong:min,maxHarian,maxUrut,guru,kunci};
+  const rata=raw.rata==null?2:Number(raw.rata),jeda=raw.jeda==null?2:Number(raw.jeda);
+  if(![0,1,2,3].includes(rata)||![0,1,2,3].includes(jeda))throw Error('Prioritas pemerataan dan jeda harus 0–3.');
+  return {minKosong:min,maxHarian,maxUrut,guru,kunci,rata,jeda};
 }
 function jbKunci(tp,sem){return 'jadwalBatas|'+tp+'|'+sem;}
 function jbModel(raw,hari){
@@ -2150,6 +2152,35 @@ function jbPolaAudit(rows,T){
   const group=new Map();
   for(const x of rows){if(x.hapus==='1')continue;const k=[x.rombelId,x.guruId,x.mapelId].join('|');if(!jbPola(T[k]))continue;const a=group.get(k)||[];a.push(x);group.set(k,a);}
   return Object.entries(T).filter(([k,n])=>jbPola(n)).map(([k,n])=>{const p=jbSisaPola(n,group.get(k)||[]);return {k,n,pola:jbPola(n),ok:p.ok,sisa:p.sisa,complete:p.ok&&!p.sisa.length};});
+}
+// Ukuran kualitas berdasarkan nomor JP, tidak menghitung istirahat atau waktu sebelum/sesudah mengajar.
+function jbJeda(seq){const a=[...new Set(seq)].sort((a,b)=>a-b);return a.length?a.at(-1)-a[0]+1-a.length:0;}
+function jbKualitas(rows,raw,hari){
+  const M=jbModel(raw,hari),by=new Map();
+  for(const x of rows){if(x.hapus==='1')continue;const d=by.get(x.guruId)||new Map(),s=d.get(x.hari)||[];s.push(Number(x.jam));d.set(x.hari,s);by.set(x.guruId,d);}
+  let rata=0,jeda=0,jedaMax=0,bebanMax=0;
+  const guru=[];
+  for(const [g,d] of by){
+    const harian=Object.keys(hari).filter(h=>hari[h]>0).map(h=>{
+      const seq=[...new Set(d.get(h)||[])],n=seq.length;
+      // Hari yang sama sekali tidak tersedia tidak dihitung dalam pemerataan.
+      const tersedia=Array.from({length:hari[h]},(_,i)=>i+1).some(j=>M.mode(g,h,j)!=='wajib')&&M.cap(h,g)>0;
+      return {h,n,jeda:jbJeda(seq),tersedia};
+    });
+    const aktif=harian.filter(x=>x.tersedia),total=harian.reduce((s,x)=>s+x.n,0),avg=aktif.length?total/aktif.length:0;
+    const variance=aktif.reduce((s,x)=>s+(x.n-avg)**2,0);
+    const gaps=harian.reduce((s,x)=>s+x.jeda,0);
+    const peak=Math.max(0,...harian.map(x=>x.n)),gapPeak=Math.max(0,...harian.map(x=>x.jeda));
+    rata+=variance;jeda+=gaps;jedaMax=Math.max(jedaMax,gapPeak);bebanMax=Math.max(bebanMax,peak);
+    guru.push({g,total,harian,variance,gaps,peak,gapPeak});
+  }
+  return {rata:Math.round(rata*100)/100,jeda,jedaMax,bebanMax,skor:Math.round((M.r.rata*rata+M.r.jeda*jeda*3)*100)/100,guru};
+}
+function jbBanding(a,b){return a.gagal-b.gagal||a.penalti-b.penalti||a.kualitas.skor-b.kualitas.skor;}
+function jbAlternatif(list,candidate,limit=3){
+  const sig=candidate.add.map(x=>[x.r,x.h,x.j,x.g,x.m].join('|')).sort().join(';');
+  if(list.some(x=>x.sig===sig))return list;
+  return [...list,{...candidate,sig}].sort(jbBanding).slice(0,limit);
 }
 // END JADWAL BATAS
 
