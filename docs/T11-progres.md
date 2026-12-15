@@ -36,3 +36,9 @@ for uji in tests/*.py; do python3 "$uji"; done
 Pemeriksaan tambahan menu menggunakan akun fiktif pada salinan sementara tests/integrasi.cjs dengan Chromium lokal. Skrip tambahan tidak termasuk dalam sepuluh skrip di atas.
 
 **Lanjutan T11.01** — mulai dari verifikasi dashboard oleh pemegang akun. Simpan hasil aktual dan bukti di ruang internal sekolah. Uji tulis memerlukan deployment dan spreadsheet uji terpisah. Jangan menaruh identitas atau dokumen sekolah dalam repo publik.
+
+## T11 • Persiapan lapangan
+
+Lembar Google Sheets internal “LIMATA • T11 | Verifikasi Lapangan SMPN 5 Tangerang” sudah dibuat. Cari berdasarkan judul di Drive. Baca rekap tab Lapangan sebelum melanjutkan. Saat dibuat, seluruh 12 skenario berstatus Belum diuji. Mulai dari T11.01 dengan pengamatan baca saja oleh pemegang akun. Untuk T11.02 dan pengujian tulis lainnya, pastikan deployment dan spreadsheet uji sudah terpisah dari produksi.
+
+Pemeriksaan ulang halaman publik, aset sekolah dan respons GET anonim lulus. Paket uji 48 JP lulus di emulator, termasuk penolakan target keliru dan penggunaan ulang. Hasil ini belum membuktikan versi backend produksi maupun penerimaan sekolah.
