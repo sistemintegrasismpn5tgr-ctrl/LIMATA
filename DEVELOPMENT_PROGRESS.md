@@ -2,6 +2,10 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## T11.01 · Pratinjau privat siap diuji
+
+Cabang t11-simulasi-perangkat. [Panduan simulasi](t11/README.md). Chromium otomatis berhasil membuka lima peran dan meneruskan presensi 7A dari piket ke guru hingga konfirmasi. Emulator terpisah dari Google dan produksi. Berikutnya cek dasbor Kurikulum dari laptop pengguna, lalu peran lainnya dan alur dua perangkat. Seluruh 12 skenario lapangan masih terbuka.
+
 ## Uji Google 32.1 · Lulus simulasi internal
 
 Cabang tahap-32-uji-terpisah. Revisi 28a8d9b berhasil dijalankan pada Apps Script terikat. Mulai B8–B9, tiga catatan pulang dan pembersihan hash sementara telah diverifikasi. Jangan ulangi jalankanUji32 atau terapkan paket simulasi. [Hasil dan langkah lanjutan](docs/rilis32.md). Berikutnya siapkan aplikasi uji terisolasi untuk T11.01. Seluruh 12 skenario lapangan masih terbuka. Belum ada penerapan produksi.
