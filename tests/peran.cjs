@@ -2,7 +2,8 @@
    Untuk setiap peran: (1) hak TULIS setiap tabel sesuai matriks, (2) tabel rahasia hanya terbaca peran berhak.
    Jalankan: node tests/peran.cjs  — data fiktif, tidak menyentuh server sekolah. */
 const {ctx,call}=require('./emulator.cjs'),vm=require('vm'),assert=require('assert');
-const ADMIN = { user: 'Admin Sistem (PIN utama)', pin: '123456' };
+const ADMIN = { user: 'Admin Sistem (PIN utama)', pin: '726391' };
+ctx.PropertiesService.getScriptProperties().setProperty('PIN_ADMIN', ADMIN.pin);
 const PERAN = vm.runInContext('PERAN', ctx).slice(), TULIS = vm.runInContext('TULIS', ctx);
 /* satu akun per peran (+ satu KS kedua untuk menyetujui peran sensitif) */
 const peg = PERAN.filter(r => r !== 'Admin Sistem').map(r => ({ nama: 'UJI ' + r.toUpperCase(), jenis: 'Guru', peran: r }));
@@ -10,8 +11,15 @@ peg.push({ nama: 'UJI KS KEDUA', jenis: 'Guru', peran: 'Kepala Sekolah' });
 peg.push({ nama:'UJI BK KEDUA', jenis:'Guru', peran:'BK' });
 const sp = call(Object.assign({ action: 'simpanPegawai', pegawai: peg }, ADMIN)); assert.ok(sp.ok, sp.error);
 const pin = Object.fromEntries(sp.pin.map(x => [x.nama, x]));
+function aktivasi(x){
+  const baru=x.pin==='825391'?'614937':'825391';
+  assert.ok(call({action:'gantiPin',user:x.id,pin:x.pin,baru}).ok,x.nama);
+  x.pin=baru;
+}
+aktivasi(pin['UJI KS KEDUA']);
 const pengajuan = call(Object.assign({ action: 'getAll', tabel: ['pengajuan'] }, ADMIN)).data.pengajuan.filter(q => q.status === 'Menunggu');
 pengajuan.forEach(q => { const r = call({ action: 'putusPengajuan', id: q.id, setuju: true, user: 'UJI KS KEDUA', pin: pin['UJI KS KEDUA'].pin }); assert.ok(r.ok, r.error); });
+sp.pin.filter(x=>x.nama!=='UJI KS KEDUA').forEach(aktivasi);
 const akun = r => r === 'Admin Sistem' ? ADMIN : { user: 'UJI ' + r.toUpperCase(), pin: pin['UJI ' + r.toUpperCase()].pin };
 /* data rahasia contoh langsung ke sheet (melewati validasi) */
 const idOf = r => pin['UJI ' + r.toUpperCase()].id;

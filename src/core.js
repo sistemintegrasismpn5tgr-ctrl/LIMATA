@@ -24,7 +24,7 @@ const TULIS = { lapWali: ['Kurikulum', 'Kepala Sekolah', 'Wali Kelas', 'Admin Si
 
 /* ===== Keadaan ===== */
 const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: '', peran: [], d: null, as: '' };
-const peranAktif = () => S.as ? [S.as] : S.peran;
+const peranAktif = () => S.as ? [S.as] : S.fokus && S.peran.includes(S.fokus) ? [S.fokus] : S.peran;
 const has = (...r) => r.some(x => peranAktif().includes(x));
 const adminAsli = () => S.peran.includes('Admin Sistem');
 const can = t => !S.as && (t==='bk' ? has('BK') : t==='kas' ? has('Humas','Petugas Kas','Pemeriksa Kas','Kepala Sekolah') : isAdmin() || has(...(TULIS[t] || [])));
@@ -130,26 +130,58 @@ async function muatAntrian() {
 async function doLogin(user, pin, masuk) {
   S.user = user; S.pin = pin;
   const r = await api('getAll', Object.assign({ inti: 1 }, masuk ? { masuk: true, perangkat: navigator.userAgent } : {}));
+  if(r.wajib && masuk)return r;
   if (!r.ok) throw new Error(r.error);
-  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.sebagian ? bungkusData(r.data, r.tersedia) : r.data, pinAwal: !!r.pinAwal });
+  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.sebagian ? bungkusData(r.data, r.tersedia) : r.data });
   if (!r.sebagian) S.tersedia = new Set();
   Q = LS.get(qKey(), {}); for (const t in Q) { if (!r.sebagian || t in r.data) { S.d[t] = S.d[t] || []; terapkanQ(t); } }
   return r;
 }
 async function reloadData() { if(S.as)throw Error('Keluar dari pratinjau dahulu'); await flush(); if(pending())throw Error('Masih ada perubahan belum tersimpan'); await doLogin(S.user, S.pin); render(); }
+$('#iPeg').oninput=()=>{ if($('#iPeg').value)$('#iUser').value=''; };
+$('#iUser').onchange=()=>{ $('#iPeg').value=''; };
+function selesaiMasuk(osis){
+  if(!osis)LS.set('auth',$('#iRem').checked?{user:S.nama}:{});
+  $('#iPin').value=''; $('#iPeg').value=''; startApp(); jagaDiam(true);
+}
+function gantiPertama(user,pin){
+  S.pin=''; $('#iPin').value=''; $('#loginMsg').textContent='';
+  dialog(`<h2>Buat PIN pribadi</h2><p>Ganti PIN awal sebelum membuka LIMATA. Pilih 6 angka baru yang tidak berurutan atau berulang.</p>
+    <form id="awalForm"><label class="f">PIN baru<input id="baru31" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" required></label>
+    <label class="f">Ulangi PIN baru<input id="ulang31" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" required></label>
+    <p role="alert" id="pesan31"></p><div class="btns"><button type="button" class="btn" id="batal31">Batal</button><button class="btn pri">Simpan dan masuk</button></div></form>`,close=>{
+    const tutup=()=>{close();$('#dlgBody').replaceChildren();};
+    $('#batal31').onclick=tutup;
+    $('#awalForm').onsubmit=async e=>{
+      e.preventDefault();
+      const baru=$('#baru31').value, pesan=$('#pesan31'),btn=$('#awalForm .pri');
+      if(baru!==$('#ulang31').value){pesan.textContent='Ulangan PIN berbeda.';return;}
+      btn.disabled=true;
+      try{
+        const r=await api('gantiPin',{user,pin,baru});
+        if(!r.ok){pesan.textContent=r.error;return;}
+        tutup();
+        $('#loginMsg').textContent='PIN sudah diganti. Jika perlu, masuk lagi dengan PIN baru.';
+        await doLogin(user,baru,true);
+        selesaiMasuk(false);
+      }catch(err){pesan.textContent='Periksa koneksi dan coba masuk kembali.';}
+      finally{btn.disabled=false;}
+    };
+  });
+}
 $('#fLogin').onsubmit = async e => {
   e.preventDefault(); const url = $('#iUrl').value.trim(); if (url) { S.url = url; LS.set('url', url); }
-  const osis = !$('#lNis').hidden, user = osis ? ($('#iNis').value.replace(/\s/g, '') ? 'osis:' + $('#iNis').value.replace(/\s/g, '') : '') : $('#iUser').value, pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
+  const osis = !$('#lNis').hidden, user = osis ? ($('#iNis').value.replace(/\s/g, '') ? 'osis:' + $('#iNis').value.replace(/\s/g, '') : '') : ($('#iPeg').value.trim() || $('#iUser').value), pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
   if (!S.url) { $('#loginMsg').textContent = 'Isi alamat server.'; return; }
-  if (!user || !pin) { if (!user && url) await loadNama(); $('#loginMsg').textContent = !user ? (osis ? 'Isi NIS/NISN.' : 'Pilih nama Anda.') : 'Isi PIN.'; return; }
-  try { $('#loginMsg').textContent = 'Memuat…'; await doLogin(user, pin, true); if (!osis) LS.set('auth', $('#iRem').checked ? { user } : {}); $('#iPin').value=''; startApp(); jagaDiam(true); }
-  catch (er) { $('#loginMsg').textContent = /Terlalu/.test(er.message) ? er.message : /PIN|Nama/.test(er.message) ? ($('#lNis').hidden ? 'Nama' : 'NIS/NISN') + ' atau PIN salah. Setelah 5 kali salah, akun dikunci 15 menit.' : 'Gagal: ' + er.message; }
+  if (!user || !pin) { if (!user && url) await loadNama(); $('#loginMsg').textContent = !user ? (osis ? 'Isi NIS/NISN.' : 'Isi NIP, ID pegawai atau pilih nama.') : 'Isi PIN.'; return; }
+  try { $('#loginMsg').textContent = 'Memuat…'; const r=await doLogin(user,pin,true); if(r.wajib)return gantiPertama(user,pin); selesaiMasuk(osis); }
+  catch (er) { $('#loginMsg').textContent = /Terlalu/.test(er.message) ? er.message : /PIN|Nama/.test(er.message) ? ($('#lNis').hidden ? 'Identitas' : 'NIS/NISN') + ' atau PIN salah. Setelah 5 kali salah, akun dikunci 15 menit.' : 'Gagal: ' + er.message; }
 };
 $('#osisMasuk').onclick = e => { e.preventDefault(); const jadi = $('#lNis').hidden; $('#lNis').hidden = !jadi; $('#lUser').hidden = jadi; e.target.textContent = jadi ? 'Masuk sebagai guru / pegawai' : 'Masuk sebagai pengurus OSIS'; $('#loginMsg').textContent = ''; };
-$('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; LS.set('auth', { user: S.user }); location.reload(); };
+$('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; location.reload(); };
 $('#reloadBtn').onclick = async () => { if(rsPending())return toast('Simpan rapor atau gunakan Muat kelas sebelum menyegarkan data.');try { await reloadData(); toast('Data terbaru dimuat'); } catch (e) { toast('Gagal memuat: ' + e.message); } };
 $('#undoBtn').onclick = doUndo; $('#toastBtn').onclick = doUndo;
-$('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').classList.remove('show'); });
+$('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg' && !$('#awalForm') && !$('#pinOk')) $('#dlg').classList.remove('show'); });
 
 /* keluar otomatis setelah 30 menit tidak ada aktivitas untuk seluruh akun */
 function jagaDiam(aktif) { if (!aktif) return; let t = Date.now(); ['click', 'keydown', 'touchstart', 'scroll'].forEach(ev => addEventListener(ev, () => t = Date.now(), { passive: true }));

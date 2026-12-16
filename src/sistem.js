@@ -59,7 +59,7 @@ function syArsip(el) {
     const wb = XLSX.utils.book_new(), H = Object.keys(r.rows[0]); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([H, ...r.rows.map(x => H.map(h => x[h]))]), shName(b.dataset.ab)); saveFile(`Arsip ${b.dataset.ab}.xlsx`, xlsxBlob(wb)); } catch (e) { toast('Gagal: ' + e.message); } });
 }
 async function syAman(el) {
-  el.innerHTML = `${S.pinAwal ? '<p class="note warn">PIN Admin Sistem masih <b>123456</b> (bawaan). Segera ganti di menu Akun Saya, karena PIN bawaan tertulis di kode yang publik.</p>' : '<p class="note">PIN Admin Sistem sudah bukan PIN bawaan.</p>'}
+  el.innerHTML = `<p class="note">Akun utama menggunakan PIN pribadi dari Properti Skrip. PIN bawaan lama tidak berlaku.</p>
    <ul class="small"><li>Setelah 5 kali PIN salah, nama tersebut dikunci 15 menit.</li><li>Bila tidak memilih "Ingat saya", aplikasi keluar sendiri setelah 30 menit tanpa aktivitas.</li><li>Setiap kali masuk tercatat di bawah (nama, waktu, perangkat).</li></ul>
    <h3>Riwayat masuk terakhir</h3><div id="amL" class="small mut">Memuat…</div>`;
   try { const r = await api('log', { aksi: 'masuk', jumlah: 100 }); if (!r.ok) throw Error(r.error); const L = r.log.filter(x => x.aksi === 'masuk').slice(0, 100);

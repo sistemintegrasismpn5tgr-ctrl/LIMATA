@@ -141,6 +141,14 @@ function startApp() {
   $('#nav').innerHTML = (isAdmin() || has('Kurikulum')) ? adminNavHtml() : html;
   pasangCari(); pasangLonceng();
   $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Lihat sebagai<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
+  document.getElementById('fokusWrap31')?.remove();
+  if(!S.as && S.peran.length>1){
+    $('.top .btns').insertAdjacentHTML('afterbegin',`<label id="fokusWrap31" class="f">Menu peran<select id="fokus31"><option value="">Semua peran saya</option>${S.peran.map(r=>`<option ${r===S.fokus?'selected':''}>${esc(r)}</option>`).join('')}</select></label>`);
+    $('#fokus31').onchange=e=>{
+      if(!rsLeave()||pending()||flushing){e.target.value=S.fokus||'';toast('Selesaikan penyimpanan terlebih dahulu.');return;}
+      S.fokus=e.target.value;location.hash='beranda';startApp();
+    };
+  }
   $('#asSel') && ($('#asSel').onchange = e => { if(!rsLeave()){e.target.value=S.as;return;} S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });
   $('#asBar') && $('#asBar').remove();
   if (S.as) { const bar = document.createElement('div'); bar.id = 'asBar'; bar.className = 'note warn'; bar.style.margin = '0'; bar.innerHTML = `Pratinjau: Ibu/Bapak sedang melihat LIMATA sebagai <b>${esc(S.as)}</b>. Simulasi menu dan tampilan; penyimpanan dan tindakan server diblokir. <button class="btn sm" id="asOff">Kembali ke Admin Sistem</button>`; $('main').prepend(bar); $('#asOff').onclick = () => { S.as = ''; startApp(); }; }
@@ -182,7 +190,6 @@ function berandaHariIni() {
   if (ganti.length) bag.push(`<div class="note">Hari ini Bapak/Ibu menjadi <b>guru pengganti</b>: ${ganti.sort((a, b) => a.jam - b.jam).map(x => `jam ${x.jam} kelas ${esc(rbN[x.rombelId] || '?')} (${esc(mapelOf(x.mapelId).kode || '')}, menggantikan ${esc(userName(x.guruId))})${x.ket ? ' – ' + esc(x.ket) : ''}`).join('; ')}.</div>`);
   const dsp = 'disposisi' in S.d ? live('disposisi').filter(d => String(d.kepada).split(',').includes(S.id) && d.status !== 'Selesai') : [];
   if (dsp.length) bag.push(`<div class="note">Ada <b>${dsp.length}</b> disposisi surat untuk Bapak/Ibu yang belum selesai. <a href="#tu">Buka</a></div>`);
-  if (S.pinAwal) bag.push('<div class="note warn">PIN Admin Sistem masih <b>123456</b>. Segera ganti di menu Akun Saya.</div>');
   if ('kalender' in S.d) { const sp = isoLokal(new Date(Date.now() + 7 * 864e5)), ag = agendaKalender(t, sp).filter(k => (k.selesai || k.mulai) >= t && k.mulai <= sp).sort((a, b) => a.mulai.localeCompare(b.mulai)); if (ag.length) bag.push(`<p class="small">Agenda 7 hari ke depan: ${ag.map(k => `<b>${esc(tgl2(k.mulai))}</b> ${esc(labelAgenda(k))}`).join(' · ')} <a href="#kalender">Kalender</a></p>`); }
 
   if ('rapat' in S.d) live('rapat').filter(r => r.tanggal === t).forEach(r => { const ikut = pesertaRapat(r).some(g => g.id === S.id), h = hadirRapat(r.id)[S.id]; if (ikut && !(h && h.status)) bag.push(`<div class="note">Hari ini ada rapat <b>${esc(r.acara)}</b> pukul ${esc(r.mulai)} di ${esc(r.tempat)}. <a href="#rapat">Isi kehadiran</a></div>`); });

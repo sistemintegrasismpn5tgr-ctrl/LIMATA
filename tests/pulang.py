@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright,expect
 
 root=Path(__file__).resolve().parents[1]
 html=(root/'index.html').read_text()
+html=html.replace('}</script>','window.siapPulang=()=>!sedangMuat()&&!pending()&&!flushing;}</script>')
 html,n=re.subn(r'const API_URL = "[^"]*"', 'const API_URL = "/uji"', html)
 assert n==1
 url='http://localhost/'
@@ -45,6 +46,7 @@ try:
             if os.getenv('PL_PREVIEW'):
                 q('.plBox').screenshot(path=root/'docs'/('pulang-'+k+'.png'),style='aside,.toast{visibility:hidden!important}')
         def isi(jenis,waktu,alasan):
+            wakil.wait_for_function('window.siapPulang()')
             q('#plJenis').select_option(jenis)
             if jenis=='siswa':
                 q('#plSiswa').select_option('r0-1')

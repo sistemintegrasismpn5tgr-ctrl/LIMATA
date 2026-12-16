@@ -2,6 +2,9 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Tahap 31A–31B · Akun pegawai
+Cabang tahap-31-akun melanjutkan ef6ac0f. Baca [panduan akun dan prasyarat admin](docs/akun31.md). Belum diterapkan atau menerbitkan PIN sekolah. Lanjut 31C dengan verifikasi peran di salinan uji Google, kemudian 31D manual bergambar per peran. Pemeriksaan lapangan T11 tetap terbuka.
+
 ## Penerimaan tahap 30
 Cabang penerimaan-tahap-30 menyimpan [hasil lokal, contoh cetak F4 dan langkah T11](docs/penerimaan30.md) untuk kandidat 41c1446. Lanjut dari T11.01. Semua 12 skenario lapangan belum diuji. Belum ada penerapan kandidat ke sekolah.
 

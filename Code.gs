@@ -11,7 +11,7 @@
  * 3. Terapkan > Penerapan baru > Aplikasi web (Jalankan sebagai: Saya, Akses: Siapa saja).
  * 4. Salin URL berakhiran /exec ke API_URL di src/core.js (atau isi di layar masuk).
  * Setelah kode diubah: Terapkan > Kelola penerapan > Edit > Versi baru (URL tetap).
- * PIN Admin Sistem awal: 123456 (segera ganti di menu Akun Saya).
+ * Pemilik menetapkan PIN_ADMIN privat di Properti Skrip sebelum masuk.
  */
 
 const JEJAK = ['inputOleh', 'inputPada', 'ubahOleh', 'ubahPada'];
@@ -176,8 +176,7 @@ function kolom_(t) { return t === 'users' ? USERS.concat(JEJAK) : TABLES[t].conc
 
 function setup() {
   Object.keys(TABLES).concat(['users']).forEach(function (n) { sheet_(n); });
-  const props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('PIN_ADMIN')) props.setProperty('PIN_ADMIN', '123456');
+  // Akun utama hanya aktif bila pemilik menetapkan PIN_ADMIN pribadi.
   /* Aktivasi Document Center: memanggil Drive langsung agar izin Google Drive diminta saat setup dijalankan pemilik akun */
   try { DriveApp.getRootFolder(); folderDok_('Backup'); } catch (e) { Logger.log('Drive belum diizinkan: ' + e.message); }
 }
@@ -197,11 +196,19 @@ function handle_(p) {
       return out_({ ok: true, nama: list });
     }
     const auth = withLock_(function(){
-      if (terkunci_(p.user)) return {error:'Terlalu banyak PIN salah. Coba lagi 15 menit lagi.'};
-      const u=siapa_(p.user,p.pin);
-      if(!u){gagalMasuk_(p.user);return {error:'Nama atau PIN salah'};}
-      gagalMasuk_(p.user,true);return {user:u};
+      const peg = cariLogin_(p.user);
+      const kunci = peg ? peg.id : /^osis:/i.test(String(p.user||'').trim()) ? String(p.user).replace(/\s/g,'') : p.user;
+      if (terkunci_(kunci)) return {error:'Terlalu banyak PIN salah. Coba lagi 15 menit lagi.'};
+      const u=siapa_(p.user,p.pin,peg);
+      if(!u){
+        if(peg || /^osis:|^Admin Sistem \(PIN utama\)$/i.test(String(p.user||'').trim())) gagalMasuk_(kunci);
+        return {error:'Nama atau PIN salah'};
+      }
+      gagalMasuk_(kunci,true);
+      if(u.wajib && p.action!=='gantiPin')return {wajib:true};
+      return {user:u};
     });
+    if(auth.wajib)return out_({ok:false,wajib:true,error:'Ganti PIN awal sebelum melanjutkan'});
     if(!auth.user)return out_({ok:false,error:auth.error});
     const siapa=auth.user;
     if (p.action === 'getAll' && p.masuk) catat_(siapa.nama, 'masuk', String(p.perangkat || '').slice(0, 120));
@@ -253,7 +260,7 @@ function handle_(p) {
         const pilih = Array.isArray(p.tabel) ? p.tabel.filter(function (t) { return typeof t === 'string' && t.length < 40; }).slice(0, 80) : p.inti ? INTI_ : null;
         prefetch_((pilih || Object.keys(TABLES)).concat(['users', 'config', 'tugas', 'rombel', 'anggota']));
         const data = ambil_(siapa, pilih);
-        return out_({ ok: true, id: siapa.id, nama: siapa.nama, peran: siapa.peran, pinAwal: !!(siapa.utama && String(p.pin) === '123456'), data: data, tersedia: pilih ? daftarAmbil_ : null, sebagian: !!pilih });
+        return out_({ ok: true, id: siapa.id, nama: siapa.nama, peran: siapa.peran, data: data, tersedia: pilih ? daftarAmbil_ : null, sebagian: !!pilih });
       }
       case 'upsert': {
         const t = p.table, rows = p.rows || [];
@@ -283,18 +290,25 @@ function handle_(p) {
         const n = withLock_(function () { return batalPegawai_(String(p.batch || ''), siapa.nama); });
         return out_({ ok: true, n: n });
       }
+      case 'akunTugas': {
+        if(!admin) throw Error('Hanya Admin Sistem');
+        return out_(withLock_(()=>akunTugas_(p,siapa)));
+      }
       case 'resetPin': {
+        if(p.id===siapa.id) throw Error('Gunakan menu Akun Saya');
         if (!admin) throw new Error('Hanya Admin Sistem');
-        const pin = withLock_(function () { return resetPin_(p.id, siapa.nama); });
+        const pin = withLock_(function () { delete MEMO_.users; return resetPin_(p.id, siapa.nama); });
         catat_(siapa.nama, 'buat PIN baru', p.id);
         return out_({ ok: true, pin: pin });
       }
       case 'gantiPin': {
         const baru = String(p.baru || '');
-        if (!pinLayak_(baru)) throw new Error('PIN harus 6–8 angka dan bukan kombinasi mudah ditebak');
+        if (baru===String(p.pin) || !pinLayak_(baru) || baru.length!==6) throw new Error('Pilih 6 angka baru yang tidak mudah ditebak');
         if (siapa.utama) { PropertiesService.getScriptProperties().setProperty('PIN_ADMIN', baru); catat_(siapa.nama, 'ganti PIN utama', ''); return out_({ ok: true }); }
         withLock_(function () {
-          const u = baca_('users').filter(function (x) { return x.id === siapa.id; })[0];
+          delete MEMO_.users;
+          const u=cariLogin_(p.user);
+          if(!u || u.id!==siapa.id || !siapa_(p.user,p.pin,u)) throw Error('Masuk ulang untuk mengganti PIN');
           u.pinHash = hash_(u.id, baru); upsert_('users', [u], siapa.nama);
         });
         catat_(siapa.nama, 'ganti PIN sendiri', '');
@@ -568,16 +582,78 @@ function hash_(id, pin) {
   const b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'limata|' + id + '|' + String(pin));
   return b.map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('');
 }
-function pinAcak_() { return String(Math.floor(100000 + Math.random() * 900000)); }
+function pinAcak_() {
+  for(let i=0;i<100;i++){
+    const n=parseInt(Utilities.getUuid().slice(0,8),16);
+    if(n>=Math.floor(4294967296/900000)*900000)continue;
+    const pin=String(100000+n%900000);
+    if(pinLayak_(pin))return pin;
+  }
+  throw Error('Pembuatan PIN gagal. Ulangi.');
+}
+function beriPinAwal_(u,pins){
+  for(let i=0;i<100;i++){
+    const pin=pinAcak_(), h=hash_(u.id,pin);
+    if(pins.some(x=>x.pin===pin) || [h,'awal:'+h].includes(u.pinHash))continue;
+    u.pinHash='awal:'+h;
+    pins.push({id:u.id,nama:u.nama,pin});
+    return pin;
+  }
+  throw Error('Pembuatan PIN gagal');
+}
+function akunTugas_(p,siapa){
+  delete MEMO_.users;
+  const {tp,sem}=lwTindakPeriode_();
+  if(!tp||!sem)throw Error('Pilih tahun pelajaran dan semester terlebih dahulu');
+  const kelas=baca_('rombel').filter(x=>x.tp===tp && x.hapus!=='1');
+  const ids=new Set(kelas.map(x=>x.id));
+  const guru=new Set(baca_('tugas').filter(t=>t.tp===tp && t.sem===sem && t.hapus!=='1' && ids.has(t.rombelId) && Number(t.jp)>0).map(t=>t.guruId));
+  const tunggu=new Set(baca_('pengajuan').filter(q=>q.status==='Menunggu').map(q=>q.userId));
+  const calon=[], pegawai=new Map();
+  baca_('users').forEach(u=>{
+    if(!u.id||!u.nama||u.aktif==='0'||u.peran||u.pinHash||tunggu.has(u.id)||u.id===siapa.id)return;
+    const wali=kelas.filter(k=>k.waliId===u.id).map(k=>k.nama);
+    const peran=[];
+    if(guru.has(u.id))peran.push('Guru');
+    if(wali.length)peran.push('Wali Kelas');
+    if(!peran.length)return;
+    calon.push({id:u.id,nama:u.nama,peran:peran.join(', '),kelas:wali.join(', ')});
+    pegawai.set(u.id,u);
+  });
+  if(p.pilih===undefined)return {ok:true,tp,sem,calon};
+  const pilih=p.pilih;
+  if(p.tp!==tp || p.sem!==sem || !Array.isArray(pilih)||!pilih.length||new Set(pilih.map(x=>x.id)).size!==pilih.length)throw Error('Periksa pilihan dan periode');
+  const pin=[],rows=pilih.map(x=>{
+    const c=calon.find(y=>y.id===x.id);
+    if(!c||c.nama!==x.nama||c.peran!==x.peran||c.kelas!==x.kelas)throw Error('Data berubah. Buka ulang pratinjau.');
+    const u=pegawai.get(c.id);
+    u.peran=c.peran;
+    beriPinAwal_(u,pin);
+    return u;
+  });
+  upsert_('users',rows,siapa.nama);
+  catat_(siapa.nama,'buat akun dari penugasan',tp+' '+sem+' · '+rows.length);
+  return {ok:true,pin};
+}
 function peranOf_(u) { return String(u.peran || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return PERAN.indexOf(x) >= 0; }); }
-
-function siapa_(user, pin) {
+function cariLogin_(user){
+  const key=norm_(user), nip=key.replace(/\s/g,'');
+  if(!key||/^osis:/.test(key)||key==='admin sistem (pin utama)')return null;
+  const rows=baca_('users');
+  const id=rows.filter(x=>norm_(x.id)===key);
+  const cocok=id.length?id:rows.filter(x=>/^\d{18}$/.test(nip)?String(x.nip||'').replace(/\s/g,'')===nip:norm_(x.nama)===key);
+  return cocok.length===1 ? cocok[0] : null;
+}
+function siapa_(user, pin, peg) {
   pin = String(pin || ''); if (!pin) return null;
   const nama = String(user || '').trim();
-  const u = baca_('users').filter(function (x) { return x.aktif !== '0' && norm_(x.nama) === norm_(nama) && x.pinHash === hash_(x.id, pin); })[0];
-  if (u && peranOf_(u).length) return { id: u.id, nama: u.nama, peran: peranOf_(u) };
+  const u = peg===undefined?cariLogin_(user):peg;
+  if(u && u.aktif!=='0' && peranOf_(u).length){
+    const h=hash_(u.id,pin), wajib=u.pinHash==='awal:'+h;
+    if(wajib || u.pinHash===h)return {id:u.id,nama:u.nama,peran:peranOf_(u),wajib};
+  }
   if (/^osis:/i.test(nama)) return siapaOsis_(nama.slice(5).trim(), pin);
-  if (norm_(nama) === norm_('Admin Sistem (PIN utama)') && pin === (PropertiesService.getScriptProperties().getProperty('PIN_ADMIN') || '123456'))
+  if (norm_(nama) === norm_('Admin Sistem (PIN utama)') && pin !== '123456' && pin === PropertiesService.getScriptProperties().getProperty('PIN_ADMIN'))
     return { id: 'admin', nama: 'Admin Sistem', peran: ['Admin Sistem'], utama: true };
   return null;
 }
@@ -657,7 +733,7 @@ function simpanPegawai_(list, siapa, admin, batch) {
       if (lama.indexOf('Admin Sistem') >= 0 && langsung.indexOf('Admin Sistem') < 0 && jumlahAdmin_(ada) <= 1) throw new Error('Tidak bisa mencabut Admin Sistem terakhir');
       u.peran = langsung.join(', ');
     }
-    if (!u.pinHash && (peranOf_(u).length || antre.some(function(q) { return q.userId === u.id; }))) { const pin = pinAcak_(); u.pinHash = hash_(u.id, pin); pins.push({ id: u.id, nama: u.nama, pin: pin }); }
+    if (admin && !u.pinHash && (peranOf_(u).length || antre.some(function(q) { return q.userId === u.id; }))) beriPinAwal_(u,pins);
     upsert_('users', [u], siapa.nama);
   });
   catat_(siapa.nama, 'simpan pegawai/akun', list.length + ' orang' + (diajukan.length ? '; diajukan: ' + diajukan.join('; ') : ''));
@@ -689,7 +765,8 @@ function resetPin_(id, oleh) {
   const u = baca_('users').filter(function (x) { return x.id === id; })[0];
   if (!u) throw new Error('Pegawai tidak ditemukan');
   if (!peranOf_(u).length) throw new Error('Beri peran dulu sebelum membuat PIN');
-  const pin = pinAcak_(); u.pinHash = hash_(u.id, pin); upsert_('users', [u], oleh);
+  if(u.aktif==='0')throw Error('Akun nonaktif');
+  const pin = beriPinAwal_(u,[]); gagalMasuk_(id,true); upsert_('users', [u], oleh);
   return pin;
 }
 function putus_(id, setuju, siapa, admin) {
@@ -1525,7 +1602,7 @@ function gagalMasuk_(user, berhasil) {
   if (berhasil) { if (pr.getProperty(k)) pr.setProperty(k, ''); return; }
   let o = {}; try { o = JSON.parse(pr.getProperty(k) || '{}'); } catch (e) { }
   if (!o.t || Date.now() - o.t > 15 * 60000) o = { n: 0, t: Date.now() };
-  o.n++; pr.setProperty(k, JSON.stringify(o));
+  o.n++; if(o.n===5)o.t=Date.now(); pr.setProperty(k, JSON.stringify(o));
 }
 function terkunci_(user) {
   let o = {}; try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty('gagal_' + norm_(String(user || '')).slice(0, 60)) || '{}'); } catch (e) { }
@@ -1534,7 +1611,7 @@ function terkunci_(user) {
 
 /** Uji cepat dari editor Apps Script. */
 function uji() {
-  const pin = PropertiesService.getScriptProperties().getProperty('PIN_ADMIN') || '123456';
+  const pin = PropertiesService.getScriptProperties().getProperty('PIN_ADMIN') || '';
   const r = JSON.parse(handle_({ action: 'getAll', pin: pin, user: 'Admin Sistem (PIN utama)' }).getContent());
   Logger.log(JSON.stringify({ ok: r.ok, error: r.error, tabel: Object.keys(r.data || {}).map(function (k) { return k + ':' + (r.data[k] || []).length; }) }));
 }

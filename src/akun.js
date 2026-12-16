@@ -9,8 +9,8 @@ VIEWS.pegawai = el => {
   const batches = uniq(us.filter(u => u.batch && u.aktif !== '0').map(u => u.batch)).sort().reverse();
   el.innerHTML = `${adm && tunggu.length ? `<div class="sheet"><span class="pill">Pengajuan peran menunggu Kepala Sekolah (${tunggu.length})</span><table><thead><tr><th>Pegawai</th><th>Peran</th><th>Diajukan</th><th>Alasan</th><th></th></tr></thead><tbody>${tunggu.map(x => `<tr><td>${esc(userName(x.userId))}</td><td><b>${esc(x.peran)}</b></td><td class="small">${esc(x.pengaju)} · ${esc(x.inputPada || '')}</td><td class="small">${esc(x.alasan)}</td><td><button class="btn sm" data-qbatal="${esc(x.id)}">Batalkan</button></td></tr>`).join('')}</tbody></table></div>` : ''}
   <div class="sheet"><span class="pill">Pegawai & akun · ${us.filter(u => u.aktif !== '0').length} aktif</span>
-   ${w ? `<div class="btns" style="margin-bottom:10px"><button class="btn pri sm" id="pAdd">+ Tambah pegawai</button><label class="btn sm" style="cursor:pointer">Impor pegawai dari Excel<input type="file" id="pImp" accept=".xlsx,.xls,.csv" hidden></label><button class="btn sm" id="pTpl">Unduh format Excel</button></div>` : '<div class="note small" style="margin-bottom:12px">Peran Anda dapat melihat data ini. Data pegawai dikelola <b>TU</b>; peran dan PIN oleh <b>Admin Sistem</b>.</div>'}
-   <p class="small mut">${adm ? 'Satu pegawai bisa punya beberapa peran. Admin Sistem bisa memberi semua peran secara langsung (tercatat di Log Aktivitas). PIN 6 angka dibuat otomatis saat pegawai pertama kali diberi peran dan hanya tampil sekali.' : tu ? 'TU mengelola data pegawai. Peran dan PIN diatur oleh Admin Sistem.' : ''}</p>
+   ${w ? `<div class="btns" style="margin-bottom:10px"><button class="btn pri sm" id="pAdd">+ Tambah pegawai</button>${adm?`<button class="btn sm" id="akunTugas">Buat akun dari penugasan</button>`:""}<label class="btn sm" style="cursor:pointer">Impor pegawai dari Excel<input type="file" id="pImp" accept=".xlsx,.xls,.csv" hidden></label><button class="btn sm" id="pTpl">Unduh format Excel</button></div>` : '<div class="note small" style="margin-bottom:12px">Peran Anda dapat melihat data ini. Data pegawai dikelola <b>TU</b>; peran dan PIN oleh <b>Admin Sistem</b>.</div>'}
+   <p class="small mut">${adm ? 'Satu pegawai bisa punya beberapa peran. Peran sensitif perlu persetujuan Kepala Sekolah. PIN 6 angka dibuat otomatis saat pegawai pertama kali diberi peran dan hanya tampil sekali.' : tu ? 'TU mengelola data pegawai. Peran dan PIN diatur oleh Admin Sistem.' : ''}</p>
    <div class="row" style="margin-bottom:10px"><label class="f">Cari<input id="pQ" value="${esc(q)}" placeholder="nama / NIP"></label><label class="f">Peran<select id="pP"><option value="">Semua</option>${PERAN.concat(['(tanpa akun)']).map(r => `<option ${r === fP ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></label></div>
    <div class="scroll" style="max-height:65vh"><table><thead><tr><th>Nama</th><th>NIP</th><th>Jabatan</th><th>Jenis</th><th>Peran di LIMATA</th><th>Status</th></tr></thead><tbody>
    ${rows.map(u => `<tr class="click" data-u="${esc(u.id)}" ${u.aktif === '0' ? 'style="opacity:.55"' : ''}><td><b>${esc(u.nama)}</b>${u.id === S.id ? ' <span class="small mut">(Anda)</span>' : ''}</td><td class="small">${esc(u.nip)}</td><td class="small">${esc(u.jabatan)}</td><td>${esc(u.jenis || 'Guru')}</td><td><div class="chips">${peranOf(u).map(r => `<span class="tag">${esc(r)}</span>`).join('') || '<span class="small mut">belum punya akun</span>'}${tunggu.filter(x => x.userId === u.id).map(x => `<span class="tag wait">${esc(x.peran)} · menunggu</span>`).join('')}</div></td><td>${u.aktif === '0' ? '<span class="tag no">nonaktif</span>' : peranOf(u).length ? (u.adaPin ? '<span class="tag ok">bisa masuk</span>' : '<span class="tag wait">belum ada PIN</span>') : '<span class="tag">data saja</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Belum ada pegawai.</td></tr>'}</tbody></table></div>
@@ -20,13 +20,14 @@ VIEWS.pegawai = el => {
   el.querySelectorAll('tr[data-u]').forEach(tr => tr.onclick = () => w ? editPegawai(us.find(u => u.id === tr.dataset.u)) : null);
   el.querySelectorAll('[data-qbatal]').forEach(b => b.onclick = async () => { try { const r = await api('batalPengajuan', { id: b.dataset.qbatal }); if (!r.ok) throw new Error(r.error); await reloadData(); toast('Pengajuan dibatalkan'); } catch (e) { toast('Gagal: ' + e.message); } });
   if (!w) return;
+  if(adm)$('#akunTugas').onclick=pratinjauAkun;
   $('#pAdd').onclick = () => editPegawai(null);
   $('#pTpl').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Nama', 'NIP', 'Jabatan', 'Jenis (Guru/Tendik)'], ['DEVY SYLVYA, S.Pd.', '198001012006042001', 'Guru IPA / Wakasek Kurikulum', 'Guru']]), 'Pegawai'); saveFile('Format Impor Pegawai LIMATA.xlsx', xlsxBlob(wb)); };
   $('#pImp').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) imporPegawai(f); };
   el.querySelectorAll('[data-pb]').forEach(b => b.onclick = async () => { if (!await ask('Batalkan impor pegawai ini?', 'Pegawai dari impor itu dinonaktifkan (tidak dihapus), dan bisa diaktifkan lagi satu per satu oleh Admin Sistem.', 'Batalkan impor')) return; try { const r = await api('batalBatchPegawai', { batch: b.dataset.pb }); if (!r.ok) throw new Error(r.error); await reloadData(); toast(r.n + ' pegawai dinonaktifkan'); } catch (er) { toast('Gagal: ' + er.message); } });
 };
 async function kirimPegawai(list, batch) {
-  try { const r = await api('simpanPegawai', { pegawai: list, batch: batch || '' }); if (!r.ok) throw new Error(r.error); await reloadData();
+  try { const r = await api('simpanPegawai', { pegawai: list, batch: batch || '' }); if (!r.ok) throw new Error(r.error); if(!r.pin.length)await reloadData();
     if (r.diajukan.length) toast('Diajukan ke Kepala Sekolah: ' + r.diajukan.join('; '));
     if (r.pin.length) tampilPin(r.pin); else if (!r.diajukan.length) toast('Tersimpan');
     return true; } catch (e) { toast('Gagal: ' + e.message); return false; }
@@ -41,7 +42,7 @@ function editPegawai(u) {
    <div class="btns" style="justify-content:space-between;margin-top:14px"><div class="btns">${adm && !baru ? `<button class="btn sm" id="ePin">${u.adaPin ? 'Buat PIN baru' : 'Buat PIN'}</button><button class="btn sm ${u.aktif === '0' ? '' : 'dan'}" id="eAkt">${u.aktif === '0' ? 'Aktifkan lagi' : 'Nonaktifkan'}</button>` : ''}</div><div class="btns"><button class="btn" id="eNo">Batal</button><button class="btn pri" id="eOk">Simpan</button></div></div>`, close => {
     $('#eNo').onclick = close;
     $('#eOk').onclick = async () => { const nama = $('#eN').value.trim(); if (!nama) { toast('Nama wajib diisi'); return; } const g = { id: u.id, nama, nip: $('#eNip').value.trim(), jabatan: $('#eJ').value.trim(), jenis: $('#eJn').value }; if (adm) { g.peran = $$('#dlgBody .chk input:checked').map(i => i.value).join(', '); g.alasan = $('#eAl').value.trim(); } close(); await kirimPegawai([g]); };
-    $('#ePin') && ($('#ePin').onclick = async () => { if (!peranOf(u).length) { toast('Beri peran dulu, simpan, lalu buat PIN'); return; } close(); if (u.adaPin && !await ask('Buat PIN baru untuk ' + u.nama + '?', 'PIN lama tidak berlaku lagi.', 'Buat PIN')) return; try { const r = await api('resetPin', { id: u.id }); if (!r.ok) throw new Error(r.error); await reloadData(); tampilPin([{ nama: u.nama, pin: r.pin }]); } catch (e) { toast('Gagal: ' + e.message); } });
+    $('#ePin') && ($('#ePin').onclick = async () => { if (!peranOf(u).length) { toast('Beri peran dulu, simpan, lalu buat PIN'); return; } close(); if (u.adaPin && !await ask('Buat PIN baru untuk ' + u.nama + '?', 'PIN lama tidak berlaku lagi.', 'Buat PIN')) return; try { const r = await api('resetPin', { id: u.id }); if (!r.ok) throw new Error(r.error); tampilPin([{ id:u.id,nama:u.nama,pin:r.pin }]); } catch (e) { toast('Gagal: ' + e.message); } });
     $('#eAkt') && ($('#eAkt').onclick = async () => { close(); if (u.aktif !== '0' && !await ask('Nonaktifkan ' + u.nama + '?', 'Pegawai tidak bisa masuk LIMATA, tetapi datanya tetap tersimpan dan bisa diaktifkan lagi.', 'Nonaktifkan')) return; await kirimPegawai([{ id: u.id, nama: u.nama, aktif: u.aktif === '0' ? '1' : '0' }]); });
   });
 }
@@ -58,13 +59,65 @@ async function imporPegawai(files) {
     $('#ipOk') && ($('#ipOk').onclick = async () => { close(); if (await kirimPegawai(baru.concat(upd).map(r => r.g), 'imp-' + new Date().toISOString().slice(0, 19))) toast(`${baru.length} pegawai baru, ${upd.length} diperbarui`); });
   });
 }
-function tampilPin(list) {
-  const link = location.href.split('#')[0];
-  dialog(`<h2>PIN LIMATA</h2><p class="small mut">Simpan atau bagikan sekarang. PIN tidak bisa dilihat lagi setelah jendela ini ditutup (bisa dibuat ulang). Jangan kirim PIN ke grup.</p><div class="scroll" style="max-height:50vh"><table><thead><tr><th>Nama</th><th>PIN</th></tr></thead><tbody>${list.map(p => `<tr><td>${esc(p.nama)}</td><td><b style="font-size:1.2rem;letter-spacing:.1em">${esc(p.pin)}</b></td></tr>`).join('')}</tbody></table></div>
-   <div class="btns" style="margin-top:12px"><button class="btn" id="pinX">Unduh daftar PIN (Excel)</button><button class="btn" id="pinC">Salin teks untuk WhatsApp pribadi</button><button class="btn pri" id="pinOk">Sudah disimpan</button></div>`, close => {
-    $('#pinOk').onclick = close;
-    $('#pinX').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(list.map(p => ({ Nama: p.nama, PIN: p.pin, Link: link }))), 'PIN'); saveFile('PIN LIMATA.xlsx', xlsxBlob(wb)); };
-    $('#pinC').onclick = async () => { const t = list.map(p => `Yth. ${p.nama}\nLIMATA SMPN 5 Tangerang: ${link}\nPIN: ${p.pin} (bisa diganti di menu Akun Saya)`).join('\n\n'); try { await navigator.clipboard.writeText(t); toast('Teks disalin'); } catch (e) { toast('Tidak bisa menyalin otomatis'); } };
+async function pratinjauAkun(){
+  try{
+    const r=await api('akunTugas');
+    if(!r.ok)throw Error(r.error);
+    const {tp,sem,calon}=r;
+    dialog(`<h2>Akun dari penugasan</h2>
+      <p>${esc(tp)} · ${esc(sem)} · ${calon.length} calon akun</p>
+      <p class="small">Periksa penugasan sebelum membuat PIN. Pegawai nonaktif, pemilik PIN, pemilik peran, dan pengajuan yang masih menunggu dilewati.</p>
+      <label><input type="checkbox" id="semua31"> Pilih semua</label>
+      <div class="scroll" style="max-height:43vh">${calon.map((u,i)=>`<label style="display:flex;gap:12px;padding:10px;border-bottom:1px solid #dde4ed"><input type="checkbox" data-pilih31="${i}"><span><b>${esc(u.nama)}</b><br>${esc(u.peran)} ${esc(u.kelas)}</span></label>`).join('')||'Tidak ada akun baru untuk periode ini.'}</div>
+      <p role="alert" id="hasil31"></p><div class="btns"><button class="btn" id="batalAkun">Batal</button><button class="btn pri" id="buat31" disabled>Buat akun</button></div>`,close=>{
+      const boxes=[...document.querySelectorAll('[data-pilih31]')],all=$('#semua31'),btn=$('#buat31');
+      const pilihan=()=>boxes.filter(x=>x.checked).map(x=>calon[x.dataset.pilih31]);
+      function update(){
+        const n=pilihan().length;
+        btn.disabled=!n; btn.textContent=`Buat ${n} akun dan PIN`;
+        all.checked=n>0&&n===boxes.length;all.indeterminate=n>0&&!all.checked;
+      }
+      boxes.forEach(x=>x.onchange=update);
+      all.onchange=()=>{boxes.forEach(x=>x.checked=all.checked);update();};
+      $('#batalAkun').onclick=close;
+      btn.onclick=async()=>{
+        const pilih=pilihan();
+        if(!pilih.length||!confirm(`Aktifkan ${pilih.length} akun sesuai peran yang dipilih? PIN hanya tampil sekali.`))return;
+        btn.disabled=true;
+        try{
+          const hasil=await api('akunTugas',{tp,sem,pilih});
+          if(!hasil.ok)throw Error(hasil.error);
+          tampilPin(hasil.pin);
+        }catch(e){toast(e.message);close();}
+      };
+    });
+  }catch(e){toast(e.message);}
+}
+function cetakAkses(list,link){
+  const w=window.open('','_blank');
+  if(!w)return toast('Izinkan jendela cetak untuk LIMATA.');
+  w.opener=null;
+  w.document.write(`<!doctype html><html lang="id"><meta charset="utf-8"><title>Kartu akses LIMATA</title><style>
+    @page{size:215mm 330mm;margin:12mm}
+    body{margin:0;color:#203760;font:10pt Arial,sans-serif}
+    section{display:flex;gap:4mm;break-inside:avoid;margin-bottom:4mm}
+    article{width:92mm;min-height:52mm;box-sizing:border-box;padding:4mm;border:1px dashed #63779c;overflow-wrap:anywhere}
+    header{font-size:9pt;border-bottom:1px solid #cad5eb;padding-bottom:2mm}
+    h3{margin:2mm 0} strong{letter-spacing:2px} small{display:block;margin-top:2mm}
+  </style><body>${list.map((p,i)=>`${i%2?'':'<section>'}<article><header><b>LIMATA</b> · SMP NEGERI 5 TANGERANG</header>
+    <h3>${esc(p.nama)}</h3>ID pegawai &nbsp; <b>${esc(p.id)}</b><br>PIN awal &nbsp; <strong>${esc(p.pin)}</strong>
+    <small>${esc(link)}</small><small>Rahasia · Ganti PIN saat pertama masuk.<br>Serahkan langsung kepada pemilik akun.</small></article>${i%2||i===list.length-1?'</section>':''}`).join('')}</body></html>`);
+  w.document.close();w.onafterprint=()=>w.close();w.print();
+}
+function tampilPin(list){
+  const link=location.origin+location.pathname;
+  dialog(`<h2>Kartu akses LIMATA</h2><p>PIN awal hanya tampil sekali. Cetak sekarang dan serahkan secara pribadi. Jangan bagikan daftar PIN ke grup. Pemilik akun wajib mengganti PIN sebelum masuk.</p>
+    <div class="scroll" style="max-height:48vh"><table><thead><tr><th>Nama</th><th>ID pegawai</th><th>PIN awal</th></tr></thead><tbody>${list.map(p=>`<tr><td>${esc(p.nama)}</td><td>${esc(p.id)}</td><td><b>${esc(p.pin)}</b></td></tr>`).join('')}</tbody></table></div>
+    <div class="btns"><button class="btn pri" id="cetak31">Cetak kartu F4</button><button class="btn" id="pinX">Unduh Excel</button><button class="btn" id="pinC">Salin teks pribadi</button><button class="btn" id="pinOk">Selesai</button></div>`,close=>{
+    $('#pinX').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(list.map(p => ({ Nama: p.nama, 'ID pegawai':p.id, PIN: p.pin, Link: link }))), 'PIN'); saveFile('PIN LIMATA.xlsx', xlsxBlob(wb)); };
+    $('#pinC').onclick = async () => { const t = list.map(p => `Yth. ${p.nama}\nLIMATA SMPN 5 Tangerang: ${link}\nID pegawai: ${p.id}\nPIN awal: ${p.pin} (wajib diganti saat masuk)`).join('\n\n'); try { await navigator.clipboard.writeText(t); toast('Teks disalin'); } catch (e) { toast('Tidak bisa menyalin otomatis'); } };
+    $('#cetak31').onclick=()=>cetakAkses(list,link);
+    $('#pinOk').onclick=()=>{close();$('#dlgBody').replaceChildren();reloadData().catch(e=>toast(e.message));};
   });
 }
 
@@ -104,8 +157,8 @@ VIEWS.akun = el => {
   const q = live('pengajuan').filter(x => x.userId === S.id && x.status === 'Menunggu');
   el.innerHTML = `<div class="sheet" style="max-width:560px"><span class="pill">Akun saya</span><p><b>${esc(S.nama)}</b></p><div class="chips" style="margin-bottom:10px">${S.peran.map(r => `<span class="tag">${esc(r)}</span>`).join('')}${q.map(x => `<span class="tag wait">${esc(x.peran)} · menunggu persetujuan</span>`).join('')}</div>
    <p class="small mut">Menu di samping muncul sesuai peran Anda. Bila tugas Anda memerlukan peran lain, hubungi Admin Sistem.</p>
-   <h3 style="margin:16px 0 8px">Ganti PIN</h3><form id="pinF" class="row" style="flex-direction:column;align-items:stretch;max-width:320px"><label class="f">PIN baru (6–8 angka)<span class="pw"><input id="pin1" type="password" inputmode="numeric" autocomplete="new-password"><button type="button" class="eye">Lihat</button></span></label><label class="f">Ulangi PIN baru<input id="pin2" type="password" inputmode="numeric" autocomplete="new-password"></label><button class="btn pri">Simpan PIN</button></form></div>`;
-  $('#pinF').onsubmit = async e => { e.preventDefault(); const a = $('#pin1').value.trim(), b = $('#pin2').value.trim(); if (!/^\d{6,8}$/.test(a)) { toast('PIN harus 6–8 angka'); return; } if (a !== b) { toast('Ulangan PIN tidak sama'); return; } try { const r = await api('gantiPin', { baru: a }); if (!r.ok) throw new Error(r.error); S.pin = a; const au = LS.get('auth', {}); LS.set('auth', au.user ? { user: au.user } : {}); toast('PIN berhasil diganti'); $('#pinF').reset(); } catch (er) { toast('Gagal: ' + er.message); } };
+   <h3 style="margin:16px 0 8px">Ganti PIN</h3><form id="pinF" class="row" style="flex-direction:column;align-items:stretch;max-width:320px"><label class="f">PIN baru (6 angka)<span class="pw"><input id="pin1" type="password" inputmode="numeric" autocomplete="new-password"><button type="button" class="eye">Lihat</button></span></label><label class="f">Ulangi PIN baru<input id="pin2" type="password" inputmode="numeric" autocomplete="new-password"></label><button class="btn pri">Simpan PIN</button></form></div>`;
+  $('#pinF').onsubmit = async e => { e.preventDefault(); const a = $('#pin1').value.trim(), b = $('#pin2').value.trim(); if (!/^\d{6}$/.test(a)) { toast('PIN harus 6 angka'); return; } if (a !== b) { toast('Ulangan PIN tidak sama'); return; } try { const r = await api('gantiPin', { baru: a }); if (!r.ok) throw new Error(r.error); S.pin = a; const au = LS.get('auth', {}); LS.set('auth', au.user ? { user: au.user } : {}); toast('PIN berhasil diganti'); $('#pinF').reset(); } catch (er) { toast('Gagal: ' + er.message); } };
 };
 
 /* ===== Mulai ===== */
