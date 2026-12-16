@@ -2,6 +2,9 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Tahap 31C–32 · Persiapan rilis
+Cabang tahap-32-persiapan. [Keputusan, paket manual dan prosedur pemulihan](docs/rilis32.md). Uji lokal dan simulasi 19 profil selesai. Aplikasi tetap pada 941ce16. Belum diterapkan. Lanjut dari salinan Google terpisah dan T11.01, lalu verifikasi lapangan serta keputusan sekolah.
+
 ## Tahap 31A–31B · Akun pegawai
 Cabang tahap-31-akun melanjutkan ef6ac0f. Baca [panduan akun dan prasyarat admin](docs/akun31.md). Belum diterapkan atau menerbitkan PIN sekolah. Lanjut 31C dengan verifikasi peran di salinan uji Google, kemudian 31D manual bergambar per peran. Pemeriksaan lapangan T11 tetap terbuka.
 
