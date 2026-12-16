@@ -15,3 +15,7 @@ Jalankan `python t11/cek.py` dengan Playwright dan Chromium untuk menguji proses
 Masuk sebagai Wali Kelas lalu pilih tab Wali Kelas pada beranda. Periksa 7A, catatan harian, izin pulang dan tombol Kendali kelas. Gunakan Guru Mapel untuk kembali ke jadwal mengajar. Uji perubahan dari piket dengan Muat ulang data. Bandingkan dengan akun khusus Guru Mapel yang tidak memiliki tab wali.
 
 Periksa versi ini dengan `sha256sum -c t11/sha256.txt` dari akar proyek. Berkas sidik dan buku tahap 32 adalah arsip sebelum perubahan beranda. Untuk memeriksa arsip dengan tools/verifikasi32.py, gunakan salinan commit bf6465a.
+
+## Menu akun
+
+Masuk sebagai Wali Kelas lalu tekan nama di kanan atas. Pilih Guru pada Ganti peran, periksa menu mengajar, lalu pilih Wali Kelas untuk memantau 7A. Pilih Semua peran saya untuk mengembalikan kedua tab. Tekan nama lalu Keluar untuk kembali ke halaman masuk. Akun Guru Mapel yang hanya memiliki satu peran tidak mendapat pilihan Ganti peran.

@@ -2,6 +2,10 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Menu akun di kanan atas · pratinjau T11
+
+Nama dan peran aktif tampil di samping inisial. Buka menu akun untuk Keluar atau Ganti peran bagi akun rangkap. Semua peran saya mengembalikan gabungan tugas. Pratinjau admin tetap terpisah dari peran pemilik akun. Pengujian perangkat fisik dan pembaruan gambar panduan masih terbuka.
+
 ## PIN awal akun baru · cabang uji T11
 
 Pegawai dan pengurus OSIS mendapat PIN awal 123456. Wajib mengganti sebelum akses data. Reset akun lama tetap acak. PIN admin utama dan PIN pribadi yang sudah ada tidak berubah. Risiko PIN bersama adalah aktivasi oleh orang lain yang mengetahui identitas akun. Sebelum rilis, siapkan verifikasi identitas saat aktivasi. Kelima profil demo fiktif memakai PIN terisi otomatis dan melewati penggantian. Belum diterapkan di sekolah.

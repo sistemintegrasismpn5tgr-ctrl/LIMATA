@@ -45,6 +45,21 @@ try:
                 p.click('.wkTabs a[href="#beranda"]')
                 expect(p.locator('.jp-summary').first).to_be_visible()
                 p.click('.wkTabs a[href="#wali"]')
+                for width in [1366,320,390]:
+                    p.set_viewport_size({'width':width,'height':850})
+                    p.click('#akunToggle')
+                    expect(p.locator('#akunPanel')).to_be_visible()
+                    assert p.evaluate("()=>{const r=document.querySelector('#akunPanel').getBoundingClientRect();return r.left>=0 && r.right<=innerWidth}")
+                    if os.getenv('SHOT'):p.screenshot(path=f'../akun-{width}.png')
+                    p.keyboard.press('Escape')
+                    expect(p.locator('#akunPanel')).to_be_hidden()
+                for role in ['Guru','Wali Kelas','']:
+                    p.click('#akunToggle')
+                    p.select_option('#fokus31',value=role)
+                    expect(p.locator('#akunPanel')).to_be_hidden()
+                    expect(p.locator('#akunPeran')).to_have_text(role or 'Guru · Wali Kelas')
+                    ready(p)
+                p.click('.wkTabs a[href="#wali"]')
                 wali=p
                 continue
             p.close()
@@ -67,6 +82,8 @@ try:
         guru.locator('[data-ok]').first.click()
         expect(guru.locator('.jp-summary').first).to_contain_text('Sudah dikonfirmasi')
         ready(guru)
+        guru.click('#akunToggle')
+        expect(guru.locator('#fokus31')).to_have_count(0)
         guru.click("#outBtn")
         expect(guru.locator("#daftarUji button:visible")).to_have_count(5)
         assert not errors,errors

@@ -137,7 +137,7 @@ async function doLogin(user, pin, masuk) {
   Q = LS.get(qKey(), {}); for (const t in Q) { if (!r.sebagian || t in r.data) { S.d[t] = S.d[t] || []; terapkanQ(t); } }
   return r;
 }
-async function reloadData() { if(S.as)throw Error('Keluar dari pratinjau dahulu'); await flush(); if(pending())throw Error('Masih ada perubahan belum tersimpan'); await doLogin(S.user, S.pin); render(); }
+async function reloadData() { if(S.as)throw Error('Keluar dari pratinjau dahulu'); await flush(); if(pending())throw Error('Masih ada perubahan belum tersimpan'); await doLogin(S.user, S.pin); startApp(); }
 $('#iPeg').oninput=()=>{ if($('#iPeg').value)$('#iUser').value=''; };
 $('#iUser').onchange=()=>{ $('#iPeg').value=''; };
 function selesaiMasuk(osis){

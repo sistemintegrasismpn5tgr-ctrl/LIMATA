@@ -131,25 +131,51 @@ function syncAdminNav(route) {
   }
 }
 
-function startApp() {
-  document.body.classList.toggle('kurikulum-jp',has('Kurikulum'));
-  $('#login').hidden = true; $('#app').hidden = false;
-  $('#nav').classList.toggle('admin-nav', (isAdmin() || has('Kurikulum')) && !pengurusOsis()); navActiveRoute = null;
-  if (pengurusOsis()) { $('#nav').innerHTML = '<a href="#osis-catat" data-k="osis-catat" class="on">Catatan OSIS</a>'; $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">Pengurus OSIS</span>`; location.hash = 'osis-catat'; setSync(); updUndo(); render(); if (pending()) scheduleFlush(500); return; }
-  let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
-  menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${esc(judulMenu(m))}</a>`; });
-  $('#nav').innerHTML = (isAdmin() || has('Kurikulum')) ? adminNavHtml() : html;
-  pasangCari(); pasangLonceng();
-  $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Lihat sebagai<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
+const menuAkun = $('#akunMenu'), layarKecil = window.matchMedia('(max-width:860px)');
+function posisiAkun(){
+  menuAkun.open=false;
+  if(layarKecil.matches) $('#mobileHead').append(menuAkun);
+  else $('.top .btns').before(menuAkun);
+}
+layarKecil.addEventListener('change',posisiAkun);
+document.addEventListener('click',e=>{
+  if(menuAkun.open && !menuAkun.contains(e.target)) menuAkun.open=false;
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && menuAkun.open){menuAkun.open=false;$('#akunToggle').focus();}
+});
+menuAkun.addEventListener('focusout',e=>{
+  if(e.relatedTarget && !menuAkun.contains(e.relatedTarget)) menuAkun.open=false;
+});
+function pasangMenuAkun(){
+  posisiAkun();
+  if(!S.peran.includes(S.fokus)) S.fokus='';
+  const aktif = S.as ? 'Pratinjau · '+S.as : peranAktif().join(' · ');
+  $('#akunNama').textContent=S.nama;
+  $('#akunPeran').textContent=aktif;
+  $('#akunInisial').textContent=S.nama.trim().split(/\s+/).slice(0,2).map(k=>k[0]).join('').toUpperCase();
+  $('#akunToggle').setAttribute('aria-label','Menu akun, '+S.nama+', '+aktif);
+  $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(aktif)}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Pratinjau admin<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
   document.getElementById('fokusWrap31')?.remove();
   if(!S.as && S.peran.length>1){
-    $('.top .btns').insertAdjacentHTML('afterbegin',`<label id="fokusWrap31" class="f">Menu peran<select id="fokus31"><option value="">Semua peran saya</option>${S.peran.map(r=>`<option ${r===S.fokus?'selected':''}>${esc(r)}</option>`).join('')}</select></label>`);
+    $('#akunPilih').insertAdjacentHTML('afterbegin',`<label id="fokusWrap31" class="f">Ganti peran<select id="fokus31"><option value="">Semua peran saya</option>${S.peran.map(r=>`<option ${r===S.fokus?'selected':''}>${esc(r)}</option>`).join('')}</select></label>`);
     $('#fokus31').onchange=e=>{
-      if(!rsLeave()||pending()||flushing){e.target.value=S.fokus||'';toast('Selesaikan penyimpanan terlebih dahulu.');return;}
-      S.fokus=e.target.value;location.hash='beranda';startApp();
+      if((e.target.value && !S.peran.includes(e.target.value)) || pending() || flushing || !rsLeave()){e.target.value=S.fokus||'';toast('Selesaikan penyimpanan terlebih dahulu.');return;}
+      S.fokus=e.target.value;location.hash='beranda';startApp();$('#akunToggle').focus();
     };
   }
   $('#asSel') && ($('#asSel').onchange = e => { if(!rsLeave()){e.target.value=S.as;return;} S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });
+}
+function startApp() {
+  document.body.classList.toggle('kurikulum-jp',has('Kurikulum'));
+  $('#login').hidden = true; $('#app').hidden = false;
+  pasangMenuAkun();
+  $('#nav').classList.toggle('admin-nav', (isAdmin() || has('Kurikulum')) && !pengurusOsis()); navActiveRoute = null;
+  if (pengurusOsis()) { $('#nav').innerHTML = '<a href="#osis-catat" data-k="osis-catat" class="on">Catatan OSIS</a>'; location.hash = 'osis-catat'; setSync(); updUndo(); render(); if (pending()) scheduleFlush(500); return; }
+  let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
+  menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${esc(judulMenu(m))}</a>`; });
+  $('#nav').innerHTML = (isAdmin() || has('Kurikulum')) ? adminNavHtml() : html;
+  pasangCari(); $('#cariMenu').value=''; $('#cariHasil').hidden=true; pasangLonceng();
   $('#asBar') && $('#asBar').remove();
   if (S.as) { const bar = document.createElement('div'); bar.id = 'asBar'; bar.className = 'note warn'; bar.style.margin = '0'; bar.innerHTML = `Pratinjau: Ibu/Bapak sedang melihat LIMATA sebagai <b>${esc(S.as)}</b>. Simulasi menu dan tampilan; penyimpanan dan tindakan server diblokir. <button class="btn sm" id="asOff">Kembali ke Admin Sistem</button>`; $('main').prepend(bar); $('#asOff').onclick = () => { S.as = ''; startApp(); }; }
   setSync(); updUndo(); render(); if (!S.as && pending()) scheduleFlush(500);

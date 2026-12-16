@@ -124,8 +124,10 @@ try:
         p.fill('#ulang31',baru)
         p.click('#awalForm .pri')
         expect(p.locator('#app')).to_be_visible()
+        p.click('#akunToggle')
         p.select_option('#fokus31',label='Guru')
         expect(p.locator('#nav a[data-k="lapwali"]')).to_have_count(0)
+        p.click('#akunToggle')
         p.select_option('#fokus31',label='Wali Kelas')
         expect(p.locator('#nav a[data-k="lapwali"]')).to_be_attached()
         assert not errors,errors
