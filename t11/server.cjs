@@ -7,12 +7,12 @@ const root=path.resolve(__dirname,'..'), run=randomUUID();
 const roles=[
  ['g61','Kurikulum','Pantau kelas dan JP','jadwal'],
  ['g60','Admin Sistem','Periksa daftar akun','pegawai'],
- ['g0','Wali Kelas','Lihat kelas 7A','lapwali'],
+ ['g0','Wali Kelas','Pantau kelas 7A','wali'],
  ['g32','Guru Piket','Catat kehadiran 7A','piket'],
  ['g33','Guru Mapel','Matematika 7A · JP 3–4','jurnal']
 ].map(([id,title,detail,key])=>({id,title,detail,key,pin:String(randomInt(100000,1000000))}));
 const fmt=ctx.Utilities.formatDate;
-ctx.Utilities.formatDate=(d,z,f)=>f==='yyyy-MM-dd'?'2026-12-14':fmt(d,z,f);
+ctx.Utilities.formatDate=(d,z,f)=>f==='yyyy-MM-dd'?'2026-12-14':f==='yyyy-MM-dd HH:mm'?'2026-12-14 09:10':fmt(d,z,f);
 for(const [t,[cols,...rows]] of Object.entries(tables)){
  const objects=rows.map(row=>Object.fromEntries(cols.map((key,i)=>[key,row[i]])));
  if(t==='users')for(const u of objects){
@@ -38,7 +38,7 @@ const html=read('index.html')
  .replace("function upsertLocal(t, rows, { undoLabel } = {}) {","$& if(!['presensi','tatib'].includes(t))return toast('Uji ini hanya menyimpan presensi dan pulang cepat.');")
  .replace('}</script>','window.ujiSiap=()=>!sedangMuat()&&!pending()&&!flushing;}</script>');
 if(!html.includes('fetch(API_URL,')||html.includes('script.google.com')||!html.includes('window.infoUji(S.id)'))throw Error('Periksa kembali isolasi simulasi');
-const allowed=new Set(['daftarNama','getAll','pantauJP','konfirmasiJP','pulangSimpan']);
+const allowed=new Set(['waliKendali','daftarNama','getAll','pantauJP','konfirmasiJP','pulangSimpan']);
 const types={'.png':'image/png','.webp':'image/webp','.ttf':'font/ttf'};
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');

@@ -9,3 +9,9 @@ Layanan membaca index.html, menjalankan Code.gs melalui emulator lokal dan memak
 3. Di kelas 7A, tandai siswa pertama sakit pada laptop. Tunggu sampai tersimpan. Muat ulang data lewat tombol di aplikasi HP. Periksa 31 hadir dan satu sakit sebelum konfirmasi Matematika JP 3–4.
 
 Jalankan `python t11/cek.py` dengan Playwright dan Chromium untuk menguji proses sementara yang terpisah. Catat hasil perangkat nyata secara terpisah sesuai [panduan penerimaan](../docs/penerimaan30.md).
+
+## Beranda Wali Kelas
+
+Masuk sebagai Wali Kelas lalu pilih tab Wali Kelas pada beranda. Periksa 7A, catatan harian, izin pulang dan tombol Kendali kelas. Gunakan Guru Mapel untuk kembali ke jadwal mengajar. Uji perubahan dari piket dengan Muat ulang data. Bandingkan dengan akun khusus Guru Mapel yang tidak memiliki tab wali.
+
+Periksa versi ini dengan `sha256sum -c t11/sha256.txt` dari akar proyek. Berkas sidik dan buku tahap 32 adalah arsip sebelum perubahan beranda. Untuk memeriksa arsip dengan tools/verifikasi32.py, gunakan salinan commit bf6465a.

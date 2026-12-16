@@ -166,7 +166,7 @@ function render() {
   if (RENDERING) return; RENDERING = true; clearTimeout(tLonceng); tLonceng = setTimeout(() => { try { perbaruiLonceng(); } catch (e) { } }, 900);
   try {
     const fa = document.activeElement; if (fa && fa !== document.body && $('#view').contains(fa)) fa.blur();
-    cur = location.hash.slice(1) || 'beranda'; if (!VIEWS[cur] || !boleh(cur)) cur = 'beranda'; if (pengurusOsis()) cur = 'osis-catat';
+    cur = location.hash === '#wali' ? 'beranda' : location.hash.slice(1) || 'beranda'; if (!VIEWS[cur] || !boleh(cur)) cur = 'beranda'; if (pengurusOsis()) cur = 'osis-catat';
     $$('#nav a').forEach(a => { const on = a.dataset.k === cur; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     syncAdminNav(cur);
     const h = new Date().getHours(), salam = h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam';
@@ -197,7 +197,61 @@ function berandaHariIni() {
   if (lihatSemua && (P.length || G.length)) bag.push(`<p class="small">Hari ini: ${G.length} guru tidak hadir · ${ST_SIS.map(([k, l]) => `${P.filter(x => x.status === k).length} ${l.toLowerCase()}`).join(', ')}. <a href="#piket">Rincian</a></p>`);
   return bag.join('');
 }
+// Beranda satu akun dengan tugas mengajar dan kelas binaan.
+function berandaWali(el) {
+  const tabel = ['rombel','siswa','presensi','pulang','kalender','konfirmasiJP','presMapel'];
+  if (tabel.map(k => S.d[k]).some(rows => BELUM.has(rows))) {
+    el.innerHTML = '<p class="note">Memuat kelas binaan…</p>'; return;
+  }
+  const kelas = rombelTP().filter(r => r.waliId === S.id);
+  if (!kelas.length) {
+    el.innerHTML = '<div class="sheet">Belum ada kelas binaan yang ditetapkan untuk tahun pelajaran ini.</div>';
+    return;
+  }
+  el.innerHTML = `<section class="sheet wkPanel">
+    <div class="row"><label class="f">Kelas binaan<select id="wkKelas">${kelas.map(r => `<option value="${esc(r.id)}">${esc(r.nama)}</option>`).join('')}</select></label>
+    <label class="f">Tanggal<input type="date" id="wkTanggal" value="${todayISO()}"></label></div>
+    <button class="btn pri" id="waliOpen" style="margin-top:14px">Kendali kelas · Nilai dan pembinaan</button>
+    <div id="wkPantau" aria-live="polite"></div>
+    ${boleh('lapwali') ? '<a class="btn" href="#lapwali">Laporan wali kelas untuk rapat →</a>' : ''}
+  </section>`;
+  const pilih = $('#wkKelas'), tanggal = $('#wkTanggal'), box = $('#wkPantau');
+  $('#waliOpen').onclick = waliOpen;
+  function tampil() {
+    const r = kelas.find(k => k.id === pilih.value), t = tanggal.value;
+    if (!r || !t) { box.textContent = 'Pilih kelas dan tanggal.'; return; }
+    if (!['siswa','presensi'].every(k => k in S.d)) {
+      box.textContent = 'Data kelas atau presensi belum tersedia.'; return;
+    }
+    const siswa = siswaAktif().filter(s => s.kelas === r.nama).sort(urutNama);
+    const nama = new Map(siswa.map(s => [s.id, s.nama]));
+    const catatan = new Map(presHari(t).filter(p => nama.has(p.siswaId) && p.kelas === r.nama && p.status).map(p => [p.siswaId,p.status]));
+    const pulang = plHari(t).filter(p => p.jenis === 'sekolah' || (p.rid === r.id && (!p.sid || nama.has(p.sid))));
+    const keluar = jpRekap().filter(x => x.tanggal === t && x.rombelId === r.id && x.status === 'X' && nama.has(x.siswaId));
+    const libur = hariLibur(t);
+    box.innerHTML = `<h2>Kelas ${esc(r.nama)} · ${siswa.length} siswa</h2>
+      <p class="small mut">${esc(tglID(t))}${libur ? ' · ' + esc(libur.nama) : ''}</p>
+      <h3>Presensi harian</h3>
+      <div class="wkAngka">${ST_SIS.map(([kode,label]) => `<div><b>${[...catatan.values()].filter(k => k === kode).length}</b>${label}</div>`).join('')}</div>
+      ${!catatan.size ? '<p class="mut small">Belum ada catatan presensi khusus pada tanggal ini.</p>' : ''}
+      ${keluar.length ? '<h3>Tidak di kelas saat pelajaran</h3>' + keluar.map(x => `<p>${esc(nama.get(x.siswaId))} · JP ${esc(x.jam)}</p>`).join('') : ''}
+      <h3>Pulang cepat</h3>
+      ${!('pulang' in S.d) ? '<p>Data belum tersedia.</p>' : pulang.length ? pulang.map(p => `<p>${esc(p.sid ? nama.get(p.sid) : p.jenis === 'sekolah' ? 'Seluruh sekolah' : 'Kelas ' + r.nama)} · ${esc(p.waktu)} WIB</p>`).join('') : '<p class="mut small">Belum ada izin siswa atau perubahan jam pulang.</p>'}
+      <details ${catatan.size ? 'open' : ''}><summary>Daftar siswa · ${siswa.length}</summary>
+      <table><thead><tr><th>Nama siswa</th><th>Catatan</th></tr></thead><tbody>${siswa.map(s => `<tr><td>${esc(s.nama)}</td><td>${catatan.has(s.id) ? esc(stNama(catatan.get(s.id))) : '—'}</td></tr>`).join('')}</tbody></table></details>`;
+  }
+  pilih.onchange = tanggal.onchange = tampil;
+  tampil();
+}
 VIEWS.beranda = el => {
+  if (S.as || !has('Wali Kelas')) return berandaUmum(el);
+  const guru = has('Guru'), wali = location.hash === '#wali' || S.fokus === 'Wali Kelas' || S.peran.length === 1;
+  el.innerHTML = `<nav class="wkTabs" aria-label="Tugas saya">
+    ${S.peran.length > 1 && S.fokus !== 'Wali Kelas' ? `<a href="#beranda" ${!wali ? 'aria-current="page"' : ''}>${guru && !has('Kurikulum') ? 'Guru Mapel' : 'Beranda'}</a>` : ''}
+    <a href="#wali" ${wali ? 'aria-current="page"' : ''}>Wali Kelas</a></nav><div id="wkIsi"></div>`;
+  if (wali) berandaWali($('#wkIsi')); else berandaUmum($('#wkIsi'));
+};
+function berandaUmum(el) {
   if(has('Kurikulum') && boleh('jurnal') && 'konfirmasiJP' in S.d){
     el.innerHTML='<div id="jpDash"></div><div id="jpMine"></div><div class="sheet" id="jpNotice"></div>';
     jpDashboard($('#jpDash'));
@@ -224,7 +278,7 @@ VIEWS.beranda = el => {
   if(has('Guru','Wali Kelas') && boleh('jurnal') && 'konfirmasiJP' in S.d){
     const box=document.createElement('div');el.prepend(box);jpGuru(box);
   }
-};
+}
 
 /* ===== Peta bidang (alur dari Peta Alur LIMATA; dibangun bertahap) ===== */
 const BIDANG = {

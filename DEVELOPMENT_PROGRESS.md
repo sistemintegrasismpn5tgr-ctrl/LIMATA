@@ -2,6 +2,10 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## T11.01 · Beranda Wali Kelas
+
+Akun Guru dan Wali Kelas memiliki dua tab. Uji Chromium dengan data fiktif 7A mencakup perpindahan tab, catatan sakit dari piket, kendali kelas, dan guru tanpa tab wali. Belum diterapkan di sekolah. Sidik aplikasi uji ada di t11/sha256.txt. Arsip tahap 32 beserta panduannya tetap mengacu ke versi sebelum tab ini (bf6465a). Perbarui panduan sebelum rilis.
+
 ## T11.01 · Pratinjau privat siap diuji
 
 Cabang t11-simulasi-perangkat. [Panduan simulasi](t11/README.md). Chromium otomatis berhasil membuka lima peran dan meneruskan presensi 7A dari piket ke guru hingga konfirmasi. Emulator terpisah dari Google dan produksi. Berikutnya cek dasbor Kurikulum dari laptop pengguna, lalu peran lainnya dan alur dua perangkat. Seluruh 12 skenario lapangan masih terbuka.

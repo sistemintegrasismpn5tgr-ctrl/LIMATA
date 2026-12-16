@@ -34,9 +34,19 @@ try:
             p.wait_for_timeout(250)
             ready(p)
             return p
-        for id,w,selector in [('g61',1366,'#jdT'),('g60',390,'#akunTugas'),('g0',390,'#view table')]:
+        for id,w,selector in [('g61',1366,'#jdT'),('g60',390,'#akunTugas'),('g0',390,'#wkPantau h2')]:
             p=masuk(id,w)
             expect(p.locator(selector).first).to_be_visible()
+            if id=='g0':
+                expect(p.locator('#wkKelas option')).to_have_count(1)
+                expect(p.locator('#wkPantau h2')).to_contain_text('7A · 32 siswa')
+                expect(p.locator('#wkPantau')).not_to_contain_text('Simulasi 7B')
+                if os.getenv('SHOT'):p.screenshot(path='../wali.png')
+                p.click('.wkTabs a[href="#beranda"]')
+                expect(p.locator('.jp-summary').first).to_be_visible()
+                p.click('.wkTabs a[href="#wali"]')
+                wali=p
+                continue
             p.close()
         piket=masuk('g32',1366)
         guru=masuk('g33',390)
@@ -44,6 +54,13 @@ try:
         expect(guru.locator('.jp-summary').first).to_contain_text('32 hadir')
         piket.click('[data-ps="r0-0"][data-k="S"]')
         ready(piket)
+        wali.click("#reloadBtn")
+        expect(wali.locator("#wkPantau tbody tr").first).to_contain_text("Sakit")
+        wali.click('#waliOpen')
+        expect(wali.locator('#wkClass option')).to_have_count(1)
+        expect(wali.locator('#wkList')).to_contain_text('Sakit')
+        wali.click('#wkClose')
+        expect(guru.locator(".wkTabs")).to_have_count(0)
         guru.click('#reloadBtn')
         expect(guru.locator('.jp-summary').first).to_contain_text('31 hadir')
         expect(guru.locator('.jp-summary').first).to_contain_text('Simulasi 7A 01')
