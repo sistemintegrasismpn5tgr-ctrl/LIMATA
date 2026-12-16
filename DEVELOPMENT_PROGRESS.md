@@ -2,6 +2,10 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## PIN awal akun baru · cabang uji T11
+
+Pegawai dan pengurus OSIS mendapat PIN awal 123456. Wajib mengganti sebelum akses data. Reset akun lama tetap acak. PIN admin utama dan PIN pribadi yang sudah ada tidak berubah. Risiko PIN bersama adalah aktivasi oleh orang lain yang mengetahui identitas akun. Sebelum rilis, siapkan verifikasi identitas saat aktivasi. Kelima profil demo fiktif memakai PIN terisi otomatis dan melewati penggantian. Belum diterapkan di sekolah.
+
 ## T11.01 · Beranda Wali Kelas
 
 Akun Guru dan Wali Kelas memiliki dua tab. Uji Chromium dengan data fiktif 7A mencakup perpindahan tab, catatan sakit dari piket, kendali kelas, dan guru tanpa tab wali. Belum diterapkan di sekolah. Sidik aplikasi uji ada di t11/sha256.txt. Arsip tahap 32 beserta panduannya tetap mengacu ke versi sebelum tab ini (bf6465a). Perbarui panduan sebelum rilis.

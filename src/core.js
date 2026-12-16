@@ -163,7 +163,7 @@ function gantiPertama(user,pin){
         tutup();
         $('#loginMsg').textContent='PIN sudah diganti. Jika perlu, masuk lagi dengan PIN baru.';
         await doLogin(user,baru,true);
-        selesaiMasuk(false);
+        selesaiMasuk(user.startsWith('osis:'));
       }catch(err){pesan.textContent='Periksa koneksi dan coba masuk kembali.';}
       finally{btn.disabled=false;}
     };

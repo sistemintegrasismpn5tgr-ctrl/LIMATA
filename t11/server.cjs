@@ -1,6 +1,6 @@
 // Hanya simulasi privat. Data dan akun berada di memori proses ini.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
-const {randomInt,randomUUID}=require('node:crypto');
+const {randomUUID}=require('node:crypto');
 const {ctx,call}=require('../tests/emulator.cjs');
 const tables=require('../uji32/data.cjs');
 const root=path.resolve(__dirname,'..'), run=randomUUID();
@@ -10,7 +10,7 @@ const roles=[
  ['g0','Wali Kelas','Pantau kelas 7A','wali'],
  ['g32','Guru Piket','Catat kehadiran 7A','piket'],
  ['g33','Guru Mapel','Matematika 7A · JP 3–4','jurnal']
-].map(([id,title,detail,key])=>({id,title,detail,key,pin:String(randomInt(100000,1000000))}));
+].map(([id,title,detail,key])=>({id,title,detail,key,pin:ctx.pinAwal_()}));
 const fmt=ctx.Utilities.formatDate;
 ctx.Utilities.formatDate=(d,z,f)=>f==='yyyy-MM-dd'?'2026-12-14':f==='yyyy-MM-dd HH:mm'?'2026-12-14 09:10':fmt(d,z,f);
 for(const [t,[cols,...rows]] of Object.entries(tables)){

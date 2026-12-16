@@ -216,7 +216,7 @@ function handle_(p) {
     const admin = punya('Admin Sistem');
     if (siapa.osis) {
       if (p.action === 'getAll') return out_({ ok: true, id: siapa.id, nama: siapa.nama, peran: siapa.peran, data: dataOsis_(siapa), tersedia: ['siswa', 'rombel', 'anggota', 'tatib', 'config'], sebagian: true });
-      if (p.action !== 'upsert' || p.table !== 'tatib') throw new Error('Akun pengurus OSIS hanya untuk mencatat atribut & keterlambatan');
+      if (p.action !== 'gantiPin' && (p.action !== 'upsert' || p.table !== 'tatib')) throw new Error('Akun pengurus OSIS hanya untuk mencatat atribut & keterlambatan');
     }
     switch (p.action) {
       case 'akunOsis': { const r = kelolaAkunOsis_(p, siapa); catat_(siapa.nama, 'akun pengurus OSIS ' + p.op, r.row.id); return out_({ ok: true, row: r.row, pin: r.pin }); }
@@ -306,6 +306,16 @@ function handle_(p) {
         if (baru===String(p.pin) || !pinLayak_(baru) || baru.length!==6) throw new Error('Pilih 6 angka baru yang tidak mudah ditebak');
         if (siapa.utama) { PropertiesService.getScriptProperties().setProperty('PIN_ADMIN', baru); catat_(siapa.nama, 'ganti PIN utama', ''); return out_({ ok: true }); }
         withLock_(function () {
+          if (siapa.osis) {
+            delete MEMO_.akunOsis;
+            delete MEMO_.siswa;
+            const current = siapa_(p.user,p.pin,null);
+            if (!current || !current.osis || current.id !== siapa.id) throw Error('Masuk ulang untuk mengganti PIN');
+            const akun = baca_('akunOsis').find(a => a.id === current.id);
+            akun.pinHash = hash_(akun.id, baru);
+            upsert_('akunOsis', [akun], siapa.nama);
+            return;
+          }
           delete MEMO_.users;
           const u=cariLogin_(p.user);
           if(!u || u.id!==siapa.id || !siapa_(p.user,p.pin,u)) throw Error('Masuk ulang untuk mengganti PIN');
@@ -591,7 +601,15 @@ function pinAcak_() {
   }
   throw Error('Pembuatan PIN gagal. Ulangi.');
 }
+function pinAwal_(){ return '123456'; }
 function beriPinAwal_(u,pins){
+  // Hanya penerbitan pertama. Reset akun lama tetap menggunakan PIN acak.
+  if (!u.pinHash) {
+    const pin = pinAwal_();
+    u.pinHash = 'awal:' + hash_(u.id,pin);
+    pins.push({id:u.id,nama:u.nama,pin});
+    return pin;
+  }
   for(let i=0;i<100;i++){
     const pin=pinAcak_(), h=hash_(u.id,pin);
     if(pins.some(x=>x.pin===pin) || [h,'awal:'+h].includes(u.pinHash))continue;
@@ -664,8 +682,8 @@ function osisJenis_() { let o = {}; try { o = JSON.parse(String((baca_('config')
 function siapaOsis_(no, pin) {
   no = String(no || '').replace(/\s/g, ''); if (!no) return null;
   const m = baca_('siswa').filter(function (x) { return x.hapus !== '1' && (String(x.nis) === no || String(x.nisn) === no); })[0]; if (!m) return null;
-  const a = baca_('akunOsis').filter(function (x) { return x.siswaId === m.id && x.hapus !== '1' && x.aktif !== '0' && x.pinHash === hash_(x.id, pin); })[0]; if (!a) return null;
-  return { id: a.id, nama: m.nama + ' (OSIS)', peran: ['Pengurus OSIS'], siswaId: m.id, osis: true };
+  const a = baca_('akunOsis').filter(function (x) { return x.siswaId === m.id && x.hapus !== '1' && x.aktif !== '0' && [hash_(x.id, pin), 'awal:' + hash_(x.id, pin)].includes(x.pinHash); })[0]; if (!a) return null;
+  return { id: a.id, nama: m.nama + ' (OSIS)', peran: ['Pengurus OSIS'], siswaId: m.id, osis: true, wajib: a.pinHash.startsWith('awal:') };
 }
 function dataOsis_(siapa) {
   const tp = String((baca_('config').filter(function (c) { return c.id === 'tp'; })[0] || {}).value || ''), batas = Utilities.formatDate(new Date(Date.now() - 14 * 864e5), TZ, 'yyyy-MM-dd');
@@ -687,11 +705,13 @@ function kelolaAkunOsis_(p, siapa) {
     if (p.op === 'buat') {
       const m = baca_('siswa').filter(function (x) { return x.id === p.siswaId && x.hapus !== '1'; })[0]; if (!m) throw new Error('Siswa tidak ditemukan');
       if (!m.nis && !m.nisn) throw new Error('Siswa belum punya NIS/NISN untuk login');
-      a = L.filter(function (x) { return x.siswaId === m.id && x.hapus !== '1'; })[0] || { id: 'os' + Utilities.getUuid().slice(0, 8), siswaId: m.id, hapus: '' };
-      a.jabatan = String(p.jabatan || a.jabatan || 'Pengurus').slice(0, 60); a.aktif = '1'; pin = pinAcak_(); a.pinHash = hash_(a.id, pin);
+      a = L.filter(function (x) { return x.siswaId === m.id && x.hapus !== '1'; })[0];
+      if (a) throw Error('Akun sudah ada. Gunakan PIN baru untuk mereset akun.');
+      a = { id: 'os' + Utilities.getUuid().slice(0, 8), siswaId: m.id, hapus: '' };
+      a.jabatan = String(p.jabatan || a.jabatan || 'Pengurus').slice(0, 60); a.aktif = '1'; pin = pinAwal_(); a.pinHash = 'awal:' + hash_(a.id, pin);
     } else {
       if (!a) throw new Error('Akun tidak ditemukan');
-      if (p.op === 'reset') { pin = pinAcak_(); a.pinHash = hash_(a.id, pin); a.aktif = '1'; }
+      if (p.op === 'reset') { pin = pinAcak_(); a.pinHash = 'awal:' + hash_(a.id, pin); a.aktif = '1'; }
       else if (p.op === 'aktif') a.aktif = p.aktif ? '1' : '0';
       else if (p.op === 'hapus') { a.hapus = '1'; a.aktif = '0'; }
       else if (p.op === 'jabatan') a.jabatan = String(p.jabatan || '').slice(0, 60);
