@@ -2,6 +2,9 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Lanjutan tahap 32 · Google T11
+Cabang tahap-32-uji-terpisah. [Panduan uji satu kali](uji32/README.md). Spreadsheet LIMATA-UJI-32 sudah dibuat dan sembilan tabel fiktif dibaca ulang. Simulasi lulus di emulator. Lanjut dengan membaca tab Mulai B8–B9 sebelum memutuskan langkah berikutnya. Jangan mengulang jika sudah dijalankan. T11 lapangan masih terbuka.
+
 ## Tahap 31C–32 · Persiapan rilis
 Cabang tahap-32-persiapan. [Keputusan, paket manual dan prosedur pemulihan](docs/rilis32.md). Uji lokal dan simulasi 19 profil selesai. Aplikasi tetap pada 941ce16. Belum diterapkan. Lanjut dari salinan Google terpisah dan T11.01, lalu verifikasi lapangan serta keputusan sekolah.
 

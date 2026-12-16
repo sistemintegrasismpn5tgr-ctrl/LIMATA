@@ -1,0 +1,57 @@
+// Pemeriksaan target mendahului semua perubahan.
+const target32=SpreadsheetApp.getActiveSpreadsheet(),status32=target32&&target32.getSheetByName('Mulai');
+const cek32=(ok,msg)=>{if(!ok)throw Error(msg)};
+cek32(!SHEET_ID&&target32&&target32.getName()==='LIMATA-UJI-32 • Simulasi T11 • Data fiktif'&&
+ status32&&status32.getRange(1,1).getDisplayValues()[0][0]==='LIMATA-UJI-32'&&
+ target32.getSheets().length===Object.keys(acuan32).length+1&&
+ Object.keys(PropertiesService.getScriptProperties().getProperties()).length===0,'Gunakan hanya berkas simulasi baru dan proyek terikat baru.');
+for(const [t,[n,m,digest]] of Object.entries(acuan32)){
+ const tab=target32.getSheetByName(t);
+ cek32(tab&&tab.getLastRow()===n&&tab.getLastColumn()===m&&
+ hash_(t,JSON.stringify(tab.getRange(1,1,n,m).getDisplayValues()))===digest,'Data simulasi berbeda pada '+t);
+}
+const lock32=LockService.getScriptLock();
+lock32.waitLock(10000);
+try{
+ cek32(status32.getRange(8,2).getDisplayValues()[0][0]==='Belum dijalankan','Paket ini hanya untuk satu kali uji.');
+ status32.getRange(8,2).setValues([['Berjalan']]);
+ SpreadsheetApp.flush();
+}finally{lock32.releaseLock()}
+const mulai32=Date.now(),kode32={},pegawai32=target32.getSheetByName('users');
+try{
+ const rows32=pegawai32.getRange(2,1,67,1).getDisplayValues();
+ const hashes32=rows32.map(([id])=>{
+   if(!['g0','g1','g32','g33','g60','g61'].includes(id))return [''];
+   kode32[id]=Utilities.getUuid();return [hash_(id,kode32[id])];
+ });
+ pegawai32.getRange(2,7,67,1).setValues(hashes32);
+ SpreadsheetApp.flush();
+ hapusCache_('users');
+ const kirim=(user,body)=>{
+   const payload={user,pin:kode32[user],tanggal:'2026-12-14',tp:'2026/2027',sem:'Ganjil',...body};
+   return JSON.parse(kirim32_({postData:{contents:JSON.stringify(payload)}}).getContent());
+ };
+ const baca=user=>kirim(user,{action:'getAll',tabel:['rombel','config']});
+ for(const [id,r] of [['g60','Admin Sistem'],['g61','Kurikulum'],['g33','Guru'],['g0','Wali Kelas']]){
+   const hasil=baca(id);
+   cek32(hasil.ok&&hasil.id===id&&hasil.peran.includes(r),'Periksa akun '+r);
+ }
+ const simpan=(id,p)=>kirim(id,{action:'pulangSimpan',versi:'',ket:'Contoh fiktif',...p});
+ const izin={jenis:'siswa',sid:'r0-0',rid:'r0',waktu:'09:00'};
+ cek32(/kewenangan/.test(simpan('g1',izin).error),'Pembatasan wali kelas gagal');
+ cek32(simpan('g32',izin).ok,'Izin piket gagal');
+ cek32(/berubah/.test(simpan('g0',izin).error),'Konflik data tidak terdeteksi');
+ cek32(simpan('g61',{jenis:'sekolah',waktu:'12:05'}).ok,'Pulang sekolah gagal');
+ cek32(simpan('g61',{jenis:'kelas',rid:'r0',waktu:'10:55'}).ok,'Pulang kelas gagal');
+ SpreadsheetApp.flush();
+ const pl=bacaSheet_('pulang'),batas=plBatas_(pl,'2026-12-14');
+ cek32(pl.length===3&&bacaSheet_('rombel').reduce((n,r)=>n+batas(r.id),0)===178,'Rekap JP berbeda');
+ cek32(!plIzin_(pl,'2026-12-14','r0',3).length&&plIzin_(pl,'2026-12-14','r0',4)[0]==='r0-0','Batas izin tidak sesuai');
+ status32.getRange(8,2,2,1).setValues([['Lulus simulasi internal'],['4 akses sesuai • batas wali dan konflik sesuai • 178 JP tersisa • '+(Date.now()-mulai32)+' ms']]);
+}catch(e){
+ status32.getRange(8,2,2,1).setValues([['Perlu ditinjau'],[String(e.message).slice(0,180)]]);
+ throw e;
+}finally{
+ pegawai32.getRange(2,7,67,1).clearContent();
+ SpreadsheetApp.flush();hapusCache_('users');
+}

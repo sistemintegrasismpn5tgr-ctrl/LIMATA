@@ -1,6 +1,6 @@
 # LIMATA · Keputusan rilis tahap 32
 
-**Tunda penerapan ke sekolah.** Paket persiapan tersedia. Dua belas skenario pada lembar Lapangan T11 masih berstatus Belum diuji saat diperiksa. Status ini berarti bukti lapangan belum tersedia. Belum ditemukan database Google khusus pengujian yang dapat diverifikasi.
+**Tunda penerapan ke sekolah.** Paket persiapan tersedia. Dua belas skenario pada lembar Lapangan T11 masih berstatus Belum diuji saat diperiksa. Status ini berarti bukti lapangan belum tersedia. Spreadsheet Google terpisah dengan data fiktif sudah disiapkan. Lihat [uji awal T11](../uji32/README.md). Eksekusi Apps Script masih perlu dikonfirmasi.
 
 ## Paket untuk pengelola
 

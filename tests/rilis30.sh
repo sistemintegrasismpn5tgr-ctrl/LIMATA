@@ -9,7 +9,7 @@ if [ "$sebelum" != "$(git hash-object index.html)" ]; then
   echo 'index.html belum sinkron dengan src. Periksa hasil build.' >&2
   exit 1
 fi
-for tes in akun31 regression peran evaluasi pulang paket9; do
+for tes in uji32 akun31 regression peran evaluasi pulang paket9; do
   node "tests/$tes.cjs"
 done
 node tests/integrasi.cjs --ukur
