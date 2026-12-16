@@ -1,5 +1,5 @@
 // Data sintetis untuk spreadsheet simulasi, tanpa PIN atau referensi sekolah.
-const {ctx}=require('../tests/emulator.cjs');
+function dataUji32(kolom_,keBaris_){
 const tp='2026/2027',sem='Ganjil',hari=['Senin','Selasa','Rabu','Kamis','Jumat'];
 const rombel=Array.from({length:30},(_,i)=>({id:'r'+i,nama:(7+Math.floor(i/10))+String.fromCharCode(65+i%10),tp,waliId:'g'+i}));
 const siswa=rombel.flatMap((k,i)=>Array.from({length:32},(_,j)=>({id:k.id+'-'+j,nama:'Simulasi '+k.nama+' '+String(j+1).padStart(2,'0'),kelas:k.nama,status:'Aktif'})));
@@ -21,5 +21,9 @@ rombel.forEach((r,i)=>hari.forEach((h,k)=>pola[k].forEach((m,j)=>{
 const config=[{id:'tp',value:tp},{id:'sem',value:sem},{id:'sekolah',value:'SIMULASI T11 • DATA FIKTIF'}];
 const tt=[{id:'tt32',tp,sem,guruId:'g32',kategori:'Piket Harian',jenis:'Piket Hari Senin'}];
 const data={config,users,rombel,mapel,siswa,anggota,tugas:[...beban.values()],tt,jadwal};
-module.exports=Object.fromEntries(Object.entries(data).map(([t,list])=>[t,[ctx.kolom_(t),...list.map(o=>ctx.keBaris_(t,o))]]));
+return Object.fromEntries(Object.entries(data).map(([t,list])=>[t,[kolom_(t),...list.map(o=>keBaris_(t,o))]]));
+}
+const {ctx}=require('../tests/emulator.cjs');
+module.exports=dataUji32(ctx.kolom_,ctx.keBaris_);
+Object.defineProperty(module.exports,'buatAcuan',{value:dataUji32});
 if(require.main===module)console.log(JSON.stringify(module.exports));

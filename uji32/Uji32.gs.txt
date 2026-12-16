@@ -1,6 +1,6 @@
 /** @OnlyCurrentDoc */
 function jalankanUji32(){
-// Hanya untuk spreadsheet LIMATA-UJI-32 yang sudah disiapkan. Jangan lakukan deployment.
+// Revisi 32.1 • Pemeriksaan per sel. Hanya untuk spreadsheet LIMATA-UJI-32 yang sudah disiapkan. Jangan lakukan deployment.
 const JEJAK = ['inputOleh', 'inputPada', 'ubahOleh', 'ubahPada'];
 const TABLES = {
   /* Tata Usaha: kepegawaian, administrasi kesiswaan TU, Dapodik, persuratan, template (data induk tetap users/profil/siswa) */
@@ -2362,7 +2362,30 @@ function jpSah_(h,j){
 }
 // END KALENDER RI
 
-const acuan32={"config":[4,2,"5bc7cc064c2430e8f5a3c6aece2d3d4867bdbd2370f36cd13d7c7f1cc1c76741"],"users":[68,13,"3174320fd0d09ea2be432172fbcd196765a8365de562b937c7082e7335e4571d"],"rombel":[31,9,"e838df27bc6afc9306fb6ebdb388ca0c3cd3bc2b3ecdb65e476a46a5d06eabae"],"mapel":[12,12,"6829dc9477fcfd78a8d888ec53e9586279d9ca6390038875dab2f5fd9219a5b5"],"siswa":[961,19,"960d4ba393b3ea6522fe41cc636fa1fe97b755530b7da3ce66739fbd9f5b86aa"],"anggota":[961,9,"83c42416c646a289d324b7c59286ac68886d4beaa55380f4c003a2c3fb5beeb6"],"tugas":[331,12,"3443bc36cd796575b6cb4175b811fe252834ddf25f388c77df8494f4963eb51f"],"tt":[2,17,"cb8e7bb1cf740124b4b7e5c76531d78063e2cc55532c3a03b7a05b72ce6bac2a"],"jadwal":[1231,13,"4e357f20aa73d1d375595c4eca6f377b4021b7e3ae3f07fe300066c21cbfe02f"]};
+const acuan32=(function dataUji32(kolom_,keBaris_){
+const tp='2026/2027',sem='Ganjil',hari=['Senin','Selasa','Rabu','Kamis','Jumat'];
+const rombel=Array.from({length:30},(_,i)=>({id:'r'+i,nama:(7+Math.floor(i/10))+String.fromCharCode(65+i%10),tp,waliId:'g'+i}));
+const siswa=rombel.flatMap((k,i)=>Array.from({length:32},(_,j)=>({id:k.id+'-'+j,nama:'Simulasi '+k.nama+' '+String(j+1).padStart(2,'0'),kelas:k.nama,status:'Aktif'})));
+const anggota=siswa.map((s,i)=>({id:'a'+i,siswaId:s.id,rombelId:rombel[Math.floor(i/32)].id,tp}));
+const mapel=['Bahasa Indonesia','Matematika','Ilmu Pengetahuan Alam','Ilmu Pengetahuan Sosial','Bahasa Inggris','Pendidikan Pancasila','PJOK','Seni','Informatika','Pendidikan Agama','Bimbingan dan Konseling'].map((nama,i)=>({id:'m'+i,nama,kode:['B.Ind','MTK','IPA','IPS','B.Ing','PP','PJOK','Seni','TIK','Agama','BK'][i]}));
+const users=Array.from({length:67},(_,i)=>{
+ const peran=i<30?'Guru, Wali Kelas':i<60?'Guru':['Admin Sistem','Kurikulum','Kesiswaan','BK','TU','Sarpras','Kepala Sekolah'][i-60];
+ return {id:'g'+i,nama:'Uji '+(i<60?'Guru '+(i+1):peran),jenis:i<60?'Guru':'Tendik',peran,aktif:'1'};
+});
+const jadwal=[],beban=new Map();
+const pola=[[0,0,1,1,2,2,3,3,10],[6,6,6,4,4,5,5,0,0],[9,9,9,1,1,2,2,8,8],[3,3,0,0,4,4,1,1,5],[7,7,7,2,2]];
+rombel.forEach((r,i)=>hari.forEach((h,k)=>pola[k].forEach((m,j)=>{
+ const mapelId='m'+m,guruId='g'+((i+3*m)%30+(m%2)*30),rombelId=r.id;
+ const id=[r.id,mapelId].join('-');
+ if(!beban.has(id))beban.set(id,{id,tp,sem,guruId,mapelId,rombelId,jp:0});
+ beban.get(id).jp++;
+ jadwal.push({id:[r.id,k,j+1].join('-'),tp,sem,hari:h,jam:j+1,rombelId,guruId,mapelId});
+})));
+const config=[{id:'tp',value:tp},{id:'sem',value:sem},{id:'sekolah',value:'SIMULASI T11 • DATA FIKTIF'}];
+const tt=[{id:'tt32',tp,sem,guruId:'g32',kategori:'Piket Harian',jenis:'Piket Hari Senin'}];
+const data={config,users,rombel,mapel,siswa,anggota,tugas:[...beban.values()],tt,jadwal};
+return Object.fromEntries(Object.entries(data).map(([t,list])=>[t,[kolom_(t),...list.map(o=>keBaris_(t,o))]]));
+})(kolom_,keBaris_);
 // Pemeriksaan target mendahului semua perubahan.
 const target32=SpreadsheetApp.getActiveSpreadsheet(),status32=target32&&target32.getSheetByName('Mulai');
 const cek32=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -2370,10 +2393,17 @@ cek32(!SHEET_ID&&target32&&target32.getName()==='LIMATA-UJI-32 • Simulasi T11 
  status32&&status32.getRange(1,1).getDisplayValues()[0][0]==='LIMATA-UJI-32'&&
  target32.getSheets().length===Object.keys(acuan32).length+1&&
  Object.keys(PropertiesService.getScriptProperties().getProperties()).length===0,'Gunakan hanya berkas simulasi baru dan proyek terikat baru.');
-for(const [t,[n,m,digest]] of Object.entries(acuan32)){
- const tab=target32.getSheetByName(t);
- cek32(tab&&tab.getLastRow()===n&&tab.getLastColumn()===m&&
- hash_(t,JSON.stringify(tab.getRange(1,1,n,m).getDisplayValues()))===digest,'Data simulasi berbeda pada '+t);
+for(const [t,acuan] of Object.entries(acuan32)){
+ const tab=target32.getSheetByName(t),n=acuan.length,m=acuan[0].length;
+ cek32(tab,'Tab tidak ditemukan: '+t);
+ const tinggi=tab.getLastRow(),lebar=tab.getLastColumn();
+ cek32(tinggi===n&&lebar===m,'Ukuran '+t+' terbaca '+tinggi+' × '+lebar+', seharusnya '+n+' × '+m);
+ const area=tab.getRange(1,1,n,m),aktual=area.getDisplayValues(),rumus=area.getFormulas();
+ for(let i=0;i<n;i++)for(let j=0;j<m;j++){
+   if(rumus[i][j] || aktual[i][j]!==acuan[i][j]){
+     throw Error('Data simulasi berbeda pada '+t+'!'+String.fromCharCode(65+j)+(i+1)+(rumus[i][j]?' (ada rumus)':''));
+   }
+ }
 }
 const lock32=LockService.getScriptLock();
 lock32.waitLock(10000);

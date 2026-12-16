@@ -8,6 +8,15 @@ const awal=ss.insertSheet('Mulai');
 awal.getRange(1,1).setValues([['LIMATA-UJI-32']]);
 awal.getRange(8,2).setValues([['Belum dijalankan']]);
 for(const [key,rows] of Object.entries(data))ss.insertSheet(key).getRange(1,1,rows.length,rows[0].length).setValues(rows);
+let rumusUji=false;
+for(const sheet of ss.getSheets()){
+ const range=sheet.getRange;
+ sheet.getRange=(...args)=>{
+   const area=range(...args);
+   area.getFormulas=()=>area.getDisplayValues().map((row,i)=>row.map((_,j)=>rumusUji&&sheet.getName()==='config'&&i===3&&j===1?'=A1':''));
+   return area;
+ };
+}
 const jadwal=data.jadwal.slice(1);
 assert.equal(jadwal.length,1230);
 for(const idx of [5,6])assert.equal(new Set(jadwal.map(x=>[x[3],x[4],x[idx]].join('|'))).size,1230);
@@ -19,6 +28,18 @@ vm.runInContext(src,ctx);
 ss.getName=()=> 'Data asli';
 assert.throws(()=>ctx.jalankanUji32(),/berkas simulasi/);
 ss.getName=()=> 'LIMATA-UJI-32 • Simulasi T11 • Data fiktif';
+const cfg=ss.getSheetByName('config').d;
+const isi=cfg[3][1];
+cfg[3][1]=isi.replace('•','-');
+assert.throws(()=>ctx.jalankanUji32(),/config!B4/);
+cfg[3][1]=isi;
+rumusUji=true;
+assert.throws(()=>ctx.jalankanUji32(),/config!B4 .*rumus/);
+rumusUji=false;
+cfg.push(['tambahan']);
+assert.throws(()=>ctx.jalankanUji32(),/Ukuran config terbaca 5 × 2/);
+cfg.pop();
+assert.equal(awal.d[7][1],'Belum dijalankan');
 const kelas=ss.getSheetByName('rombel').d[1];
 kelas[1]='Salah';
 assert.throws(()=>ctx.jalankanUji32(),/berbeda pada rombel/);
