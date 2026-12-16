@@ -81,7 +81,14 @@ const menuAtur = () => { try { return JSON.parse(cfg('menuAtur') || '{}') || {};
 const rMenu = m => { const o = (menuAtur().peran || {})[m.k]; return Array.isArray(o) && o.length && !m.kunci ? o : m.r; };
 const UJI_MENU = ['piket', 'kesiswaan', 'lapwali', 'lw-tindak', 'bk', 'bk-terusan'];
 const ujiCoba = () => !!(menuAtur().uji || {}).aktif;
-const lihatMenu = m => { const A = menuAtur(); if ((A.sembunyi || []).includes(m.k) && !isAdmin()) return false; if (ujiCoba() && !isAdmin() && !has('Kepala Sekolah', 'Kurikulum') && !((A.uji || {}).menu || UJI_MENU).includes(m.k)) return false; const r = rMenu(m); return m.kunci ? has(...r) : isAdmin() || has(...r); };
+function sesuaiTugasTU(k) {
+  if(!has('TU') || has('Kepala Sekolah') || isAdmin()) return true;
+  const bidang={pegawai:'kepegawaian',kepeg:'kepegawaian',gaji:'kepegawaian','tu-siswa':'kesiswaan','dapodik-op':'dapodik',persuratan:'persuratan','surat-tu':'persuratan','surat-humas':'persuratan',lapwali:'kesiswaan'}[k];
+  if(!bidang || bisaSub(bidang))return true;
+  return (k==='gaji'&&has('Bendahara')) || (k==='surat-humas'&&has('Humas')) ||
+    (k==='lapwali'&&has('Wali Kelas','Kurikulum','BK','Kesiswaan'));
+}
+const lihatMenu = m => { if(!sesuaiTugasTU(m.k))return false; const A = menuAtur(); if ((A.sembunyi || []).includes(m.k) && !isAdmin()) return false; if (ujiCoba() && !isAdmin() && !has('Kepala Sekolah', 'Kurikulum') && !((A.uji || {}).menu || UJI_MENU).includes(m.k)) return false; if(m.k==='b-bos' && has('TU') && (bisaSub('bos') || bisaSub('bop')))return true; const r = rMenu(m); return m.kunci ? has(...r) : isAdmin() || has(...r); };
 const judulMenu = m => (menuAtur().label || {})[m.k] || m.t;
 function menuTampil() { const U = menuAtur().urut || {}, out = []; let blok = []; const flush = () => { blok.map((m, i) => [m, U[m.k] ?? i]).sort((a, b) => a[1] - b[1]).forEach(x => out.push(x[0])); blok = []; };
   MENU.forEach(m => { if (m.sep) { flush(); out.push(m); } else blok.push(m); }); flush(); return out; }
@@ -278,6 +285,28 @@ VIEWS.beranda = el => {
   if (wali) berandaWali($('#wkIsi')); else berandaUmum($('#wkIsi'));
 };
 function berandaUmum(el) {
+  el.innerHTML='<div id="aksi34" class="sheet"></div><div id="isi34"></div>';
+  const prioritas={
+    'Admin Sistem':['pegawai','setuju','log'], 'Kepala Sekolah':['kepsek','setuju','lapwali'],
+    Kurikulum:['jadwal','tugas','tt'], Guru:['jurnal','nilai','jadwal'], 'Wali Kelas':['lapwali'],
+    BK:['bk','bk-terusan'], Kesiswaan:['kesiswaan','piket','ekskul'], Sarpras:['sarpras','lw-tindak'],
+    Humas:['humas-center','surat-humas','kaslap'], OSIS:['ekskul','kesiswaan'],
+    Perpustakaan:['sarpras'], 'Lab IPA':['sarpras'], 'Lab Komputer':['sarpras'],
+    Bendahara:['b-bos','gaji'], 'Petugas Kas':['kas','kaslap'], 'Pemeriksa Kas':['kaslap','kas'],
+    TU:['tu-dash','surat-tu','kepeg','tu-siswa','dapodik-op','persuratan','b-bos']
+  };
+  const keys=peranAktif().flatMap(r=>prioritas[r]||[]);
+  if(has('Guru') && petugasPiket(hariDari(todayISO())).includes(S.id))keys.unshift('piket');
+  const links=uniq(keys).filter(k=>boleh(k)&&VIEWS[k]);
+  const bidang=has('TU')?SUB_TU.filter(([k])=>subTU().includes(k)).map(x=>x[1]):[];
+  const tunggu=has('Kepala Sekolah','Admin Sistem')?live('pengajuan').filter(a=>a.status==='Menunggu').length:0;
+  $('#aksi34').innerHTML=`<strong>${esc(peranAktif().join(' · '))}</strong>
+    ${bidang.length?'<p class="mut small">'+esc(bidang.join(' · '))+'</p>':''}
+    <div class="btns" style="margin-top:10px">${links.map(k=>`<a class="btn sm" href="#${k}">${esc(judulMenu(MENU.find(m=>m.k===k)))}${k==='setuju' && tunggu?' ('+tunggu+')':''}</a>`).join('')}</div>`;
+  $('#aksi34').hidden=!links.length;
+  isiBeranda34($('#isi34'));
+}
+function isiBeranda34(el) {
   if(has('Kurikulum') && boleh('jurnal') && 'konfirmasiJP' in S.d){
     el.innerHTML='<div id="jpDash"></div><div id="jpMine"></div><div class="sheet" id="jpNotice"></div>';
     jpDashboard($('#jpDash'));
@@ -289,7 +318,7 @@ function berandaUmum(el) {
   const peg = (S.d.users || []).filter(u => u.aktif !== '0'), akun = peg.filter(u => peranOf(u).length);
   const rb = live('rombel').filter(r => r.tp === tpAktif());
   const tunggu = live('pengajuan').filter(q => q.status === 'Menunggu');
-  const tiles = MENU.filter(m => m.k && m.k.startsWith('b-') && (isAdmin() || has(...m.r))).map(m => { const b = BIDANG[m.k]; return `<a class="card tile ${b.c}" href="#${m.k}"><small>${esc(b.tahap)}</small><b style="font-size:1.25rem">${esc(m.t)}</b><span class="small">${esc(b.ringkas)}</span></a>`; }).join('');
+  const tiles = MENU.filter(m => m.k && m.k.startsWith('b-') && boleh(m.k)).map(m => { const b = BIDANG[m.k]; return `<a class="card tile ${b.c}" href="#${m.k}"><small>${esc(b.tahap)}</small><b style="font-size:1.25rem">${esc(m.t)}</b><span class="small">${esc(b.ringkas)}</span></a>`; }).join('');
   el.innerHTML = `<div class="sheet"><span class="pill">Data induk · TP ${esc(tpAktif())}</span>
    <div class="cards" style="margin-bottom:12px"><a class="card tile c-lilac" href="#siswa"><small>Siswa aktif</small><b>${sa.length.toLocaleString('id-ID')}</b><small>${live('siswa').length - sa.length} mutasi/lulus/keluar</small></a>
    <a class="card tile c-blue" href="#rombel"><small>Rombel ${esc(tpAktif())}</small><b>${rb.length}</b><small>${belum ? belum + ' siswa belum punya rombel' : 'semua siswa sudah ditempatkan'}</small></a>
@@ -301,6 +330,9 @@ function berandaUmum(el) {
    ${!live('siswa').length && can('siswa') ? '<div class="note">Mulai dengan mengimpor data siswa dari Excel di menu <a href="#siswa">Siswa</a>.</div>' : ''}
    ${!peg.length && isAdmin() ? '<div class="note">Mulai dengan menambahkan pegawai dan memberi peran di menu <a href="#pegawai">Pegawai & Akun</a>.</div>' : ''}</div>
    ${tiles ? `<div class="sheet"><span class="pill">Bidang Anda</span><div class="cards">${tiles}</div><p class="small mut" style="margin-top:12px">Semua bidang memakai data induk yang sama: siswa, pegawai, rombel, dan mapel cukup diisi sekali.</p></div>` : ''}`;
+  el.querySelectorAll('a.tile').forEach(a=>{
+    if(!boleh(a.hash.slice(1)))a.remove();
+  });
   if(has('Guru','Wali Kelas') && boleh('jurnal') && 'konfirmasiJP' in S.d){
     const box=document.createElement('div');el.prepend(box);jpGuru(box);
   }

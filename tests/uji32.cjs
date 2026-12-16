@@ -1,3 +1,4 @@
+process.env.LIMATA_ARSIP32='1';
 const {ctx}=require('./emulator.cjs'),vm=require('vm'),assert=require('node:assert/strict');
 const data=require('../uji32/data.cjs'),src=require('../uji32/buat.cjs');
 assert.equal(src,require('fs').readFileSync(__dirname+'/../uji32/Uji32.gs.txt','utf8'));

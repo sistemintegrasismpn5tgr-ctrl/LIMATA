@@ -13,7 +13,7 @@ const sp = call(Object.assign({ action: 'simpanPegawai', pegawai: peg }, ADMIN))
 const pin = Object.fromEntries(sp.pin.map(x => [x.nama, x]));
 function aktivasi(x){
   const baru=x.pin==='825391'?'614937':'825391';
-  assert.ok(call({action:'gantiPin',user:x.id,pin:x.pin,baru}).ok,x.nama);
+  assert.ok(call({action:'gantiPin',user:x.id,pin:x.pin,kode:x.kode,baru}).ok,x.nama);
   x.pin=baru;
 }
 aktivasi(pin['UJI KS KEDUA']);
@@ -21,6 +21,7 @@ const pengajuan = call(Object.assign({ action: 'getAll', tabel: ['pengajuan'] },
 pengajuan.forEach(q => { const r = call({ action: 'putusPengajuan', id: q.id, setuju: true, user: 'UJI KS KEDUA', pin: pin['UJI KS KEDUA'].pin }); assert.ok(r.ok, r.error); });
 sp.pin.filter(x=>x.nama!=='UJI KS KEDUA').forEach(aktivasi);
 const akun = r => r === 'Admin Sistem' ? ADMIN : { user: 'UJI ' + r.toUpperCase(), pin: pin['UJI ' + r.toUpperCase()].pin };
+ctx.upsert_('config',[{id:'subTU',value:JSON.stringify({koordinator:pin['UJI TU'].id,tugas:{}})}],'uji');
 /* data rahasia contoh langsung ke sheet (melewati validasi) */
 const idOf = r => pin['UJI ' + r.toUpperCase()].id;
 ctx.upsert_('gaji', [{ id: 'g1', periode: '2026-11', jenis: 'gaji', pegawaiId: idOf('Guru'), data: '{}', status: 'Draf' }], 'uji');

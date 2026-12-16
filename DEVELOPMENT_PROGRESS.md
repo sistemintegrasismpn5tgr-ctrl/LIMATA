@@ -2,6 +2,10 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Tahap 33–36 · Selesai diuji lokal
+
+Cabang tahap-33-36. [Laporan, bukti uji dan tindak lanjut](docs/hasil33-36.md). Belum diterapkan di produksi. Berikutnya tahap 37 dan uji salinan Google, perangkat fisik serta printer. Jangan menganggap keputusan fiktif sebagai persetujuan asli.
+
 ## Menu akun di kanan atas · pratinjau T11
 
 Nama dan peran aktif tampil di samping inisial. Buka menu akun untuk Keluar atau Ganti peran bagi akun rangkap. Semua peran saya mengembalikan gabungan tugas. Pratinjau admin tetap terpisah dari peran pemilik akun. Pengujian perangkat fisik dan pembaruan gambar panduan masih terbuka.

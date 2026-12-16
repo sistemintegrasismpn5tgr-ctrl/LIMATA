@@ -29,7 +29,10 @@ for(const id of [user,nip,nip.replace(/ /g,''),'Fiktif 0']){
   const r=login(id); assert.ok(r.wajib&&!r.ok&&!r.data);
 }
 assert.equal(login(user,pin,'upsert').wajib,true);
-const change=baru=>call({action:'gantiPin',user,pin,baru});
+const change=(baru,kode=pins[0].kode)=>call({action:'gantiPin',user,pin,baru,kode});
+assert.equal(new Set(pins.map(x=>x.kode)).size,55);
+assert.equal(change('572831','').ok,false);
+assert.equal(change('572831',pins[1].kode).ok,false);
 for(const bad of [pin,'123456','1234567'])assert.equal(change(bad).ok,false);
 const baru=pin==='572831'?'381649':'572831';
 assert.ok(change(baru).ok);
@@ -47,7 +50,7 @@ seed('siswa',[{id:'s1',nama:'Uji OSIS',nis:'0021',kelas:'7A'}]);
 const buat=()=>run({action:'akunOsis',op:'buat',siswaId:'s1'});
 const os=buat();
 assert.equal(os.pin,'123456');
-const siswa=(pin,action='getAll',baru)=>call({user:'osis:0021',pin,action,baru});
+const siswa=(pin,action='getAll',baru)=>call({user:'osis:0021',pin,action,baru,kode:os.kode});
 assert.ok(siswa(os.pin).wajib);
 assert.ok(siswa(os.pin,'upsert').wajib);
 assert.equal(siswa(os.pin,'gantiPin','123456').ok,false);
@@ -59,3 +62,11 @@ const ulang=run({action:'akunOsis',op:'reset',id:os.row.id});
 assert.ok(ulang.ok && ulang.pin!==os.pin && siswa(ulang.pin).wajib);
 assert.equal(siswa(baru).ok,false);
 console.log('Aktivasi OSIS, perubahan PIN dan reset lulus.');
+// Validasi identitas di tahap aktivasi memiliki penghitung terpisah dari login biasa.
+const pemilik=pins[1];
+for(let i=0;i<5;i++){
+  assert.ok(login(pemilik.id,pemilik.pin).wajib);
+  assert.equal(call({action:'gantiPin',user:pemilik.id,pin:pemilik.pin,kode:pins[2].kode,baru}).ok,false);
+}
+assert.match(call({action:'gantiPin',user:pemilik.id,pin:pemilik.pin,kode:pemilik.kode,baru}).error,/15 menit/);
+console.log('Pembatasan percobaan aktivasi lintas sesi lulus.');

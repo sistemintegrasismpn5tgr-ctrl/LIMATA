@@ -67,7 +67,12 @@ try:
                 expect(q('#app')).to_be_visible()
                 if i!=10:
                     snap('d'+str(i))
-                    assert name in q('#who').inner_text()
+                    expect(q('#akunNama')).to_contain_text(name)
+                    p.click('#akunToggle')
+                    expect(q('#who')).to_contain_text(name)
+                    p.keyboard.press('Escape')
+                    if i!=6:expect(q('#aksi34 a[href="#'+key+'"]')).to_be_visible()
+                    else:expect(q('#waliOpen')).to_be_visible()
                 else:expect(q('#nav a')).to_have_count(1)
                 expect(q('#nav a[data-k="'+key+'"]').first).to_be_attached()
                 p.evaluate('k=>location.hash=k',key)

@@ -96,6 +96,8 @@ tables.suratHumas=[];const sh={id:'sh1',jenis:'Undangan',tanggal:'2026-12-08',pi
 assert.equal(ctx.validasiSuratHumas_(sh,role('h','Humas')).pembuatId,'h');
 assert.throws(()=>ctx.validasiSuratHumas_({...sh,status:'Disetujui'},role('h','Humas')));
 tables.suratHumas=[{...sh,pembuatId:'h',pembuat:'h',status:'Diajukan'}];
+assert.throws(()=>ctx.validasiSuratHumas_({...sh,status:'Diperiksa TU'},role('tu','TU')));
+tables.config=[{id:'subTU',value:JSON.stringify({tugas:{tu:['persuratan']}})}];
 assert.equal(ctx.validasiSuratHumas_({...sh,status:'Diperiksa TU'},role('tu','TU')).status,'Diperiksa TU');
 assert.throws(()=>ctx.validasiSuratHumas_({...sh,status:'Disetujui'},role('ks','Kepala Sekolah')));
 tables.suratHumas[0].status='Diperiksa TU';assert.equal(ctx.validasiSuratHumas_({...sh,status:'Disetujui'},role('ks','Kepala Sekolah')).status,'Disetujui');
@@ -138,7 +140,8 @@ assert.equal(hc.humasLaporanRows([{jenis:'Program kerja',tanggal:'2026-12-08'},{
 ctx.waktu_=()=>'2026-12-09 08:00';
 tables.config=[];tables.gaji=[];tables.pegRiwayat=[];
 const tu=(id,p)=>({id,peran:p,nama:id});
-assert.deepEqual(ctx.subTU_(tu('t1',['TU'])).length,6);
+assert.equal(ctx.subTU_(tu('t1',['TU'])).length,0);
+assert.equal(ctx.bolehGaji_(tu('t1',['TU'])),false);
 tables.config=[{id:'subTU',value:JSON.stringify({koordinator:'k1',tugas:{t1:['persuratan']}})}];
 assert.equal(JSON.stringify(ctx.subTU_(tu('t1',['TU']))),'["persuratan"]');
 assert.equal(ctx.subTU_(tu('k1',['TU'])).length,6);

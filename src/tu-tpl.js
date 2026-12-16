@@ -1,17 +1,17 @@
 /* ===== TATA USAHA · dasar: subbidang, template dokumen, persuratan terpusat ===== */
 const SUB_TU = [['kepegawaian', 'Kepegawaian'], ['kesiswaan', 'Administrasi Kesiswaan TU'], ['dapodik', 'Operator Dapodik'], ['bos', 'Operator BOS'], ['bop', 'Operator BOP'], ['persuratan', 'Persuratan & Pengarsipan']];
 function cfgObj(id) { try { return JSON.parse(cfg(id) || '{}') || {}; } catch (e) { return {}; } }
-/* cermin subTU_ di server: Kepala Sekolah & Koordinator TU semua; TU tanpa penugasan semua (kompatibel); Admin hanya Dapodik */
+/* cermin subTU_ di server: Kepala Sekolah & Koordinator TU semua; staf TU hanya bidang yang ditugaskan; Admin hanya Dapodik */
 function subTU() {
   const all = SUB_TU.map(x => x[0]);
   if (has('Kepala Sekolah')) return all;
   if (!has('TU')) return isAdmin() ? ['dapodik'] : [];
   const c = cfgObj('subTU'), m = c.tugas || {};
-  if (c.koordinator === S.id || !Object.keys(m).length) return all;
+  if (S.id && c.koordinator === S.id) return all;
   return (m[S.id] || []).filter(x => all.includes(x));
 }
 const bisaSub = k => !S.as && subTU().includes(k);
-const isKoordTU = () => has('Kepala Sekolah') || isAdmin() || (has('TU') && (cfgObj('subTU').koordinator === S.id || !Object.keys(cfgObj('subTU').tugas || {}).length));
+const isKoordTU = () => has('Kepala Sekolah') || isAdmin() || (has('TU') && cfgObj('subTU').koordinator === S.id);
 const pegSemua = () => { const D = dukData(); return [...D.pend, ...D.tend, ...(D.luar || [])]; };
 const pegById = id => pegSemua().find(g => g.id === id) || (S.d.users || []).find(u => u.id === id) || null;
 const hariIniISO = () => todayISO();

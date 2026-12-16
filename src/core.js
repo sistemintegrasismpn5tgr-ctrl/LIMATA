@@ -48,9 +48,36 @@ async function api(action, body = {}, signal) {
 /* ===== Antrean simpan otomatis (aman saat sinyal hilang) ===== */
 let Q = {}, flushing = false, flushT = null;
 const qKey = () => 'queue_' + (S.id || 'x');
+const nilai35=r=>!r||r.hapus==='1'?'':JSON.stringify([r.status||'',r.jam||'',r.ket||'']);
+function bentrok35(id,terbaru){
+  const lokal=Q.presensi[id];
+  if(!lokal)return;
+  $('#beda35')?.remove();
+  const b=document.createElement('div');b.id='beda35';b.className='note warn';b.setAttribute('role','alert');
+  const status=r=>nilai35(r)?[stNama(r.status),r.jam,r.ket].filter(Boolean).join(' · '):'Tanpa catatan';
+  b.innerHTML=`<b>Presensi berubah · ${esc(sNama(lokal.siswaId))} · ${esc(lokal.tanggal)}</b>
+    <p>Di server · ${esc(status(terbaru))}</p><p>Di perangkat ini · ${esc(status(lokal))}</p>
+    <div class="btns"><button class="btn" id="ikut35">Pakai data server</button><button class="btn" id="tetap35">Kirim catatan saya</button></div>`;
+  $('#view').before(b);
+  function pilih(kirim){
+    b.remove();
+    if(Q.presensi[id]!==lokal){scheduleFlush(100);return;}
+    if(kirim)lokal.dasar35=nilai35(terbaru);
+    else {
+      delete Q.presensi[id];
+      S.d.presensi=S.d.presensi.filter(x=>x.id!==id);
+      if(terbaru)S.d.presensi.push(terbaru);
+      UNDO.length=0;updUndo();render();
+    }
+    LS.set(qKey(),Q);setSync();scheduleFlush(100);
+  }
+  $('#ikut35').onclick=()=>pilih(false);$('#tetap35').onclick=()=>pilih(true);
+  setSync('err');$('#sync').textContent='Periksa konflik presensi';
+}
 function upsertLocal(t, rows, { undoLabel } = {}) {
   if (S.as) { toast('Mode pratinjau: perubahan tidak disimpan.'); return; }
   const list = S.d[t] = S.d[t] || [], prev = [];
+  if(t==='presensi')rows=rows.map(r=>({...r,dasar35:Q[t]?.[r.id]?.dasar35 ?? nilai35(list.find(x=>x.id===r.id))}));
   rows.forEach(r => { const i = list.findIndex(x => x.id === r.id); if (i >= 0) { prev.push(JSON.parse(JSON.stringify(list[i]))); list[i] = r; } else { prev.push({ id: r.id, __new: true }); list.push(r); } });
   if (undoLabel) pushUndo(undoLabel, () => { const back = prev.map(p => p.__new ? Object.assign({}, rows.find(r => r.id === p.id), { hapus: '1' }) : p); upsertLocal(t, back); });
   Q[t] = Q[t] || {}; rows.forEach(r => Q[t][r.id] = r); if (!LS.set(qKey(), Q)) toast('Antrean tidak dapat disimpan di perangkat. Jangan tutup halaman sebelum sinkronisasi.'); setSync(); scheduleFlush(600);
@@ -64,12 +91,13 @@ async function flush() {
     for (const t of ts) {
       const batch = Object.values(Q[t]).slice(0, 300);
       const r = await api('upsert', { table: t, rows: batch });
+      if(t==='presensi'&&r.bentrok){bentrok35(r.bentrok,r.terbaru);return;}
       if (!r.ok) { toast('Belum tersimpan: ' + r.error); throw Error(r.error || 'Server menolak perubahan'); }
       if (r.n !== batch.length) throw Error('Konfirmasi jumlah baris tidak cocok');
-      batch.forEach(b => { if (Q[t][b.id] === b) delete Q[t][b.id]; });
+      batch.forEach(b => { if (Q[t][b.id] === b) delete Q[t][b.id]; else if(t==='presensi'&&Q[t][b.id])Q[t][b.id].dasar35=nilai35(b); });
       LS.set(qKey(), Q);
     }
-    setSync(); if (pending()) scheduleFlush(300);
+    $('#beda35')?.remove();setSync(); if (pending()) scheduleFlush(300);
   } catch (e) { setSync('err'); scheduleFlush(8000); }
   finally { flushing = false; }
 }
@@ -147,7 +175,7 @@ function selesaiMasuk(osis){
 function gantiPertama(user,pin){
   S.pin=''; $('#iPin').value=''; $('#loginMsg').textContent='';
   dialog(`<h2>Buat PIN pribadi</h2><p>Ganti PIN awal sebelum membuka LIMATA. Pilih 6 angka baru yang tidak berurutan atau berulang.</p>
-    <form id="awalForm"><label class="f">PIN baru<input id="baru31" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" required></label>
+    <form id="awalForm">${pin==='123456'?'<label class="f">Kode aktivasi dari kartu pribadi<input id="kode33" autocomplete="one-time-code" maxlength="12" pattern="[a-fA-F0-9]{12}" required></label>':''}<label class="f">PIN baru<input id="baru31" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" required></label>
     <label class="f">Ulangi PIN baru<input id="ulang31" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" required></label>
     <p role="alert" id="pesan31"></p><div class="btns"><button type="button" class="btn" id="batal31">Batal</button><button class="btn pri">Simpan dan masuk</button></div></form>`,close=>{
     const tutup=()=>{close();$('#dlgBody').replaceChildren();};
@@ -158,7 +186,7 @@ function gantiPertama(user,pin){
       if(baru!==$('#ulang31').value){pesan.textContent='Ulangan PIN berbeda.';return;}
       btn.disabled=true;
       try{
-        const r=await api('gantiPin',{user,pin,baru});
+        const r=await api('gantiPin',{user,pin,baru,kode:$('#kode33')?.value.trim()});
         if(!r.ok){pesan.textContent=r.error;return;}
         tutup();
         $('#loginMsg').textContent='PIN sudah diganti. Jika perlu, masuk lagi dengan PIN baru.';

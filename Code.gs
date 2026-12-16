@@ -206,6 +206,14 @@ function handle_(p) {
       }
       gagalMasuk_(kunci,true);
       if(u.wajib && p.action!=='gantiPin')return {wajib:true};
+      if (u.wajib && String(p.pin)===pinAwal_()) {
+        const key='aktivasi_'+u.id;
+        if(terkunci_(key))return {error:'Aktivasi terkunci selama 15 menit.'};
+        if(!cocokAktivasi_(u,p)){
+          gagalMasuk_(key);
+          return {error:'Kode aktivasi tidak sesuai. Periksa kartu pribadi atau minta reset dari admin.'};
+        }
+      }
       return {user:u};
     });
     if(auth.wajib)return out_({ok:false,wajib:true,error:'Ganti PIN awal sebelum melanjutkan'});
@@ -219,7 +227,7 @@ function handle_(p) {
       if (p.action !== 'gantiPin' && (p.action !== 'upsert' || p.table !== 'tatib')) throw new Error('Akun pengurus OSIS hanya untuk mencatat atribut & keterlambatan');
     }
     switch (p.action) {
-      case 'akunOsis': { const r = kelolaAkunOsis_(p, siapa); catat_(siapa.nama, 'akun pengurus OSIS ' + p.op, r.row.id); return out_({ ok: true, row: r.row, pin: r.pin }); }
+      case 'akunOsis': { const r = kelolaAkunOsis_(p, siapa); catat_(siapa.nama, 'akun pengurus OSIS ' + p.op, r.row.id); return out_({ ok: true, row: r.row, pin: r.pin, kode:r.kode }); }
       case 'simpanPublikasiHumas': {
         const row=withLock_(function(){const o=validasiPublikasiHumas_(p.row,siapa);upsert_('publikasiHumas',[o],siapa.nama);return o;});
         catat_(siapa.nama,'publikasi Humas',row.id+' '+row.status);return out_({ok:true,row:row});
@@ -245,7 +253,7 @@ function handle_(p) {
         return out_({ ok: true, surat: row });
       }
       case 'simpanSuratTU': {
-        if (!admin && !punya('TU')) throw new Error('Hanya TU atau Admin Sistem');
+        if (!admin && !(punya('TU') && subTU_(siapa).includes('persuratan'))) throw new Error('Hanya TU persuratan atau Admin Sistem');
         const row = validSuratTU_(p.surat);
         withLock_(function () {
           const lama = baca_('suratTU');
@@ -271,12 +279,30 @@ function handle_(p) {
         if (!Array.isArray(rows) || !rows.length || rows.some(function(r){return !r || typeof r.id !== 'string' || !r.id.trim() || r.id.length > 250;})) throw new Error('Baris atau ID tidak valid');
         if (t==='jadwal' && rows.some(r=>r.hapus!=='1'&&!jpSah_(r.hari,r.jam))) throw Error('JP tidak valid. Senin–Kamis 1–9, Jumat 1–5.');
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
+        if(t==='presensi' && rows.some(r=>Object.hasOwnProperty.call(r,'dasar35'))){
+          const hasil=withLock_(()=>{
+            cekPiketJP_(t,rows,siapa);
+            const nilai=r=>!r||r.hapus==='1'?'':JSON.stringify([r.status||'',r.jam||'',r.ket||'']);
+            const lama=new Map(bacaSheet_(t).map(r=>[r.id,r]));
+            const tulis=[];
+            for(const r of rows){
+              const saatIni=lama.get(r.id);
+              if(nilai(saatIni)===nilai(r))continue;
+              if(r.dasar35!==nilai(saatIni))return {ok:false,bentrok:r.id,terbaru:saatIni||null,error:'Presensi sudah berubah di perangkat lain.'};
+              tulis.push(bersih_(r));
+            }
+            if(tulis.length)upsert_(t,tulis,siapa.nama);
+            return {ok:true,n:rows.length};
+          });
+          if(hasil.ok)catat_(siapa.nama,'ubah presensi',rows.length+' baris');
+          return out_(hasil);
+        }
         const n = withLock_(function () { if(['presensi','pengganti','absenGuru'].includes(t)) cekPiketJP_(t,rows,siapa); return upsert_(t, t === 'lapWali' ? validasiLapWali_(rows, siapa) : t === 'alur' ? validasiAlur_(rows, siapa) : ['pegRiwayat','hadirPeg','gaji','siswaAdm','dapodikCek','template'].includes(t) ? validasiTU_(t, rows, siapa) : t === 'bk' ? validasiBK_(rows, siapa) : t === 'nilai' ? validasiNilai_(rows, siapa) : t === 'kas' ? validasiKas_(rows, siapa) : t === 'rpel' ? validasiRpel_(rows,siapa) : ['tatib','prestasi'].includes(t) ? validasiKesiswaan_(t,rows,siapa) : t === 'rawatAset' ? validasiRawat_(rows,siapa) : t === 'ruangAset' ? validasiRuang_(rows,siapa) : ['aset','pinjam','kerusakan'].includes(t) ? validasiSarpras_(t,rows,siapa) : rows.map(bersih_), siapa.nama); });
         catat_(siapa.nama, 'ubah ' + t, n + ' baris');
         return out_({ ok: true, n: n });
       }
       case 'simpanPegawai': {
-        if (!admin && !punya('TU')) throw new Error('Hanya Admin Sistem atau TU');
+        if (!admin && !(punya('TU') && subTU_(siapa).includes('kepegawaian'))) throw new Error('Hanya Admin Sistem atau TU kepegawaian');
         const hasil = withLock_(function () { return simpanPegawai_(p.pegawai || [], siapa, admin, p.batch || ''); });
         return out_({ ok: true, pin: hasil.pin, diajukan: hasil.diajukan });
       }
@@ -286,7 +312,7 @@ function handle_(p) {
         return out_({ ok: true, peta: peta });
       }
       case 'batalBatchPegawai': {
-        if (!admin && !punya('TU')) throw new Error('Hanya Admin Sistem atau TU');
+        if (!admin && !(punya('TU') && subTU_(siapa).includes('kepegawaian'))) throw new Error('Hanya Admin Sistem atau TU kepegawaian');
         const n = withLock_(function () { return batalPegawai_(String(p.batch || ''), siapa.nama); });
         return out_({ ok: true, n: n });
       }
@@ -294,12 +320,29 @@ function handle_(p) {
         if(!admin) throw Error('Hanya Admin Sistem');
         return out_(withLock_(()=>akunTugas_(p,siapa)));
       }
+      case 'terbitKartu': {
+        if(!admin)throw Error('Hanya Admin Sistem');
+        return out_(withLock_(()=>{
+          delete MEMO_.users;
+          const daftar=baca_('users'), calon=calonKartu_(daftar,siapa.id);
+          if(!p.pilih)return {ok:true,calon};
+          if(!Array.isArray(p.pilih)||!p.pilih.length||new Set(p.pilih.map(x=>x.id)).size!==p.pilih.length)throw Error('Pilihan tidak valid');
+          const pin=[], rows=p.pilih.map(x=>{
+            if(!calon.some(c=>c.id===x.id && c.nama===x.nama && c.peran===x.peran))throw Error('Penugasan berubah. Periksa kembali.');
+            const u=daftar.find(a=>a.id===x.id);
+            beriPinAwal_(u,pin);return u;
+          });
+          upsert_('users',rows,siapa.nama);
+          catat_(siapa.nama,'terbit kartu aktivasi',rows.length+' pegawai');
+          return {ok:true,pin};
+        }));
+      }
       case 'resetPin': {
         if(p.id===siapa.id) throw Error('Gunakan menu Akun Saya');
         if (!admin) throw new Error('Hanya Admin Sistem');
-        const pin = withLock_(function () { delete MEMO_.users; return resetPin_(p.id, siapa.nama); });
+        const kartu = withLock_(function () { delete MEMO_.users; return resetPin_(p.id, siapa.nama); });
         catat_(siapa.nama, 'buat PIN baru', p.id);
-        return out_({ ok: true, pin: pin });
+        return out_({ ok: true, pin: kartu.pin, kode:kartu.kode });
       }
       case 'gantiPin': {
         const baru = String(p.baru || '');
@@ -310,7 +353,7 @@ function handle_(p) {
             delete MEMO_.akunOsis;
             delete MEMO_.siswa;
             const current = siapa_(p.user,p.pin,null);
-            if (!current || !current.osis || current.id !== siapa.id) throw Error('Masuk ulang untuk mengganti PIN');
+            if (!current || !current.osis || current.id !== siapa.id || !cocokAktivasi_(current,p)) throw Error('Masuk ulang untuk mengganti PIN');
             const akun = baca_('akunOsis').find(a => a.id === current.id);
             akun.pinHash = hash_(akun.id, baru);
             upsert_('akunOsis', [akun], siapa.nama);
@@ -318,7 +361,8 @@ function handle_(p) {
           }
           delete MEMO_.users;
           const u=cariLogin_(p.user);
-          if(!u || u.id!==siapa.id || !siapa_(p.user,p.pin,u)) throw Error('Masuk ulang untuk mengganti PIN');
+          const current=u && siapa_(p.user,p.pin,u);
+          if(!current || u.id!==siapa.id || !cocokAktivasi_(current,p)) throw Error('Masuk ulang untuk mengganti PIN');
           u.pinHash = hash_(u.id, baru); upsert_('users', [u], siapa.nama);
         });
         catat_(siapa.nama, 'ganti PIN sendiri', '');
@@ -602,12 +646,21 @@ function pinAcak_() {
   throw Error('Pembuatan PIN gagal. Ulangi.');
 }
 function pinAwal_(){ return '123456'; }
+function tiketAwal_(u) {
+  const kode=Utilities.getUuid().replace(/-/g,'').slice(0,12).toUpperCase();
+  u.pinHash='awal:'+hash_(u.id,pinAwal_())+':'+hash_(u.id,'kode-'+kode);
+  return kode;
+}
+function cocokAktivasi_(u,p){
+  if(!u.wajib || String(p.pin)!==pinAwal_())return true;
+  const kode=String(p.kode||'').trim().toUpperCase();
+  return /^[0-9A-F]{12}$/.test(kode) && u.bukti===hash_(u.id,'kode-'+kode);
+}
 function beriPinAwal_(u,pins){
   // Hanya penerbitan pertama. Reset akun lama tetap menggunakan PIN acak.
   if (!u.pinHash) {
     const pin = pinAwal_();
-    u.pinHash = 'awal:' + hash_(u.id,pin);
-    pins.push({id:u.id,nama:u.nama,pin});
+    pins.push({id:u.id,nama:u.nama,pin,kode:tiketAwal_(u)});
     return pin;
   }
   for(let i=0;i<100;i++){
@@ -619,6 +672,15 @@ function beriPinAwal_(u,pins){
   }
   throw Error('Pembuatan PIN gagal');
 }
+function identitasUnik_(daftar,u){
+  const nip=String(u.nip||'').replace(/\s/g,'');
+  return !!u.id && !!norm_(u.nama) && daftar.filter(a=>a.id===u.id || norm_(a.nama)===norm_(u.nama) ||
+    (/^\d{18}$/.test(nip) && String(a.nip||'').replace(/\s/g,'')===nip)).length===1;
+}
+function calonKartu_(daftar,id){
+  return daftar.filter(u=>u.id!==id && !u.pinHash && u.aktif!=='0' && peranOf_(u).length && identitasUnik_(daftar,u))
+    .map(({id,nama,peran})=>({id,nama,peran}));
+}
 function akunTugas_(p,siapa){
   delete MEMO_.users;
   const {tp,sem}=lwTindakPeriode_();
@@ -628,8 +690,9 @@ function akunTugas_(p,siapa){
   const guru=new Set(baca_('tugas').filter(t=>t.tp===tp && t.sem===sem && t.hapus!=='1' && ids.has(t.rombelId) && Number(t.jp)>0).map(t=>t.guruId));
   const tunggu=new Set(baca_('pengajuan').filter(q=>q.status==='Menunggu').map(q=>q.userId));
   const calon=[], pegawai=new Map();
-  baca_('users').forEach(u=>{
-    if(!u.id||!u.nama||u.aktif==='0'||u.peran||u.pinHash||tunggu.has(u.id)||u.id===siapa.id)return;
+  const daftar=baca_('users');
+  daftar.forEach(u=>{
+    if(!identitasUnik_(daftar,u)||!u.nama||u.aktif==='0'||u.peran||u.pinHash||tunggu.has(u.id)||u.id===siapa.id)return;
     const wali=kelas.filter(k=>k.waliId===u.id).map(k=>k.nama);
     const peran=[];
     if(guru.has(u.id))peran.push('Guru');
@@ -667,8 +730,8 @@ function siapa_(user, pin, peg) {
   const nama = String(user || '').trim();
   const u = peg===undefined?cariLogin_(user):peg;
   if(u && u.aktif!=='0' && peranOf_(u).length){
-    const h=hash_(u.id,pin), wajib=u.pinHash==='awal:'+h;
-    if(wajib || u.pinHash===h)return {id:u.id,nama:u.nama,peran:peranOf_(u),wajib};
+    const h=hash_(u.id,pin), wajib=String(u.pinHash).split(':').slice(0,2).join(':')==='awal:'+h;
+    if(wajib || u.pinHash===h)return {id:u.id,nama:u.nama,peran:peranOf_(u),wajib,bukti:String(u.pinHash).split(':')[2]};
   }
   if (/^osis:/i.test(nama)) return siapaOsis_(nama.slice(5).trim(), pin);
   if (norm_(nama) === norm_('Admin Sistem (PIN utama)') && pin !== '123456' && pin === PropertiesService.getScriptProperties().getProperty('PIN_ADMIN'))
@@ -682,8 +745,8 @@ function osisJenis_() { let o = {}; try { o = JSON.parse(String((baca_('config')
 function siapaOsis_(no, pin) {
   no = String(no || '').replace(/\s/g, ''); if (!no) return null;
   const m = baca_('siswa').filter(function (x) { return x.hapus !== '1' && (String(x.nis) === no || String(x.nisn) === no); })[0]; if (!m) return null;
-  const a = baca_('akunOsis').filter(function (x) { return x.siswaId === m.id && x.hapus !== '1' && x.aktif !== '0' && [hash_(x.id, pin), 'awal:' + hash_(x.id, pin)].includes(x.pinHash); })[0]; if (!a) return null;
-  return { id: a.id, nama: m.nama + ' (OSIS)', peran: ['Pengurus OSIS'], siswaId: m.id, osis: true, wajib: a.pinHash.startsWith('awal:') };
+  const a = baca_('akunOsis').filter(function (x) { return x.siswaId === m.id && x.hapus !== '1' && x.aktif !== '0' && [hash_(x.id, pin), 'awal:' + hash_(x.id, pin)].includes(String(x.pinHash).split(':').slice(0,2).join(':')); })[0]; if (!a) return null;
+  return { id: a.id, nama: m.nama + ' (OSIS)', peran: ['Pengurus OSIS'], siswaId: m.id, osis: true, wajib: a.pinHash.startsWith('awal:'), bukti:a.pinHash.split(':')[2] };
 }
 function dataOsis_(siapa) {
   const tp = String((baca_('config').filter(function (c) { return c.id === 'tp'; })[0] || {}).value || ''), batas = Utilities.formatDate(new Date(Date.now() - 14 * 864e5), TZ, 'yyyy-MM-dd');
@@ -701,14 +764,14 @@ function kelolaAkunOsis_(p, siapa) {
   if (p.op === 'jenis') { const v = (Array.isArray(p.jenis) ? p.jenis : []).map(String).filter(function (x) { return x.trim() && x.length < 120; }).slice(0, 60); if (!v.length) throw new Error('Pilih minimal satu jenis');
     withLock_(function () { upsert_('config', [{ id: 'osisJenis', value: JSON.stringify(v) }], siapa.nama); }); return { row: { id: 'osisJenis' }, pin: '' }; }
   return withLock_(function () {
-    const L = baca_('akunOsis'); let a = L.filter(function (x) { return x.id === p.id; })[0], pin = '';
+    const L = baca_('akunOsis'); let a = L.filter(function (x) { return x.id === p.id; })[0], pin = '', kode = '';
     if (p.op === 'buat') {
       const m = baca_('siswa').filter(function (x) { return x.id === p.siswaId && x.hapus !== '1'; })[0]; if (!m) throw new Error('Siswa tidak ditemukan');
       if (!m.nis && !m.nisn) throw new Error('Siswa belum punya NIS/NISN untuk login');
       a = L.filter(function (x) { return x.siswaId === m.id && x.hapus !== '1'; })[0];
       if (a) throw Error('Akun sudah ada. Gunakan PIN baru untuk mereset akun.');
       a = { id: 'os' + Utilities.getUuid().slice(0, 8), siswaId: m.id, hapus: '' };
-      a.jabatan = String(p.jabatan || a.jabatan || 'Pengurus').slice(0, 60); a.aktif = '1'; pin = pinAwal_(); a.pinHash = 'awal:' + hash_(a.id, pin);
+      a.jabatan = String(p.jabatan || a.jabatan || 'Pengurus').slice(0, 60); a.aktif = '1'; pin = pinAwal_(); kode=tiketAwal_(a);
     } else {
       if (!a) throw new Error('Akun tidak ditemukan');
       if (p.op === 'reset') { pin = pinAcak_(); a.pinHash = 'awal:' + hash_(a.id, pin); a.aktif = '1'; }
@@ -718,7 +781,7 @@ function kelolaAkunOsis_(p, siapa) {
       else throw new Error('Perintah tidak dikenal');
     }
     upsert_('akunOsis', [a], siapa.nama);
-    const o = Object.assign({}, a); delete o.pinHash; return { row: o, pin: pin };
+    const o = Object.assign({}, a); delete o.pinHash; return { row: o, pin: pin, kode };
   });
 }
 
@@ -786,8 +849,8 @@ function resetPin_(id, oleh) {
   if (!u) throw new Error('Pegawai tidak ditemukan');
   if (!peranOf_(u).length) throw new Error('Beri peran dulu sebelum membuat PIN');
   if(u.aktif==='0')throw Error('Akun nonaktif');
-  const pin = beriPinAwal_(u,[]); gagalMasuk_(id,true); upsert_('users', [u], oleh);
-  return pin;
+  const list=[]; beriPinAwal_(u,list); gagalMasuk_(id,true); upsert_('users', [u], oleh);
+  return list[0];
 }
 function putus_(id, setuju, siapa, admin) {
   const q = baca_('pengajuan').filter(function (x) { return x.id === id && x.status === 'Menunggu'; })[0];
@@ -828,17 +891,17 @@ function ambil_(siapa, pilih) {
     spKib: function () { return spKebutuhanAkses_(siapa)?baca_('spKib').filter(r=>r.hapus!=='1'):[]; },
     spLabel: function () { return spKebutuhanAkses_(siapa)?baca_('spLabel').filter(r=>r.hapus!=='1'):[]; },
     spOpname: function () { return spKebutuhanAkses_(siapa)?baca_('spOpname').filter(r=>r.hapus!=='1'):[]; },
-    lapWali: function () { const semua = ['Kurikulum', 'Kepala Sekolah', 'Kesiswaan', 'BK', 'TU', 'Admin Sistem'].some(punya); return baca_('lapWali').filter(function (x) { return semua || rombelNilai.some(function (r) { return r.nama === x.kelas && r.waliId === siapa.id; }); }); },
+    lapWali: function () { const semua = sub.includes('kesiswaan') || ['Kurikulum', 'Kepala Sekolah', 'Kesiswaan', 'BK', 'Admin Sistem'].some(punya); return baca_('lapWali').filter(function (x) { return semua || rombelNilai.some(function (r) { return r.nama === x.kelas && r.waliId === siapa.id; }); }); },
     alur: function () { return baca_('alur').filter(function (x) { return x.pengaju === siapa.id || punya('Kepala Sekolah') || punya('Admin Sistem') || langkahAlur_(x).some(function (l) { return punya(l.peran); }); }); },
     dokumen: function () { return baca_('dokumen').filter(function (x) { return bolehDok_(x, siapa); }).map(function (x) { const o = Object.assign({}, x); delete o.fileId; return o; }); },
-    suratMeta: function () { return punya('TU') || ks || punya('Admin Sistem') || punya('Humas') ? baca_('suratMeta') : []; },
+    suratMeta: function () { return sub.includes('persuratan') || ks || punya('Admin Sistem') || punya('Humas') ? baca_('suratMeta') : []; },
     publikasiHumas: function () { return punya('Humas') || punya('Kepala Sekolah') ? baca_('publikasiHumas') : []; },
     layananHumas: function () { return punya('Humas') ? baca_('layananHumas') : []; },
     layananHumasRingkas: function () { return punya('Humas') || punya('Kepala Sekolah') ? ringkasLayananHumas_(baca_('layananHumas')) : null; },
     sopHumas: function () { return punya('Humas') || punya('Kepala Sekolah') ? baca_('sopHumas') : []; },
     adminHumas: function () { return punya('Humas') || punya('Kepala Sekolah') ? baca_('adminHumas') : []; },
-    suratHumas: function () { return punya('Humas') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratHumas') : []; },
-    suratTU: function () { return punya('Admin Sistem') || punya('TU') || punya('Kepala Sekolah') ? baca_('suratTU') : []; },
+    suratHumas: function () { return punya('Humas') || sub.includes('persuratan') || punya('Kepala Sekolah') ? baca_('suratHumas') : []; },
+    suratTU: function () { return punya('Admin Sistem') || sub.includes('persuratan') || punya('Kepala Sekolah') ? baca_('suratTU') : []; },
     config: function () { return baca_('config'); },
     siswa: function () { return baca_('siswa').map(function(r){return siswaAman_(r,siapa,rombelNilai,anggotaPrivasi);}); },
     rombel: function () { return baca_('rombel'); },
@@ -871,7 +934,7 @@ function ambil_(siapa, pilih) {
     absenGuru: function () { return baca_('absenGuru'); },
     pengganti: function () { return baca_('pengganti'); },
     /* keuangan Humas: hanya peran kas & Kepala Sekolah (Admin Sistem tidak otomatis bisa membaca) */
-    disposisi: function () { return baca_('disposisi').filter(function (d) { return punya('Admin Sistem') || punya('Kepala Sekolah') || punya('TU') || String(d.kepada).split(',').indexOf(siapa.id) >= 0; }); },
+    disposisi: function () { return baca_('disposisi').filter(function (d) { return punya('Admin Sistem') || punya('Kepala Sekolah') || sub.includes('persuratan') || String(d.kepada).split(',').indexOf(siapa.id) >= 0; }); },
     mutasi: function () { return baca_('mutasi'); },
     jurnalLab: function () { return baca_('jurnalLab'); },
     konfirmasiJP: function () {
@@ -915,13 +978,13 @@ const INTI_ = ['pulang','versiJadwal','config', 'users', 'profil', 'rombel', 'an
 /* ===== Tata Usaha: subbidang, validasi, gaji ===== */
 const SUB_TU = ['kepegawaian', 'kesiswaan', 'dapodik', 'bos', 'bop', 'persuratan'];
 function cfgJson_(id) { const r = baca_('config').filter(function (c) { return c.id === id; })[0]; try { return r ? JSON.parse(r.value || '{}') : {}; } catch (e) { return {}; } }
-/** Subbidang TU milik pengguna. Admin/KS/Koordinator TU: semua. TU tanpa penugasan (konfigurasi kosong): semua, agar alur lama tetap jalan. */
+/** Subbidang TU milik pengguna. Kepala Sekolah dan koordinator mendapat semua bidang. Staf TU wajib memiliki penugasan. */
 function subTU_(siapa) {
   const punya = function (r) { return siapa.peran.indexOf(r) >= 0; };
   if (punya('Kepala Sekolah')) return SUB_TU.slice();
   if (!punya('TU')) return punya('Admin Sistem') ? ['dapodik'] : [];
   const c = cfgJson_('subTU'), map = c.tugas || {};
-  if (c.koordinator === siapa.id || !Object.keys(map).length) return SUB_TU.slice();
+  if (siapa.id && c.koordinator === siapa.id) return SUB_TU.slice();
   return (map[siapa.id] || []).filter(function (x) { return SUB_TU.indexOf(x) >= 0; });
 }
 function bolehGaji_(siapa) { return siapa.peran.indexOf('Kepala Sekolah') >= 0 || siapa.peran.indexOf('Bendahara') >= 0 || subTU_(siapa).indexOf('kepegawaian') >= 0; }
@@ -1485,7 +1548,7 @@ function unggahDok_(p, siapa) {
 /** Penomoran surat terpusat: dihitung & dicatat di server di bawah kunci, mencegah nomor ganda saat diakses bersamaan. */
 function nomorSurat_(p, siapa) {
   const sub = subTU_(siapa);
-  if (!(siapa.peran.indexOf('Admin Sistem') >= 0 || sub.indexOf('persuratan') >= 0 || sub.length)) throw new Error('Penomoran surat oleh TU');
+  if (!(siapa.peran.indexOf('Admin Sistem') >= 0 || sub.indexOf('persuratan') >= 0)) throw new Error('Penomoran surat oleh TU');
   const tgl = /^\d{4}-\d{2}-\d{2}$/.test(p.tanggal || '') ? p.tanggal : Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), th = tgl.slice(0, 4);
   const pihak = teks_(p.pihak, 150, 'Tujuan'), perihal = teks_(p.perihal, 500, 'Perihal'), kode = teks_(p.kode, 40, 'Kode').split('–')[0].trim();
   if (!pihak || !perihal || !kode) throw new Error('Tujuan, perihal, dan kode klasifikasi wajib diisi');
@@ -1876,7 +1939,7 @@ function validasiRawat_(rows,siapa){
 }
 
 function validasiSuratHumas_(r,siapa){
- const p=siapa.peran,old=baca_('suratHumas').find(x=>x.id===r.id), hum=p.includes('Humas'),tu=p.includes('TU'),ks=p.includes('Kepala Sekolah');
+ const p=siapa.peran,old=baca_('suratHumas').find(x=>x.id===r.id), hum=p.includes('Humas'),tu=p.includes('TU')&&subTU_(siapa).includes('persuratan'),ks=p.includes('Kepala Sekolah');
  if(!hum&&!tu&&!ks)throw Error('Akses surat Humas ditolak');
  const o={};['id','jenis','tanggal','pihak','perihal','isi','status','catatan'].forEach(k=>o[k]=String(r[k]??'').trim());
  if(!o.id||o.id.length>200||!['Undangan','Pemberitahuan','Permohonan','Ucapan','Kerja sama','Surat tugas','Lainnya'].includes(o.jenis)||!tanggalSah_(o.tanggal)||!o.pihak||!o.perihal||!o.isi||o.isi.length>12000||o.pihak.length>250||o.perihal.length>500||o.catatan.length>1000)throw Error('Data surat tidak lengkap atau terlalu panjang');

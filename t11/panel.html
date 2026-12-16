@@ -40,13 +40,17 @@
   form.hidden=true;q('#iRem').checked=false;
   panel.innerHTML='<h2>Pilih peran untuk mencoba</h2><p>ID dan PIN uji akan terisi otomatis. Perubahan hanya berlaku selama simulasi ini berjalan.</p><div id="daftarUji"></div>';
   const daftar=q('#daftarUji');
+  const lainnya=document.createElement('details');
+  lainnya.innerHTML='<summary style="padding:12px 0;font-weight:700;cursor:pointer">Tata Usaha dan peran lainnya</summary>';
+  daftar.after(lainnya);
   for(const role of roles){
    const btn=document.createElement('button');
    btn.dataset.akun=role.id;
    btn.innerHTML='<span>'+role.title.split(' ').map(x=>x[0]).join('')+'</span><span><b>'+role.title+'</b><small>'+role.detail+'</small></span><strong>→</strong>';
-   daftar.append(btn);
+   (roles.indexOf(role)<5?daftar:lainnya).append(btn);
    btn.onclick=()=>{
-    form.hidden=false;
+    form.hidden=false;lainnya.hidden=true;
+    if(btn.parentElement!==daftar)daftar.append(btn);
     for(const b of daftar.children)b.hidden=b!==btn;
     panel.querySelector('h2').textContent='Masuk sebagai '+role.title;
     panel.querySelector('p').textContent='Akun simulasi sudah siap. Tekan Masuk di bawah.';

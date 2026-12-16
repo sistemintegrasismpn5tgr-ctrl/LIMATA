@@ -99,6 +99,8 @@ try:
         expect(p.locator('#pinOk')).to_be_visible()
         pin=p.locator('#dlgBody tbody b').inner_text()
         assert len(pin)==6
+        kode=p.locator(".kode33").inner_text()
+        assert len(kode)==12
         p.evaluate("() => {const buka=window.open.bind(window);window.open=(...args)=>{const w=buka(...args);w.print=()=>w.document.title='Cetak uji';return w}}")
         with p.expect_popup() as pop:
             p.click('#cetak31')
@@ -106,6 +108,7 @@ try:
         expect(kartu).to_have_title('Cetak uji')
         expect(kartu.locator('article')).to_contain_text('p31')
         expect(kartu.locator('article')).to_contain_text(pin)
+        expect(kartu.locator('article')).to_contain_text(kode)
         kartu.close()
         p.click('#pinOk')
         expect(p.locator('#dlgBody')).to_be_empty()
@@ -120,6 +123,7 @@ try:
         expect(p.locator('#awalForm')).to_be_visible()
         expect(p.locator('#app')).not_to_be_visible()
         baru='583914' if pin!='583914' else '945236'
+        p.fill("#kode33",kode)
         p.fill('#baru31',baru)
         p.fill('#ulang31',baru)
         p.click('#awalForm .pri')

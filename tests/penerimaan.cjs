@@ -11,7 +11,7 @@ const kelas=Array.from({length:30},(_,i)=>({id:'r'+i,tp,nama:(7+Math.floor(i/10)
 seed('users',users);
 seed('users',[{id:'p31',nama:'Calon Uji',aktif:'1',jenis:'Guru'}]);
 seed('tugas',[{id:'t31',rombelId:'r0',guruId:'p31',mapelId:'m',tp,sem,jp:'2'}]);
-seed('config',[{id:'tp',value:tp},{id:'sem',value:sem}]);
+seed('config',[{id:'subTU',value:JSON.stringify({tugas:{u8:['persuratan']}})},{id:'tp',value:tp},{id:'sem',value:sem}]);
 seed('rombel',kelas);
 seed('mapel',[{id:'m',nama:'IPA',kode:'IPA'}]);
 seed('siswa',kelas.map((r,i)=>({id:'s'+i,nis:'990'+i,nama:'Murid contoh '+i,kelas:r.nama,status:'Aktif'})));
