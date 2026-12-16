@@ -2,10 +2,9 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
-## Uji Google 32.1
-Versi awal berhenti saat validasi config. Sembilan tabel cocok saat dibaca ulang. Revisi 32.1 memeriksa setiap sel tanpa hash tabel dan menolak rumus. Baca Mulai B8–B9 sebelum melanjutkan. Jika masih Belum dijalankan, ganti hanya kode di proyek simulasi dengan [versi baru](uji32/Uji32.gs.txt). Jangan mengubah server LIMATA.
-## Lanjutan tahap 32 · Google T11
-Cabang tahap-32-uji-terpisah. [Panduan uji satu kali](uji32/README.md). Spreadsheet LIMATA-UJI-32 sudah dibuat dan sembilan tabel fiktif dibaca ulang. Simulasi lulus di emulator. Lanjut dengan membaca tab Mulai B8–B9 sebelum memutuskan langkah berikutnya. Jangan mengulang jika sudah dijalankan. T11 lapangan masih terbuka.
+## Uji Google 32.1 · Lulus simulasi internal
+
+Cabang tahap-32-uji-terpisah. Revisi 28a8d9b berhasil dijalankan pada Apps Script terikat. Mulai B8–B9, tiga catatan pulang dan pembersihan hash sementara telah diverifikasi. Jangan ulangi jalankanUji32 atau terapkan paket simulasi. [Hasil dan langkah lanjutan](docs/rilis32.md). Berikutnya siapkan aplikasi uji terisolasi untuk T11.01. Seluruh 12 skenario lapangan masih terbuka. Belum ada penerapan produksi.
 
 ## Tahap 31C–32 · Persiapan rilis
 Cabang tahap-32-persiapan. [Keputusan, paket manual dan prosedur pemulihan](docs/rilis32.md). Uji lokal dan simulasi 19 profil selesai. Aplikasi tetap pada 941ce16. Belum diterapkan. Lanjut dari salinan Google terpisah dan T11.01, lalu verifikasi lapangan serta keputusan sekolah.

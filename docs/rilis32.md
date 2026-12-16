@@ -1,6 +1,12 @@
 # LIMATA · Keputusan rilis tahap 32
 
-**Tunda penerapan ke sekolah.** Paket persiapan tersedia. Dua belas skenario pada lembar Lapangan T11 masih berstatus Belum diuji saat diperiksa. Status ini berarti bukti lapangan belum tersedia. Spreadsheet Google terpisah dengan data fiktif sudah disiapkan. Lihat [uji awal T11](../uji32/README.md). Eksekusi Apps Script masih perlu dikonfirmasi.
+**Tunda penerapan ke sekolah.** Paket persiapan tersedia. Dua belas skenario pada lembar Lapangan T11 masih berstatus Belum diuji saat diperiksa. Status ini berarti bukti lapangan belum tersedia. Spreadsheet Google terpisah dengan data fiktif sudah disiapkan. Lihat [uji awal T11](../uji32/README.md). Eksekusi internal Apps Script revisi 32.1 lulus. Jangan jalankan ulang skrip satu kali ini.
+
+## Hasil Google 32.1
+
+Tab Mulai mencatat empat akses sesuai, penolakan wali kelas lain dan konflik perubahan sesuai harapan. Pengukuran internal 16.213 ms mencakup rangkaian simulasi. Tiga catatan tersimpan untuk izin siswa pukul 09.00, pulang sekolah pukul 12.05 dan kelas 7A pukul 10.55. Tersisa 178 JP dari 270 JP. Kolom hash PIN sementara kosong setelah eksekusi.
+
+Berikutnya siapkan antarmuka dan layanan web uji terpisah untuk T11.01. Paket simulasi internal tidak menyediakan endpoint web. Verifikasi login dari perangkat pengguna tetap diperlukan.
 
 ## Paket untuk pengelola
 
