@@ -2,9 +2,15 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Tahap 37–40 · Versi uji, peluncuran ditunda
+
+Cabang tahap-37-40. [Laporan dan langkah uji di sekolah](docs/hasil37-40.md) · [Buku 41 halaman](docs/panduan39/LIMATA.pdf) · [19 panduan dan 19 lembar cepat](docs/panduan39/Per-peran.zip).
+
+Tahap 37 lulus 114 kombinasi layar dan profil di Chromium. Tahap 38 lulus simulasi cadangan dan pemulihan, pemicu Google belum dipasang. Tahap 39 memakai data fiktif. Tahap 40 menunggu hasil nyata 12 skenario T11, uji cadangan di Google, dua perangkat dan cetak F4. Lanjutkan dari bukti tersebut tanpa mengulang penugasan atau aktivasi. Jangan menandai hasil simulasi sebagai hasil lapangan. Belum ada penerapan dari cabang ini.
+
 ## Tahap 33–36 · Selesai diuji lokal
 
-Cabang tahap-33-36. [Laporan, bukti uji dan tindak lanjut](docs/hasil33-36.md). Belum diterapkan di produksi. Berikutnya tahap 37 dan uji salinan Google, perangkat fisik serta printer. Jangan menganggap keputusan fiktif sebagai persetujuan asli.
+Cabang tahap-33-36. [Laporan, bukti uji dan tindak lanjut](docs/hasil33-36.md). Belum diterapkan di produksi. Jangan menganggap keputusan fiktif sebagai persetujuan asli.
 
 ## Menu akun di kanan atas · pratinjau T11
 

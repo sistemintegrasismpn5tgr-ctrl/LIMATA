@@ -156,7 +156,7 @@ function jdTerapkan(r, ulang) {
 /* ---------- waktu ---------- */
 function jdWaktu(el){
   el.innerHTML=`<p><b>41 JP per minggu</b> · Senin–Kamis 9 JP, Jumat 5 JP · 35 menit per JP · WIB</p>
-    <div class="grid2">${hariAktif().map(h=>`<section><h3>${h} · ${jpHari(h)} JP</h3>
+    <div class="grid2 waktu37">${hariAktif().map(h=>`<section><h3>${h} · ${jpHari(h)} JP</h3>
     <table><thead><tr><th>Waktu</th><th>Kegiatan</th></tr></thead><tbody>
     ${baris_waktu(h).map(b=>`<tr><td>${b.w}</td><td>${b.j?'JP '+b.j:'<b>'+b.ket+'</b>'}</td></tr>`).join('')}
     </tbody></table></section>`).join('')}</div>`;

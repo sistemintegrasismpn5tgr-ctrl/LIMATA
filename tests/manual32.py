@@ -35,7 +35,7 @@ try:
         for i,case in enumerate(cases,1):
             if os.getenv('ONLY') and str(i) not in os.environ['ONLY'].split(','):continue
             name,key,*tab=case.split('|')
-            p=browser.new_page(viewport={'width':1230,'height':900},timezone_id='Asia/Jakarta',service_workers='block')
+            p=browser.new_page(viewport={'width':1230,'height':900},timezone_id='Asia/Jakarta',service_workers='block',reduced_motion='reduce')
             errors=[]
             p.on('pageerror',lambda e:errors.append(str(e)))
             p.set_default_timeout(9000)
@@ -48,6 +48,7 @@ try:
                 assert not errors,errors
             def snap(label):
                 ready()
+                p.wait_for_timeout(320)
                 v=q('#view')
                 t=v.inner_text()
                 assert len(t)>20 and 'PRIVAT-UJI' not in t,t[:80]
@@ -82,6 +83,19 @@ try:
                 if tab:
                     q('#'+tab[0]+' [data-k="'+tab[1]+'"]').click()
                     ready()
+                if os.getenv('LAYOUT37'):
+                    for w,h in [(320,640),(390,844),(768,1024),(844,390),(1024,768),(1366,768)]:
+                        p.set_viewport_size(dict(width=w,height=h))
+                        p.wait_for_timeout(80)
+                        assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(w,'overflow',p.evaluate('document.documentElement.scrollWidth'))
+                        p.click('#akunToggle')
+                        panel=q('#akunPanel').bounding_box()
+                        assert panel['x']>=-1 and panel['x']+panel['width']<=w+1 and panel['y']+panel['height']<=h+1,(w,panel)
+                        q('#outBtn').scroll_into_view_if_needed()
+                        expect(q('#outBtn')).to_be_in_viewport()
+                        p.keyboard.press('Escape')
+                    p.set_viewport_size(dict(width=1230,height=900))
+                    p.wait_for_timeout(200)
                 snap('m'+str(i))
                 labels=['Buat akun dari penugasan','Kehadiran hari ini','Waktu pelajaran','Konfirmasi sesuai','Kehadiran siswa','Kendali kelas','+ Catatan layanan','Riwayat & verifikasi','Program kerja OSIS','Terlambat datang','+ Catat surat','+ Draft surat','Kebutuhan kelas (rapat)','Kunjungan','Jurnal penggunaan lab','Jurnal penggunaan lab','Gaji bulanan','Catat transaksi','Buku kas']
                 target=q('#view').get_by_text(labels[i-1],exact=True).first
