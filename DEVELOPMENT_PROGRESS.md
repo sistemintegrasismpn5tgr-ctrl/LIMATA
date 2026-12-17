@@ -2,6 +2,10 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Tahap 41 · Paket privat siap, menunggu penerapan Google
+
+Cabang tahap-41-uji. [Cara pemasangan dan verifikasi](uji41/README.md). Simulasi 13 profil dan alur browser Kurikulum, wali, piket dan guru lulus lokal. Jalur /pasang menyediakan tombol salin di server privat. URL /exec dan hasil lapangan belum terverifikasi. Server produksi tidak berubah.
+
 ## Tahap 37–40 · Versi uji, peluncuran ditunda
 
 Cabang tahap-37-40. [Laporan dan langkah uji di sekolah](docs/hasil37-40.md) · [Buku 41 halaman](docs/panduan39/LIMATA.pdf) · [19 panduan dan 19 lembar cepat](docs/panduan39/Per-peran.zip).

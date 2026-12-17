@@ -59,6 +59,8 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'");
  const reply=(code,type,body)=>{res.writeHead(code,{'Content-Type':type});res.end(body)};
  const url=req.url.split('?')[0];
+ if(req.method==='GET'&&url==='/pasang')return reply(200,'text/html;charset=utf-8',read('uji41/pasang.html'));
+ if(req.method==='GET'&&url==='/kode41.txt')return reply(200,'text/plain;charset=utf-8',read('uji41/LIMATA41.gs.txt'));
  if(req.method==='GET'&&url==='/')return reply(200,'text/html;charset=utf-8',html);
  if(req.method==='GET'&&/^\/assets\/[\w.-]+\.(png|webp|ttf)$/.test(url)&&fs.existsSync(root+url))return reply(200,types[path.extname(url)],fs.readFileSync(root+url));
  if(req.method!=='POST'||url!=='/simulasi')return reply(404,'text/plain','Tidak tersedia');
@@ -72,4 +74,4 @@ const server=http.createServer(async(req,res)=>{
    reply(200,'application/json;charset=utf-8',JSON.stringify(r));
  }catch{reply(400,'text/plain','Permintaan tidak valid')}
 });
-server.listen(Number(process.env.PORT||3000),process.env.HOST||'127.0.0.1',()=>console.log('LIMATA T11',server.address().port));
+if(require.main!==module)module.exports={html,roles,allowed,ctx,run};else server.listen(Number(process.env.PORT||3000),process.env.HOST||'127.0.0.1',()=>console.log('LIMATA T11',server.address().port));
