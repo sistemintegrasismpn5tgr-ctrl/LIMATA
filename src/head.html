@@ -349,7 +349,7 @@ body.kurikulum-jp:has(#app:not([hidden])){--bg:#f7f7fe;--ink:#272449;--muted:#68
   <div class="logo"><img src="assets/logo-kota.png" alt="Lambang Kota Tangerang"><img src="assets/logo-smpn5.png" alt="Logo SMP Negeri 5 Tangerang"></div><div class="ttl">LIMATA</div><p class="mut" style="font-size:1rem">Sistem Informasi Terintegrasi<br><b>UPT Satuan Pendidikan SMP Negeri 5 Tangerang</b></p>
   <form id="fLogin" class="row" style="flex-direction:column;align-items:stretch">
    <label class="f" id="lUrl" hidden>Alamat server (URL Apps Script)<input id="iUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
-   <label class="f" id="lUser">Nama<select id="iUser"><option value="">Memuat daftar nama…</option></select></label>
+   <label class="f" id="lUser">Nama atau NIP<input id="iUser" autocomplete="username" autocapitalize="words" spellcheck="false" placeholder="nama lengkap (gelar boleh dilewati)"></label>
    <label class="f" id="lNis" hidden>NIS / NISN pengurus OSIS<input id="iNis" inputmode="numeric" autocomplete="username" placeholder="nomor induk siswa"></label>
    <label class="f">PIN<span class="pw"><input id="iPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN dari Admin Sistem"><button type="button" class="eye" aria-label="Tampilkan PIN">Lihat</button></span></label>
    <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="iRem" checked style="min-height:0;width:18px;height:18px"> Ingat nama saja (PIN tidak disimpan)</label>

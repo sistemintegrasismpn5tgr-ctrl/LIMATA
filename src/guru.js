@@ -64,7 +64,7 @@ function aturAgamaNI() {
 }
 function dukData() {
   const jabR = j => JAB.indexOf(j || ''), grp = g => /PNS/.test(g.status || '') && g.gol ? 0 : /PPPK|P3K/.test(g.status || '') ? 1 : 2;
-  const cmp = (a, b) => (grp(a) - grp(b)) || (golRank(b.gol) - golRank(a.gol)) || String(a.tmtGol || '9').localeCompare(String(b.tmtGol || '9')) || (jabR(b.jabatan) - jabR(a.jabatan)) || String(a.tmtKerja || '9').localeCompare(String(b.tmtKerja || '9')) || String(a.tglLahir || '9').localeCompare(String(b.tglLahir || '9'));
+  const cmp = (a, b) => (grp(a) - grp(b)) || (golRank(b.gol) - golRank(a.gol)) || String(a.tmtGol || '9').localeCompare(String(b.tmtGol || '9')) || (jabR(b.jabatan) - jabR(a.jabatan)) || String(a.tmtKerja || '9').localeCompare(String(b.tmtKerja || '9')) || String(a.urutLahir || a.tglLahir || '9').localeCompare(String(b.urutLahir || b.tglLahir || '9'));
   const urut = list => { const ks = list.filter(isKepsek), rest = list.filter(g => !ks.includes(g)); return [...ks, ...rest.filter(g => +g.urutDUK > 0).sort((a, b) => a.urutDUK - b.urutDUK), ...rest.filter(g => !(+g.urutDUK > 0)).sort(cmp)]; };
   const G = pegawaiP('Guru'); return { pend: urut(G.filter(g => !RE_LUAR_DUK.test(g.status || ''))), tend: urut(pegawaiP('Tendik')), luar: G.filter(g => RE_LUAR_DUK.test(g.status || '')).sort(urutNama) };
 }

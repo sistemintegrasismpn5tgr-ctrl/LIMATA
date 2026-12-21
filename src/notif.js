@@ -12,7 +12,6 @@ function hitungNotif() {
   const besok = isoLokal(new Date(Date.now() + 864e5));
   if (ada('alur')) { live('alur').filter(giliranSaya).forEach(x => add('alur|' + x.id + '|' + x.tahap, 2, `Menunggu tindakan Anda: ${x.judul}`, `${x.jenis} · dari ${x.pengajuNama}`, 'alur', 'Pengajuan'));
     live('alur').filter(x => x.pengaju === S.id && ['Revisi', 'Disetujui', 'Ditolak'].includes(x.status)).forEach(x => add('alurs|' + x.id + '|' + x.status, x.status === 'Revisi' ? 2 : 1, `Pengajuan Anda ${x.status.toLowerCase()}: ${x.judul}`, x.catatan || '', 'alur', 'Pengajuan')); }
-  if (S.pinAwal) add('pin', 3, 'Ganti PIN awal', 'Demi keamanan, segera ganti PIN Anda.', 'akun', 'Akun');
   if (ada('rapat')) live('rapat').filter(r => (r.tanggal === t || r.tanggal === besok) && !isCetakRapat(r)).forEach(r => { if (!pesertaRapat(r).some(g => g.id === S.id)) return; const h = hadirRapat(r.id)[S.id];
     add('rapat|' + r.id, r.tanggal === t ? 3 : 2, `Rapat ${r.tanggal === t ? 'hari ini' : 'besok'}: ${r.acara || ''}`, `${r.mulai || ''} ${r.tempat || ''}${r.tanggal === t && !(h && h.status) ? ' · isi kehadiran dengan kode' : ''}`, 'rapat', 'Rapat'); });
   if (ada('disposisi')) live('disposisi').filter(d => d.status !== 'Selesai' && String(d.kepada).split(',').includes(S.id)).forEach(d => add('disp|' + d.id, 2, 'Disposisi untuk Anda' + (d.batas ? ' (batas ' + tgl2(d.batas) + ')' : ''), d.ringkas || d.instruksi || '', 'tu', 'Persuratan'));

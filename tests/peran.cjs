@@ -3,15 +3,21 @@
    Jalankan: node tests/peran.cjs  — data fiktif, tidak menyentuh server sekolah. */
 const {ctx,call}=require('./emulator.cjs'),vm=require('vm'),assert=require('assert');
 const ADMIN = { user: 'Admin Sistem (PIN utama)', pin: '123456' };
+{ const r = call(Object.assign({ action: 'getAll' }, ADMIN)); assert.ok(!r.ok && r.wajibGanti && !r.data, 'PIN bawaan tidak boleh membuka data');
+  assert.ok(call(Object.assign({ action: 'gantiPin', baru: '739146' }, ADMIN)).ok); assert.equal(call(Object.assign({ action: 'getAll' }, ADMIN)).ok, false); ADMIN.pin = '739146'; }
 const PERAN = vm.runInContext('PERAN', ctx).slice(), TULIS = vm.runInContext('TULIS', ctx);
 /* satu akun per peran (+ satu KS kedua untuk menyetujui peran sensitif) */
 const peg = PERAN.filter(r => r !== 'Admin Sistem').map(r => ({ nama: 'UJI ' + r.toUpperCase(), jenis: 'Guru', peran: r }));
-peg.push({ nama: 'UJI KS KEDUA', jenis: 'Guru', peran: 'Kepala Sekolah' });
+peg.unshift({ nama: 'UJI KS KEDUA', jenis: 'Guru', peran: 'Kepala Sekolah' });
 peg.push({ nama:'UJI BK KEDUA', jenis:'Guru', peran:'BK' });
 const sp = call(Object.assign({ action: 'simpanPegawai', pegawai: peg }, ADMIN)); assert.ok(sp.ok, sp.error);
 const pin = Object.fromEntries(sp.pin.map(x => [x.nama, x]));
 const pengajuan = call(Object.assign({ action: 'getAll', tabel: ['pengajuan'] }, ADMIN)).data.pengajuan.filter(q => q.status === 'Menunggu');
-pengajuan.forEach(q => { const r = call({ action: 'putusPengajuan', id: q.id, setuju: true, user: 'UJI KS KEDUA', pin: pin['UJI KS KEDUA'].pin }); assert.ok(r.ok, r.error); });
+const ganti = (nama, id, p, baru) => { const r = call({ action: 'getAll', user: nama, pin: p }); assert.ok(r.wajibGanti && !r.data, nama + ' harus mengganti PIN sementara'); assert.ok(call({ action: 'gantiPin', user: nama, pin: p, baru }).ok); pin[nama] = { id, nama, pin: baru }; };
+ganti('UJI KS KEDUA', pin['UJI KS KEDUA'].id, pin['UJI KS KEDUA'].pin, '739147');
+assert.ok(pengajuan.some(q => q.peran === 'Kepala Sekolah'), 'Kepala Sekolah tambahan harus disetujui KS');
+pengajuan.forEach(q => { const r = call({ action: 'putusPengajuan', id: q.id, setuju: true, user: 'UJI KS KEDUA', pin: pin['UJI KS KEDUA'].pin }); assert.ok(r.ok, r.error);
+  if (['BK', 'Kepala Sekolah'].includes(q.peran)) { const n = r.pin[0]; if (pin[n.nama]) assert.equal(call({ action: 'getAll', user: n.nama, pin: pin[n.nama].pin }).ok, false, 'PIN dari Admin harus mati setelah peran disetujui'); ganti(n.nama, n.id, n.pin, '739148'); } });
 const akun = r => r === 'Admin Sistem' ? ADMIN : { user: 'UJI ' + r.toUpperCase(), pin: pin['UJI ' + r.toUpperCase()].pin };
 /* data rahasia contoh langsung ke sheet (melewati validasi) */
 const idOf = r => pin['UJI ' + r.toUpperCase()].id;
@@ -380,3 +386,6 @@ console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa'
  }
  console.log('Presensi JP, koreksi terpisah, wali, pengganti dan versi lulus');
 }
+
+/* Login, kepemilikan catatan, privasi, akun KS/BK, cache (proses terpisah agar datanya bersih). */
+require('child_process').execFileSync(process.execPath,[__dirname+'/keamanan.cjs'],{stdio:'inherit'});

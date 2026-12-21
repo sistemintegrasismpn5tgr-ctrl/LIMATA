@@ -40,7 +40,7 @@ const userName = id => ((S.d.users || []).find(u => u.id === id) || {}).nama || 
 async function api(action, body = {}, signal) {
   if (S.as) return {ok:false,error:'Mode pratinjau: tindakan server diblokir.'};
   if (!S.url) throw new Error('Alamat server belum diisi');
-  const r = await fetch(S.url, { signal, method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, user: S.user, pin: S.pin }, body)), redirect: 'follow' });
+  const r = await fetch(S.url, { signal, method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, user: S.user, pin: S.pin, dev: LS.get('dev', []) }, body)), redirect: 'follow' });
   if (!r.ok) throw new Error('Server menjawab ' + r.status);
   return r.json();
 }
@@ -59,16 +59,17 @@ function scheduleFlush(ms) { clearTimeout(flushT); flushT = setTimeout(flush, ms
 const pending = () => Object.values(Q).reduce((s, o) => s + Object.keys(o).length, 0);
 async function flush() {
   if (S.as || flushing) return; const ts = Object.keys(Q).filter(t => Object.keys(Q[t]).length); if (!ts.length) { setSync(); return; }
-  flushing = true; setSync('busy');
+  flushing = true; setSync('busy'); let ditolak = '';
   try {
     for (const t of ts) {
       const batch = Object.values(Q[t]).slice(0, 300);
       const r = await api('upsert', { table: t, rows: batch });
-      if (!r.ok) { toast('Belum tersimpan: ' + r.error); throw Error(r.error || 'Server menolak perubahan'); }
+      if (!r.ok) { ditolak = r.error || 'Server menolak perubahan'; toast('Belum tersimpan: ' + ditolak); continue; } /* data lain tetap dikirim */
       if (r.n !== batch.length) throw Error('Konfirmasi jumlah baris tidak cocok');
       batch.forEach(b => { if (Q[t][b.id] === b) delete Q[t][b.id]; });
       LS.set(qKey(), Q);
     }
+    if (ditolak) throw Error(ditolak);
     setSync(); if (pending()) scheduleFlush(300);
   } catch (e) { setSync('err'); scheduleFlush(8000); }
   finally { flushing = false; }
@@ -98,11 +99,9 @@ document.addEventListener('click', e => { const b = e.target.closest('.pw .eye')
 
 /* ===== Masuk ===== */
 const ADMIN_UTAMA = 'Admin Sistem (PIN utama)';
-async function loadNama() {
-  const sel = $('#iUser'); if (!S.url) { $('#lUrl').hidden = false; sel.innerHTML = '<option value="">Isi alamat server dulu</option>'; return; }
-  try { const r = await api('daftarNama'); const saved = LS.get('auth', {}).user; sel.innerHTML = '<option value="">— pilih nama —</option>' + r.nama.map(n => `<option ${n === saved ? 'selected' : ''}>${esc(n)}</option>`).join('') + `<option ${saved === ADMIN_UTAMA ? 'selected' : ''}>${ADMIN_UTAMA}</option>`; }
-  catch (e) { sel.innerHTML = '<option value="">Server tidak terjangkau</option>'; $('#loginMsg').textContent = 'Tidak bisa terhubung ke server. Periksa internet atau alamat server.'; $('#lUrl').hidden = false; }
-}
+function loadNama() { if (!S.url) $('#lUrl').hidden = false; const u = LS.get('auth', {}).user; $('#iUser').value = u && !/^osis:/i.test(u) ? u : ''; }
+/* tanda perangkat: bukti pernah berhasil masuk di sini, supaya PIN salah dari orang lain tidak mengunci perangkat ini */
+const simpanDev = d => { if (d) LS.set('dev', [d, ...LS.get('dev', []).filter(x => x !== d)].slice(0, 20)); };
 /* ===== Lazy loading per modul: saat masuk hanya data inti; tabel lain diambil otomatis saat pertama dipakai menu ===== */
 const BELUM = new WeakSet(); let ANTRI_MUAT = new Set(), tMuat = null, MUAT_JALAN = 0;
 function terapkanQ(t) { const L = S.d[t]; if (!Q[t] || !Array.isArray(L)) return; for (const id in Q[t]) { const row = Q[t][id], i = L.findIndex(x => x.id === id); if (i >= 0) L[i] = row; else L.push(row); } }
@@ -130,8 +129,9 @@ async function muatAntrian() {
 async function doLogin(user, pin, masuk) {
   S.user = user; S.pin = pin;
   const r = await api('getAll', Object.assign({ inti: 1 }, masuk ? { masuk: true, perangkat: navigator.userAgent } : {}));
-  if (!r.ok) throw new Error(r.error);
-  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.sebagian ? bungkusData(r.data, r.tersedia) : r.data, pinAwal: !!r.pinAwal });
+  if (!r.ok) throw Object.assign(new Error(r.error), { wajibGanti: !!r.wajibGanti });
+  simpanDev(r.dev);
+  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.sebagian ? bungkusData(r.data, r.tersedia) : r.data });
   if (!r.sebagian) S.tersedia = new Set();
   Q = LS.get(qKey(), {}); for (const t in Q) { if (!r.sebagian || t in r.data) { S.d[t] = S.d[t] || []; terapkanQ(t); } }
   return r;
@@ -141,12 +141,22 @@ $('#fLogin').onsubmit = async e => {
   e.preventDefault(); const url = $('#iUrl').value.trim(); if (url) { S.url = url; LS.set('url', url); }
   const osis = !$('#lNis').hidden, user = osis ? ($('#iNis').value.replace(/\s/g, '') ? 'osis:' + $('#iNis').value.replace(/\s/g, '') : '') : $('#iUser').value, pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
   if (!S.url) { $('#loginMsg').textContent = 'Isi alamat server.'; return; }
-  if (!user || !pin) { if (!user && url) await loadNama(); $('#loginMsg').textContent = !user ? (osis ? 'Isi NIS/NISN.' : 'Pilih nama Anda.') : 'Isi PIN.'; return; }
-  try { $('#loginMsg').textContent = 'Memuat…'; await doLogin(user, pin, true); if (!osis) LS.set('auth', $('#iRem').checked ? { user } : {}); $('#iPin').value=''; startApp(); jagaDiam(true); }
+  if (!user || !pin) { $('#loginMsg').textContent = !user ? (osis ? 'Isi NIS/NISN.' : 'Isi nama atau NIP Anda.') : 'Isi PIN.'; return; }
+  try { $('#loginMsg').textContent = 'Memuat…'; try { await doLogin(user, pin, true); } catch (er) { if (!er.wajibGanti) throw er; $('#loginMsg').textContent = ''; if (!await gantiPinWajib()) { S.pin = ''; $('#iPin').value = ''; $('#loginMsg').textContent = 'PIN belum diganti, jadi data belum dibuka.'; return; } await doLogin(user, S.pin, true); }
+    if (!osis) LS.set('auth', $('#iRem').checked ? { user: S.nama } : {}); $('#iPin').value=''; startApp(); jagaDiam(true); }
   catch (er) { $('#loginMsg').textContent = /Terlalu/.test(er.message) ? er.message : /PIN|Nama/.test(er.message) ? ($('#lNis').hidden ? 'Nama' : 'NIS/NISN') + ' atau PIN salah. Setelah 5 kali salah, akun dikunci 15 menit.' : 'Gagal: ' + er.message; }
 };
+/* PIN bawaan / PIN sementara: wajib diganti sebelum data dibuka */
+function gantiPinWajib() { return new Promise(res => dialog(`<h2>Buat PIN baru</h2><p class="mut">PIN yang dipakai masih PIN bawaan atau PIN sementara. Buat PIN sendiri dulu, baru data terbuka.</p>
+  <form id="gwF" class="row" style="flex-direction:column;align-items:stretch"><label class="f">PIN baru (6–8 angka)<input id="gw1" type="password" inputmode="numeric" autocomplete="new-password"></label><label class="f">Ulangi PIN baru<input id="gw2" type="password" inputmode="numeric" autocomplete="new-password"></label><p id="gwM" class="small" style="color:var(--bad);margin:0;min-height:1.2em"></p>
+  <div class="btns" style="justify-content:flex-end"><button type="button" class="btn" id="gwX">Batal</button><button class="btn pri">Simpan dan masuk</button></div></form>`, close => {
+    const luar = e => { if (e.target.id === 'dlg') selesai(false); }, selesai = v => { $('#dlg').removeEventListener('click', luar); close(); res(v); }; $('#dlg').addEventListener('click', luar);
+    $('#gwX').onclick = () => selesai(false);
+    $('#gwF').onsubmit = async e => { e.preventDefault(); const a = $('#gw1').value.trim(), m = t => $('#gwM').textContent = t; if (!/^\d{6,8}$/.test(a)) return m('PIN harus 6–8 angka.'); if (a !== $('#gw2').value.trim()) return m('Ulangan PIN tidak sama.');
+      try { m('Menyimpan…'); const r = await api('gantiPin', { baru: a }); if (!r.ok) throw Error(r.error); S.pin = a; simpanDev(r.dev); selesai(true); } catch (er) { m('Gagal: ' + er.message); } };
+  })); }
 $('#osisMasuk').onclick = e => { e.preventDefault(); const jadi = $('#lNis').hidden; $('#lNis').hidden = !jadi; $('#lUser').hidden = jadi; e.target.textContent = jadi ? 'Masuk sebagai guru / pegawai' : 'Masuk sebagai pengurus OSIS'; $('#loginMsg').textContent = ''; };
-$('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; LS.set('auth', { user: S.user }); location.reload(); };
+$('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; if (!/^osis:/i.test(S.user) && LS.get('auth', {}).user) LS.set('auth', { user: S.nama }); location.reload(); };
 $('#reloadBtn').onclick = async () => { if(rsPending())return toast('Simpan rapor atau gunakan Muat kelas sebelum menyegarkan data.');try { await reloadData(); toast('Data terbaru dimuat'); } catch (e) { toast('Gagal memuat: ' + e.message); } };
 $('#undoBtn').onclick = doUndo; $('#toastBtn').onclick = doUndo;
 $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').classList.remove('show'); });

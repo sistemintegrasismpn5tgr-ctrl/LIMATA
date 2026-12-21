@@ -59,8 +59,8 @@ function syArsip(el) {
     const wb = XLSX.utils.book_new(), H = Object.keys(r.rows[0]); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([H, ...r.rows.map(x => H.map(h => x[h]))]), shName(b.dataset.ab)); saveFile(`Arsip ${b.dataset.ab}.xlsx`, xlsxBlob(wb)); } catch (e) { toast('Gagal: ' + e.message); } });
 }
 async function syAman(el) {
-  el.innerHTML = `${S.pinAwal ? '<p class="note warn">PIN Admin Sistem masih <b>123456</b> (bawaan). Segera ganti di menu Akun Saya, karena PIN bawaan tertulis di kode yang publik.</p>' : '<p class="note">PIN Admin Sistem sudah bukan PIN bawaan.</p>'}
-   <ul class="small"><li>Setelah 5 kali PIN salah, nama tersebut dikunci 15 menit.</li><li>Bila tidak memilih "Ingat saya", aplikasi keluar sendiri setelah 30 menit tanpa aktivitas.</li><li>Setiap kali masuk tercatat di bawah (nama, waktu, perangkat).</li></ul>
+  el.innerHTML = `<p class="note">PIN bawaan dan PIN sementara wajib diganti sebelum data terbuka.</p>
+   <ul class="small"><li>Setelah 5 kali PIN salah, akun dikunci 15 menit. Perangkat yang pernah berhasil masuk dihitung terpisah, jadi tidak ikut terkunci oleh orang lain.</li><li>Bila tidak memilih "Ingat saya", aplikasi keluar sendiri setelah 30 menit tanpa aktivitas.</li><li>Setiap kali masuk tercatat di bawah (nama, waktu, perangkat).</li></ul>
    <h3>Riwayat masuk terakhir</h3><div id="amL" class="small mut">Memuat…</div>`;
   try { const r = await api('log', { aksi: 'masuk', jumlah: 100 }); if (!r.ok) throw Error(r.error); const L = r.log.filter(x => x.aksi === 'masuk').slice(0, 100);
     $('#amL').innerHTML = `<div class="scroll" style="max-height:50vh"><table><thead><tr><th>Waktu</th><th>Nama</th><th>Perangkat</th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(x.waktu)}</td><td>${esc(x.oleh)}</td><td class="small mut">${esc(/Android|iPhone|iPad/.test(x.ket) ? 'HP/tablet' : /Windows/.test(x.ket) ? 'Windows' : /Mac/.test(x.ket) ? 'Mac' : x.ket.slice(0, 40))}</td></tr>`).join('') || '<tr><td colspan="3">Belum ada.</td></tr>'}</tbody></table></div>`; } catch (e) { $('#amL').textContent = 'Gagal memuat: ' + e.message; }

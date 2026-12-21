@@ -225,3 +225,13 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 - Tahap 9 lulus lokal untuk 107 regresi, 1.003 pemeriksaan akses, sembilan skrip Chromium, emulator 24 guru dan paket uji. Sesi Chromium bukan dua perangkat fisik. Pengujian Google terpisah, kuota pada kondisi nyata, leger sekolah dan cetak fisik belum diverifikasi.
 - Tahap 10 selesai. GitHub Actions https://github.com/sistemintegrasismpn5tgr-ctrl/LIMATA/actions/runs/49433858665 sukses untuk validate dan deploy pada Apps Script yang sudah digunakan. Halaman https://sistemintegrasismpn5tgr-ctrl.github.io/LIMATA/ dan assets/sekolah.webp cocok byte demi byte dengan artefak lokal. GET Apps Script tanpa data merespons HTTP 200. Tidak ada login produksi atau penulisan presensi fiktif ke sekolah saat validasi ini.
 - Lanjutan berupa verifikasi pemakaian oleh sekolah, termasuk sinkronisasi pada dua perangkat, pemantauan kuota dan cetak F4. Jangan memasukkan data simulasi ke produksi. Tidak perlu mengulang rilis ini.
+
+## Pengamanan akun dan data · 21 Desember 2026
+
+- Masuk: nama diketik (nama lengkap, tanpa gelar, atau NIP). Action `daftarNama` dihapus. PIN bawaan dan PIN sementara wajib diganti sebelum data terbuka. `setup()` membuat PIN Admin acak.
+- PIN salah dihitung per akun. Perangkat yang pernah berhasil masuk punya hitungan sendiri.
+- Kepemilikan diperiksa server untuk jurnal, presMapel, kokNilai, anggotaEks, presEks, jurnalLab dan disposisi (`validasiMilik_`).
+- Profil pegawai dan mutasi siswa disaring per peran.
+- Akun Kepala Sekolah dan BK: PIN tidak dapat dibuat ulang oleh Admin. BK oleh Kepala Sekolah; Kepala Sekolah lewat `resetPinKepsek` di editor Apps Script. Pergantian pejabat: ajukan akun baru lalu disetujui, atau `lepasKepsek`.
+- Penyimpanan: tulis tuntas dulu, baru cache dibersihkan dan kunci dilepas. Penolakan satu tabel tidak menahan antrean tabel lain.
+- Uji: `tests/keamanan.cjs` (dijalankan juga oleh `tests/peran.cjs`). Seluruh pengujian memakai data fiktif; belum diuji di server sekolah.

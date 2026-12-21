@@ -81,7 +81,7 @@ Setelah `Code.gs` diubah: **Terapkan → Kelola penerapan → Edit → Versi bar
 
 ## Mulai pakai
 
-1. Buka aplikasinya, pilih **Admin Sistem (PIN utama)**, lalu masuk dengan PIN awal **123456**. Segera ganti PIN di menu **Akun Saya**.
+1. Buka aplikasinya, ketik **Admin Sistem**, lalu masuk dengan PIN awal yang tampil di Log eksekusi saat `setup` dijalankan. PIN bawaan wajib diganti sebelum data terbuka.
 2. **Pengaturan Sekolah**: isi tahun pelajaran, semester, kepala sekolah, dan kop.
 3. **Siswa → Impor dari Excel**, **Mata Pelajaran**, **Rombel & Penempatan**, **Pembagian Tugas** (Admin Sistem bisa mengisi semuanya).
 4. **Pegawai & Akun**: impor pegawai dari Excel, lalu klik nama untuk memberi peran. PIN muncul sekali; unduh atau salin untuk dibagikan secara pribadi.

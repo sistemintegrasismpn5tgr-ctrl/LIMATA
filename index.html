@@ -349,7 +349,7 @@ body.kurikulum-jp:has(#app:not([hidden])){--bg:#f7f7fe;--ink:#272449;--muted:#68
   <div class="logo"><img src="assets/logo-kota.png" alt="Lambang Kota Tangerang"><img src="assets/logo-smpn5.png" alt="Logo SMP Negeri 5 Tangerang"></div><div class="ttl">LIMATA</div><p class="mut" style="font-size:1rem">Sistem Informasi Terintegrasi<br><b>UPT Satuan Pendidikan SMP Negeri 5 Tangerang</b></p>
   <form id="fLogin" class="row" style="flex-direction:column;align-items:stretch">
    <label class="f" id="lUrl" hidden>Alamat server (URL Apps Script)<input id="iUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
-   <label class="f" id="lUser">Nama<select id="iUser"><option value="">Memuat daftar nama…</option></select></label>
+   <label class="f" id="lUser">Nama atau NIP<input id="iUser" autocomplete="username" autocapitalize="words" spellcheck="false" placeholder="nama lengkap (gelar boleh dilewati)"></label>
    <label class="f" id="lNis" hidden>NIS / NISN pengurus OSIS<input id="iNis" inputmode="numeric" autocomplete="username" placeholder="nomor induk siswa"></label>
    <label class="f">PIN<span class="pw"><input id="iPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN dari Admin Sistem"><button type="button" class="eye" aria-label="Tampilkan PIN">Lihat</button></span></label>
    <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="iRem" checked style="min-height:0;width:18px;height:18px"> Ingat nama saja (PIN tidak disimpan)</label>
@@ -418,7 +418,7 @@ const userName = id => ((S.d.users || []).find(u => u.id === id) || {}).nama || 
 async function api(action, body = {}, signal) {
   if (S.as) return {ok:false,error:'Mode pratinjau: tindakan server diblokir.'};
   if (!S.url) throw new Error('Alamat server belum diisi');
-  const r = await fetch(S.url, { signal, method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, user: S.user, pin: S.pin }, body)), redirect: 'follow' });
+  const r = await fetch(S.url, { signal, method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, user: S.user, pin: S.pin, dev: LS.get('dev', []) }, body)), redirect: 'follow' });
   if (!r.ok) throw new Error('Server menjawab ' + r.status);
   return r.json();
 }
@@ -437,16 +437,17 @@ function scheduleFlush(ms) { clearTimeout(flushT); flushT = setTimeout(flush, ms
 const pending = () => Object.values(Q).reduce((s, o) => s + Object.keys(o).length, 0);
 async function flush() {
   if (S.as || flushing) return; const ts = Object.keys(Q).filter(t => Object.keys(Q[t]).length); if (!ts.length) { setSync(); return; }
-  flushing = true; setSync('busy');
+  flushing = true; setSync('busy'); let ditolak = '';
   try {
     for (const t of ts) {
       const batch = Object.values(Q[t]).slice(0, 300);
       const r = await api('upsert', { table: t, rows: batch });
-      if (!r.ok) { toast('Belum tersimpan: ' + r.error); throw Error(r.error || 'Server menolak perubahan'); }
+      if (!r.ok) { ditolak = r.error || 'Server menolak perubahan'; toast('Belum tersimpan: ' + ditolak); continue; } /* data lain tetap dikirim */
       if (r.n !== batch.length) throw Error('Konfirmasi jumlah baris tidak cocok');
       batch.forEach(b => { if (Q[t][b.id] === b) delete Q[t][b.id]; });
       LS.set(qKey(), Q);
     }
+    if (ditolak) throw Error(ditolak);
     setSync(); if (pending()) scheduleFlush(300);
   } catch (e) { setSync('err'); scheduleFlush(8000); }
   finally { flushing = false; }
@@ -476,11 +477,9 @@ document.addEventListener('click', e => { const b = e.target.closest('.pw .eye')
 
 /* ===== Masuk ===== */
 const ADMIN_UTAMA = 'Admin Sistem (PIN utama)';
-async function loadNama() {
-  const sel = $('#iUser'); if (!S.url) { $('#lUrl').hidden = false; sel.innerHTML = '<option value="">Isi alamat server dulu</option>'; return; }
-  try { const r = await api('daftarNama'); const saved = LS.get('auth', {}).user; sel.innerHTML = '<option value="">— pilih nama —</option>' + r.nama.map(n => `<option ${n === saved ? 'selected' : ''}>${esc(n)}</option>`).join('') + `<option ${saved === ADMIN_UTAMA ? 'selected' : ''}>${ADMIN_UTAMA}</option>`; }
-  catch (e) { sel.innerHTML = '<option value="">Server tidak terjangkau</option>'; $('#loginMsg').textContent = 'Tidak bisa terhubung ke server. Periksa internet atau alamat server.'; $('#lUrl').hidden = false; }
-}
+function loadNama() { if (!S.url) $('#lUrl').hidden = false; const u = LS.get('auth', {}).user; $('#iUser').value = u && !/^osis:/i.test(u) ? u : ''; }
+/* tanda perangkat: bukti pernah berhasil masuk di sini, supaya PIN salah dari orang lain tidak mengunci perangkat ini */
+const simpanDev = d => { if (d) LS.set('dev', [d, ...LS.get('dev', []).filter(x => x !== d)].slice(0, 20)); };
 /* ===== Lazy loading per modul: saat masuk hanya data inti; tabel lain diambil otomatis saat pertama dipakai menu ===== */
 const BELUM = new WeakSet(); let ANTRI_MUAT = new Set(), tMuat = null, MUAT_JALAN = 0;
 function terapkanQ(t) { const L = S.d[t]; if (!Q[t] || !Array.isArray(L)) return; for (const id in Q[t]) { const row = Q[t][id], i = L.findIndex(x => x.id === id); if (i >= 0) L[i] = row; else L.push(row); } }
@@ -508,8 +507,9 @@ async function muatAntrian() {
 async function doLogin(user, pin, masuk) {
   S.user = user; S.pin = pin;
   const r = await api('getAll', Object.assign({ inti: 1 }, masuk ? { masuk: true, perangkat: navigator.userAgent } : {}));
-  if (!r.ok) throw new Error(r.error);
-  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.sebagian ? bungkusData(r.data, r.tersedia) : r.data, pinAwal: !!r.pinAwal });
+  if (!r.ok) throw Object.assign(new Error(r.error), { wajibGanti: !!r.wajibGanti });
+  simpanDev(r.dev);
+  Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.sebagian ? bungkusData(r.data, r.tersedia) : r.data });
   if (!r.sebagian) S.tersedia = new Set();
   Q = LS.get(qKey(), {}); for (const t in Q) { if (!r.sebagian || t in r.data) { S.d[t] = S.d[t] || []; terapkanQ(t); } }
   return r;
@@ -519,12 +519,22 @@ $('#fLogin').onsubmit = async e => {
   e.preventDefault(); const url = $('#iUrl').value.trim(); if (url) { S.url = url; LS.set('url', url); }
   const osis = !$('#lNis').hidden, user = osis ? ($('#iNis').value.replace(/\s/g, '') ? 'osis:' + $('#iNis').value.replace(/\s/g, '') : '') : $('#iUser').value, pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
   if (!S.url) { $('#loginMsg').textContent = 'Isi alamat server.'; return; }
-  if (!user || !pin) { if (!user && url) await loadNama(); $('#loginMsg').textContent = !user ? (osis ? 'Isi NIS/NISN.' : 'Pilih nama Anda.') : 'Isi PIN.'; return; }
-  try { $('#loginMsg').textContent = 'Memuat…'; await doLogin(user, pin, true); if (!osis) LS.set('auth', $('#iRem').checked ? { user } : {}); $('#iPin').value=''; startApp(); jagaDiam(true); }
+  if (!user || !pin) { $('#loginMsg').textContent = !user ? (osis ? 'Isi NIS/NISN.' : 'Isi nama atau NIP Anda.') : 'Isi PIN.'; return; }
+  try { $('#loginMsg').textContent = 'Memuat…'; try { await doLogin(user, pin, true); } catch (er) { if (!er.wajibGanti) throw er; $('#loginMsg').textContent = ''; if (!await gantiPinWajib()) { S.pin = ''; $('#iPin').value = ''; $('#loginMsg').textContent = 'PIN belum diganti, jadi data belum dibuka.'; return; } await doLogin(user, S.pin, true); }
+    if (!osis) LS.set('auth', $('#iRem').checked ? { user: S.nama } : {}); $('#iPin').value=''; startApp(); jagaDiam(true); }
   catch (er) { $('#loginMsg').textContent = /Terlalu/.test(er.message) ? er.message : /PIN|Nama/.test(er.message) ? ($('#lNis').hidden ? 'Nama' : 'NIS/NISN') + ' atau PIN salah. Setelah 5 kali salah, akun dikunci 15 menit.' : 'Gagal: ' + er.message; }
 };
+/* PIN bawaan / PIN sementara: wajib diganti sebelum data dibuka */
+function gantiPinWajib() { return new Promise(res => dialog(`<h2>Buat PIN baru</h2><p class="mut">PIN yang dipakai masih PIN bawaan atau PIN sementara. Buat PIN sendiri dulu, baru data terbuka.</p>
+  <form id="gwF" class="row" style="flex-direction:column;align-items:stretch"><label class="f">PIN baru (6–8 angka)<input id="gw1" type="password" inputmode="numeric" autocomplete="new-password"></label><label class="f">Ulangi PIN baru<input id="gw2" type="password" inputmode="numeric" autocomplete="new-password"></label><p id="gwM" class="small" style="color:var(--bad);margin:0;min-height:1.2em"></p>
+  <div class="btns" style="justify-content:flex-end"><button type="button" class="btn" id="gwX">Batal</button><button class="btn pri">Simpan dan masuk</button></div></form>`, close => {
+    const luar = e => { if (e.target.id === 'dlg') selesai(false); }, selesai = v => { $('#dlg').removeEventListener('click', luar); close(); res(v); }; $('#dlg').addEventListener('click', luar);
+    $('#gwX').onclick = () => selesai(false);
+    $('#gwF').onsubmit = async e => { e.preventDefault(); const a = $('#gw1').value.trim(), m = t => $('#gwM').textContent = t; if (!/^\d{6,8}$/.test(a)) return m('PIN harus 6–8 angka.'); if (a !== $('#gw2').value.trim()) return m('Ulangan PIN tidak sama.');
+      try { m('Menyimpan…'); const r = await api('gantiPin', { baru: a }); if (!r.ok) throw Error(r.error); S.pin = a; simpanDev(r.dev); selesai(true); } catch (er) { m('Gagal: ' + er.message); } };
+  })); }
 $('#osisMasuk').onclick = e => { e.preventDefault(); const jadi = $('#lNis').hidden; $('#lNis').hidden = !jadi; $('#lUser').hidden = jadi; e.target.textContent = jadi ? 'Masuk sebagai guru / pegawai' : 'Masuk sebagai pengurus OSIS'; $('#loginMsg').textContent = ''; };
-$('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; LS.set('auth', { user: S.user }); location.reload(); };
+$('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; if (!/^osis:/i.test(S.user) && LS.get('auth', {}).user) LS.set('auth', { user: S.nama }); location.reload(); };
 $('#reloadBtn').onclick = async () => { if(rsPending())return toast('Simpan rapor atau gunakan Muat kelas sebelum menyegarkan data.');try { await reloadData(); toast('Data terbaru dimuat'); } catch (e) { toast('Gagal memuat: ' + e.message); } };
 $('#undoBtn').onclick = doUndo; $('#toastBtn').onclick = doUndo;
 $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').classList.remove('show'); });
@@ -716,7 +726,6 @@ function berandaHariIni() {
   if (ganti.length) bag.push(`<div class="note">Hari ini Bapak/Ibu menjadi <b>guru pengganti</b>: ${ganti.sort((a, b) => a.jam - b.jam).map(x => `jam ${x.jam} kelas ${esc(rbN[x.rombelId] || '?')} (${esc(mapelOf(x.mapelId).kode || '')}, menggantikan ${esc(userName(x.guruId))})${x.ket ? ' – ' + esc(x.ket) : ''}`).join('; ')}.</div>`);
   const dsp = 'disposisi' in S.d ? live('disposisi').filter(d => String(d.kepada).split(',').includes(S.id) && d.status !== 'Selesai') : [];
   if (dsp.length) bag.push(`<div class="note">Ada <b>${dsp.length}</b> disposisi surat untuk Bapak/Ibu yang belum selesai. <a href="#tu">Buka</a></div>`);
-  if (S.pinAwal) bag.push('<div class="note warn">PIN Admin Sistem masih <b>123456</b>. Segera ganti di menu Akun Saya.</div>');
   if ('kalender' in S.d) { const sp = isoLokal(new Date(Date.now() + 7 * 864e5)), ag = live('kalender').filter(k => (k.selesai || k.mulai) >= t && k.mulai <= sp).sort((a, b) => a.mulai.localeCompare(b.mulai)); if (ag.length) bag.push(`<p class="small">Agenda 7 hari ke depan: ${ag.map(k => `<b>${esc(tgl2(k.mulai))}</b> ${esc(k.nama)}`).join(' · ')} <a href="#kalender">Kalender</a></p>`); }
 
   if ('rapat' in S.d) live('rapat').filter(r => r.tanggal === t).forEach(r => { const ikut = pesertaRapat(r).some(g => g.id === S.id), h = hadirRapat(r.id)[S.id]; if (ikut && !(h && h.status)) bag.push(`<div class="note">Hari ini ada rapat <b>${esc(r.acara)}</b> pukul ${esc(r.mulai)} di ${esc(r.tempat)}. <a href="#rapat">Isi kehadiran</a></div>`); });
@@ -1774,7 +1783,7 @@ function aturAgamaNI() {
 }
 function dukData() {
   const jabR = j => JAB.indexOf(j || ''), grp = g => /PNS/.test(g.status || '') && g.gol ? 0 : /PPPK|P3K/.test(g.status || '') ? 1 : 2;
-  const cmp = (a, b) => (grp(a) - grp(b)) || (golRank(b.gol) - golRank(a.gol)) || String(a.tmtGol || '9').localeCompare(String(b.tmtGol || '9')) || (jabR(b.jabatan) - jabR(a.jabatan)) || String(a.tmtKerja || '9').localeCompare(String(b.tmtKerja || '9')) || String(a.tglLahir || '9').localeCompare(String(b.tglLahir || '9'));
+  const cmp = (a, b) => (grp(a) - grp(b)) || (golRank(b.gol) - golRank(a.gol)) || String(a.tmtGol || '9').localeCompare(String(b.tmtGol || '9')) || (jabR(b.jabatan) - jabR(a.jabatan)) || String(a.tmtKerja || '9').localeCompare(String(b.tmtKerja || '9')) || String(a.urutLahir || a.tglLahir || '9').localeCompare(String(b.urutLahir || b.tglLahir || '9'));
   const urut = list => { const ks = list.filter(isKepsek), rest = list.filter(g => !ks.includes(g)); return [...ks, ...rest.filter(g => +g.urutDUK > 0).sort((a, b) => a.urutDUK - b.urutDUK), ...rest.filter(g => !(+g.urutDUK > 0)).sort(cmp)]; };
   const G = pegawaiP('Guru'); return { pend: urut(G.filter(g => !RE_LUAR_DUK.test(g.status || ''))), tend: urut(pegawaiP('Tendik')), luar: G.filter(g => RE_LUAR_DUK.test(g.status || '')).sort(urutNama) };
 }
@@ -5506,8 +5515,8 @@ function syArsip(el) {
     const wb = XLSX.utils.book_new(), H = Object.keys(r.rows[0]); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([H, ...r.rows.map(x => H.map(h => x[h]))]), shName(b.dataset.ab)); saveFile(`Arsip ${b.dataset.ab}.xlsx`, xlsxBlob(wb)); } catch (e) { toast('Gagal: ' + e.message); } });
 }
 async function syAman(el) {
-  el.innerHTML = `${S.pinAwal ? '<p class="note warn">PIN Admin Sistem masih <b>123456</b> (bawaan). Segera ganti di menu Akun Saya, karena PIN bawaan tertulis di kode yang publik.</p>' : '<p class="note">PIN Admin Sistem sudah bukan PIN bawaan.</p>'}
-   <ul class="small"><li>Setelah 5 kali PIN salah, nama tersebut dikunci 15 menit.</li><li>Bila tidak memilih "Ingat saya", aplikasi keluar sendiri setelah 30 menit tanpa aktivitas.</li><li>Setiap kali masuk tercatat di bawah (nama, waktu, perangkat).</li></ul>
+  el.innerHTML = `<p class="note">PIN bawaan dan PIN sementara wajib diganti sebelum data terbuka.</p>
+   <ul class="small"><li>Setelah 5 kali PIN salah, akun dikunci 15 menit. Perangkat yang pernah berhasil masuk dihitung terpisah, jadi tidak ikut terkunci oleh orang lain.</li><li>Bila tidak memilih "Ingat saya", aplikasi keluar sendiri setelah 30 menit tanpa aktivitas.</li><li>Setiap kali masuk tercatat di bawah (nama, waktu, perangkat).</li></ul>
    <h3>Riwayat masuk terakhir</h3><div id="amL" class="small mut">Memuat…</div>`;
   try { const r = await api('log', { aksi: 'masuk', jumlah: 100 }); if (!r.ok) throw Error(r.error); const L = r.log.filter(x => x.aksi === 'masuk').slice(0, 100);
     $('#amL').innerHTML = `<div class="scroll" style="max-height:50vh"><table><thead><tr><th>Waktu</th><th>Nama</th><th>Perangkat</th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(x.waktu)}</td><td>${esc(x.oleh)}</td><td class="small mut">${esc(/Android|iPhone|iPad/.test(x.ket) ? 'HP/tablet' : /Windows/.test(x.ket) ? 'Windows' : /Mac/.test(x.ket) ? 'Mac' : x.ket.slice(0, 40))}</td></tr>`).join('') || '<tr><td colspan="3">Belum ada.</td></tr>'}</tbody></table></div>`; } catch (e) { $('#amL').textContent = 'Gagal memuat: ' + e.message; }
@@ -5744,15 +5753,16 @@ VIEWS.pegawai = el => {
   el.innerHTML = `${adm && tunggu.length ? `<div class="sheet"><span class="pill">Pengajuan peran menunggu Kepala Sekolah (${tunggu.length})</span><table><thead><tr><th>Pegawai</th><th>Peran</th><th>Diajukan</th><th>Alasan</th><th></th></tr></thead><tbody>${tunggu.map(x => `<tr><td>${esc(userName(x.userId))}</td><td><b>${esc(x.peran)}</b></td><td class="small">${esc(x.pengaju)} · ${esc(x.inputPada || '')}</td><td class="small">${esc(x.alasan)}</td><td><button class="btn sm" data-qbatal="${esc(x.id)}">Batalkan</button></td></tr>`).join('')}</tbody></table></div>` : ''}
   <div class="sheet"><span class="pill">Pegawai & akun · ${us.filter(u => u.aktif !== '0').length} aktif</span>
    ${w ? `<div class="btns" style="margin-bottom:10px"><button class="btn pri sm" id="pAdd">+ Tambah pegawai</button><label class="btn sm" style="cursor:pointer">Impor pegawai dari Excel<input type="file" id="pImp" accept=".xlsx,.xls,.csv" hidden></label><button class="btn sm" id="pTpl">Unduh format Excel</button></div>` : '<div class="note small" style="margin-bottom:12px">Peran Anda dapat melihat data ini. Data pegawai dikelola <b>TU</b>; peran dan PIN oleh <b>Admin Sistem</b>.</div>'}
-   <p class="small mut">${adm ? 'Satu pegawai bisa punya beberapa peran. Admin Sistem bisa memberi semua peran secara langsung (tercatat di Log Aktivitas). PIN 6 angka dibuat otomatis saat pegawai pertama kali diberi peran dan hanya tampil sekali.' : tu ? 'TU mengelola data pegawai. Peran dan PIN diatur oleh Admin Sistem.' : ''}</p>
+   <p class="small mut">${adm ? 'Satu pegawai bisa punya beberapa peran. Peran BK, keuangan, dan Kepala Sekolah menunggu persetujuan Kepala Sekolah. PIN akun BK dan Kepala Sekolah tidak dibuat ulang oleh Admin. PIN 6 angka dibuat otomatis saat pegawai pertama kali diberi peran dan hanya tampil sekali.' : tu ? 'TU mengelola data pegawai. Peran dan PIN diatur oleh Admin Sistem.' : ''}</p>
    <div class="row" style="margin-bottom:10px"><label class="f">Cari<input id="pQ" value="${esc(q)}" placeholder="nama / NIP"></label><label class="f">Peran<select id="pP"><option value="">Semua</option>${PERAN.concat(['(tanpa akun)']).map(r => `<option ${r === fP ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></label></div>
    <div class="scroll" style="max-height:65vh"><table><thead><tr><th>Nama</th><th>NIP</th><th>Jabatan</th><th>Jenis</th><th>Peran di LIMATA</th><th>Status</th></tr></thead><tbody>
-   ${rows.map(u => `<tr class="click" data-u="${esc(u.id)}" ${u.aktif === '0' ? 'style="opacity:.55"' : ''}><td><b>${esc(u.nama)}</b>${u.id === S.id ? ' <span class="small mut">(Anda)</span>' : ''}</td><td class="small">${esc(u.nip)}</td><td class="small">${esc(u.jabatan)}</td><td>${esc(u.jenis || 'Guru')}</td><td><div class="chips">${peranOf(u).map(r => `<span class="tag">${esc(r)}</span>`).join('') || '<span class="small mut">belum punya akun</span>'}${tunggu.filter(x => x.userId === u.id).map(x => `<span class="tag wait">${esc(x.peran)} · menunggu</span>`).join('')}</div></td><td>${u.aktif === '0' ? '<span class="tag no">nonaktif</span>' : peranOf(u).length ? (u.adaPin ? '<span class="tag ok">bisa masuk</span>' : '<span class="tag wait">belum ada PIN</span>') : '<span class="tag">data saja</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Belum ada pegawai.</td></tr>'}</tbody></table></div>
+   ${rows.map(u => `<tr class="click" data-u="${esc(u.id)}" ${u.aktif === '0' ? 'style="opacity:.55"' : ''}><td><b>${esc(u.nama)}</b>${u.id === S.id ? ' <span class="small mut">(Anda)</span>' : ''}</td><td class="small">${esc(u.nip)}</td><td class="small">${esc(u.jabatan)}</td><td>${esc(u.jenis || 'Guru')}</td><td><div class="chips">${peranOf(u).map(r => `<span class="tag">${esc(r)}</span>`).join('') || '<span class="small mut">belum punya akun</span>'}${tunggu.filter(x => x.userId === u.id).map(x => `<span class="tag wait">${esc(x.peran)} · menunggu</span>`).join('')}</div></td><td>${u.aktif === '0' ? '<span class="tag no">nonaktif</span>' : peranOf(u).length ? (u.adaPin ? '<span class="tag ok">bisa masuk</span>' : '<span class="tag wait">belum ada PIN</span>') : '<span class="tag">data saja</span>'}${!S.as && has('Kepala Sekolah') && u.id !== S.id && u.aktif !== '0' && peranOf(u).some(r => r === 'BK' || r === 'Kepala Sekolah') ? ` <button class="btn sm" data-bkpin="${esc(u.id)}">Buat PIN baru</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Belum ada pegawai.</td></tr>'}</tbody></table></div>
    ${w && batches.length ? `<details style="margin-top:14px"><summary>Riwayat impor pegawai (${batches.length})</summary>${batches.map(b => `<p class="row">${esc(b.replace(/^imp-/, '').replace('T', ' ').slice(0, 16))} · ${us.filter(u => u.batch === b && u.aktif !== '0').length} pegawai <button class="btn sm dan" data-pb="${esc(b)}">Batalkan impor ini</button></p>`).join('')}</details>` : ''}</div>`;
   $('#pQ').onchange = e => { LS.set('pQ', e.target.value); render(); };
   $('#pP').onchange = e => { LS.set('pP', e.target.value); render(); };
   el.querySelectorAll('tr[data-u]').forEach(tr => tr.onclick = () => w ? editPegawai(us.find(u => u.id === tr.dataset.u)) : null);
   el.querySelectorAll('[data-qbatal]').forEach(b => b.onclick = async () => { try { const r = await api('batalPengajuan', { id: b.dataset.qbatal }); if (!r.ok) throw new Error(r.error); await reloadData(); toast('Pengajuan dibatalkan'); } catch (e) { toast('Gagal: ' + e.message); } });
+  el.querySelectorAll('[data-bkpin]').forEach(b => b.onclick = async () => { const u = us.find(x => x.id === b.dataset.bkpin); if (!await ask('Buat PIN baru untuk ' + u.nama + '?', 'PIN lama tidak berlaku lagi. Serahkan PIN sementara langsung kepada yang bersangkutan.', 'Buat PIN')) return; try { const r = await api('resetPin', { id: u.id }); if (!r.ok) throw new Error(r.error); await reloadData(); tampilPin([{ nama: u.nama, pin: r.pin }]); } catch (e) { toast('Gagal: ' + e.message); } });
   if (!w) return;
   $('#pAdd').onclick = () => editPegawai(null);
   $('#pTpl').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Nama', 'NIP', 'Jabatan', 'Jenis (Guru/Tendik)'], ['DEVY SYLVYA, S.Pd.', '198001012006042001', 'Guru IPA / Wakasek Kurikulum', 'Guru']]), 'Pegawai'); saveFile('Format Impor Pegawai LIMATA.xlsx', xlsxBlob(wb)); };
@@ -5767,12 +5777,13 @@ async function kirimPegawai(list, batch) {
 }
 function editPegawai(u) {
   const adm = isAdmin(), baru = !u; u = u || { nama: '', nip: '', jabatan: '', jenis: 'Guru', peran: '', aktif: '1' };
+  const jaga = peranOf(u).some(r => r === 'BK' || r === 'Kepala Sekolah');
   const mine = peranOf(u), tunggu = live('pengajuan').filter(x => x.status === 'Menunggu' && x.userId === u.id).map(x => x.peran);
   dialog(`<h2>${baru ? 'Pegawai baru' : esc(u.nama)}</h2>
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"><label class="f">Nama + gelar<input id="eN" value="${esc(u.nama)}"></label><label class="f">NIP<input id="eNip" value="${esc(u.nip)}" inputmode="numeric"></label><label class="f">Jabatan<input id="eJ" value="${esc(u.jabatan)}" placeholder="mis. Guru IPA"></label><label class="f">Jenis<select id="eJn">${JENIS.map(j => `<option ${(u.jenis || 'Guru') === j ? 'selected' : ''}>${j}</option>`).join('')}</select></label></div>
    ${adm ? `<h3 style="margin:14px 0 6px">Peran di LIMATA</h3><div class="chips">${PERAN.map(r => `<label class="chk"><input type="checkbox" value="${esc(r)}" ${mine.includes(r) ? 'checked' : ''}> ${esc(r)}${SENSITIF.includes(r) ? ' <span class="lock">rahasia/keuangan</span>' : ''}${tunggu.includes(r) ? ' <span class="tag wait">menunggu</span>' : ''}</label>`).join('')}</div>
    <label class="f" style="margin-top:8px">Catatan (opsional, masuk log)<input id="eAl" placeholder="mis. SK pembagian tugas no. ..."></label>` : ''}
-   <div class="btns" style="justify-content:space-between;margin-top:14px"><div class="btns">${adm && !baru ? `<button class="btn sm" id="ePin">${u.adaPin ? 'Buat PIN baru' : 'Buat PIN'}</button><button class="btn sm ${u.aktif === '0' ? '' : 'dan'}" id="eAkt">${u.aktif === '0' ? 'Aktifkan lagi' : 'Nonaktifkan'}</button>` : ''}</div><div class="btns"><button class="btn" id="eNo">Batal</button><button class="btn pri" id="eOk">Simpan</button></div></div>`, close => {
+   <div class="btns" style="justify-content:space-between;margin-top:14px"><div class="btns">${adm && !baru ? `${jaga ? '' : `<button class="btn sm" id="ePin">${u.adaPin ? 'Buat PIN baru' : 'Buat PIN'}</button>`}<button class="btn sm ${u.aktif === '0' ? '' : 'dan'}" id="eAkt">${u.aktif === '0' ? 'Aktifkan lagi' : 'Nonaktifkan'}</button>` : ''}</div><div class="btns"><button class="btn" id="eNo">Batal</button><button class="btn pri" id="eOk">Simpan</button></div></div>`, close => {
     $('#eNo').onclick = close;
     $('#eOk').onclick = async () => { const nama = $('#eN').value.trim(); if (!nama) { toast('Nama wajib diisi'); return; } const g = { id: u.id, nama, nip: $('#eNip').value.trim(), jabatan: $('#eJ').value.trim(), jenis: $('#eJn').value }; if (adm) { g.peran = $$('#dlgBody .chk input:checked').map(i => i.value).join(', '); g.alasan = $('#eAl').value.trim(); } close(); await kirimPegawai([g]); };
     $('#ePin') && ($('#ePin').onclick = async () => { if (!peranOf(u).length) { toast('Beri peran dulu, simpan, lalu buat PIN'); return; } close(); if (u.adaPin && !await ask('Buat PIN baru untuk ' + u.nama + '?', 'PIN lama tidak berlaku lagi.', 'Buat PIN')) return; try { const r = await api('resetPin', { id: u.id }); if (!r.ok) throw new Error(r.error); await reloadData(); tampilPin([{ nama: u.nama, pin: r.pin }]); } catch (e) { toast('Gagal: ' + e.message); } });
@@ -5792,13 +5803,13 @@ async function imporPegawai(files) {
     $('#ipOk') && ($('#ipOk').onclick = async () => { close(); if (await kirimPegawai(baru.concat(upd).map(r => r.g), 'imp-' + new Date().toISOString().slice(0, 19))) toast(`${baru.length} pegawai baru, ${upd.length} diperbarui`); });
   });
 }
-function tampilPin(list) {
+function tampilPin(list, pesan) {
   const link = location.href.split('#')[0];
-  dialog(`<h2>PIN LIMATA</h2><p class="small mut">Simpan atau bagikan sekarang. PIN tidak bisa dilihat lagi setelah jendela ini ditutup (bisa dibuat ulang). Jangan kirim PIN ke grup.</p><div class="scroll" style="max-height:50vh"><table><thead><tr><th>Nama</th><th>PIN</th></tr></thead><tbody>${list.map(p => `<tr><td>${esc(p.nama)}</td><td><b style="font-size:1.2rem;letter-spacing:.1em">${esc(p.pin)}</b></td></tr>`).join('')}</tbody></table></div>
+  dialog(`<h2>PIN LIMATA</h2><p class="small mut">Simpan atau bagikan sekarang. PIN tidak bisa dilihat lagi setelah jendela ini ditutup (bisa dibuat ulang). Jangan kirim PIN ke grup.</p>${pesan ? `<p class="note warn">${esc(pesan)}</p>` : ''}<div class="scroll" style="max-height:50vh"><table><thead><tr><th>Nama</th><th>PIN</th></tr></thead><tbody>${list.map(p => `<tr><td>${esc(p.nama)}</td><td><b style="font-size:1.2rem;letter-spacing:.1em">${esc(p.pin)}</b></td></tr>`).join('')}</tbody></table></div>
    <div class="btns" style="margin-top:12px"><button class="btn" id="pinX">Unduh daftar PIN (Excel)</button><button class="btn" id="pinC">Salin teks untuk WhatsApp pribadi</button><button class="btn pri" id="pinOk">Sudah disimpan</button></div>`, close => {
     $('#pinOk').onclick = close;
     $('#pinX').onclick = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(list.map(p => ({ Nama: p.nama, PIN: p.pin, Link: link }))), 'PIN'); saveFile('PIN LIMATA.xlsx', xlsxBlob(wb)); };
-    $('#pinC').onclick = async () => { const t = list.map(p => `Yth. ${p.nama}\nLIMATA SMPN 5 Tangerang: ${link}\nPIN: ${p.pin} (bisa diganti di menu Akun Saya)`).join('\n\n'); try { await navigator.clipboard.writeText(t); toast('Teks disalin'); } catch (e) { toast('Tidak bisa menyalin otomatis'); } };
+    $('#pinC').onclick = async () => { const t = list.map(p => `Yth. ${p.nama}\nLIMATA SMPN 5 Tangerang: ${link}\nMasuk dengan nama Anda atau NIP\nPIN: ${p.pin} (bisa diganti di menu Akun Saya)`).join('\n\n'); try { await navigator.clipboard.writeText(t); toast('Teks disalin'); } catch (e) { toast('Tidak bisa menyalin otomatis'); } };
   });
 }
 
@@ -5807,7 +5818,7 @@ VIEWS.setuju = el => {
   const all = live('pengajuan').slice().sort((a, b) => (b.status === 'Menunggu') - (a.status === 'Menunggu') || String(b.inputPada).localeCompare(a.inputPada));
   el.innerHTML = `<div class="sheet"><span class="pill">Persetujuan peran</span><p class="small mut">Peran BK dan keuangan (Bendahara, Petugas Kas, Pemeriksa Kas), serta peran yang diberikan Admin Sistem untuk akunnya sendiri, baru aktif setelah Bapak/Ibu setujui. Pengajuan untuk akun Bapak/Ibu sendiri tidak bisa disetujui sendiri.</p>
    <div class="scroll"><table><thead><tr><th>Pegawai</th><th>Peran</th><th>Diajukan oleh</th><th>Alasan</th><th>Status</th><th></th></tr></thead><tbody>${all.map(q => `<tr><td><b>${esc(userName(q.userId))}</b></td><td>${esc(q.peran)}</td><td class="small">${esc(q.pengaju)}<br>${esc(q.inputPada || '')}</td><td class="small">${esc(q.alasan) || '–'}</td><td><span class="tag ${q.status === 'Disetujui' ? 'ok' : q.status === 'Menunggu' ? 'wait' : 'no'}">${esc(q.status)}</span>${q.pemutus ? `<br><span class="small mut">${esc(q.pemutus)}</span>` : ''}</td><td>${q.status === 'Menunggu' && !S.as && has('Kepala Sekolah') && q.userId !== S.id && String(q.pengaju||'').trim().toLowerCase() !== String(S.nama||'').trim().toLowerCase() ? `<div class="btns"><button class="btn pri sm" data-ok="${esc(q.id)}">Setujui</button><button class="btn sm dan" data-no="${esc(q.id)}">Tolak</button></div>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Belum ada pengajuan.</td></tr>'}</tbody></table></div></div>`;
-  const putus = async (id, setuju) => { try { const r = await api('putusPengajuan', { id, setuju }); if (!r.ok) throw new Error(r.error); await reloadData(); toast('Pengajuan ' + r.status.toLowerCase()); } catch (e) { toast('Gagal: ' + e.message); } };
+  const putus = async (id, setuju) => { try { const r = await api('putusPengajuan', { id, setuju }); if (!r.ok) throw new Error(r.error); await reloadData(); toast('Pengajuan ' + r.status.toLowerCase()); if (r.pin && r.pin.length) tampilPin(r.pin, 'Serahkan PIN sementara ini langsung kepada yang bersangkutan, jangan lewat Admin. PIN lamanya tidak berlaku lagi dan ia akan diminta membuat PIN sendiri saat masuk.'); } catch (e) { toast('Gagal: ' + e.message); } };
   el.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => putus(b.dataset.ok, true));
   el.querySelectorAll('[data-no]').forEach(b => b.onclick = async () => { if (await ask('Tolak pengajuan ini?', 'Admin Sistem bisa mengajukan ulang bila perlu.', 'Tolak')) putus(b.dataset.no, false); });
 };
@@ -5839,7 +5850,7 @@ VIEWS.akun = el => {
   el.innerHTML = `<div class="sheet" style="max-width:560px"><span class="pill">Akun saya</span><p><b>${esc(S.nama)}</b></p><div class="chips" style="margin-bottom:10px">${S.peran.map(r => `<span class="tag">${esc(r)}</span>`).join('')}${q.map(x => `<span class="tag wait">${esc(x.peran)} · menunggu persetujuan</span>`).join('')}</div>
    <p class="small mut">Menu di samping muncul sesuai peran Anda. Bila tugas Anda memerlukan peran lain, hubungi Admin Sistem.</p>
    <h3 style="margin:16px 0 8px">Ganti PIN</h3><form id="pinF" class="row" style="flex-direction:column;align-items:stretch;max-width:320px"><label class="f">PIN baru (6–8 angka)<span class="pw"><input id="pin1" type="password" inputmode="numeric" autocomplete="new-password"><button type="button" class="eye">Lihat</button></span></label><label class="f">Ulangi PIN baru<input id="pin2" type="password" inputmode="numeric" autocomplete="new-password"></label><button class="btn pri">Simpan PIN</button></form></div>`;
-  $('#pinF').onsubmit = async e => { e.preventDefault(); const a = $('#pin1').value.trim(), b = $('#pin2').value.trim(); if (!/^\d{6,8}$/.test(a)) { toast('PIN harus 6–8 angka'); return; } if (a !== b) { toast('Ulangan PIN tidak sama'); return; } try { const r = await api('gantiPin', { baru: a }); if (!r.ok) throw new Error(r.error); S.pin = a; const au = LS.get('auth', {}); LS.set('auth', au.user ? { user: au.user } : {}); toast('PIN berhasil diganti'); $('#pinF').reset(); } catch (er) { toast('Gagal: ' + er.message); } };
+  $('#pinF').onsubmit = async e => { e.preventDefault(); const a = $('#pin1').value.trim(), b = $('#pin2').value.trim(); if (!/^\d{6,8}$/.test(a)) { toast('PIN harus 6–8 angka'); return; } if (a !== b) { toast('Ulangan PIN tidak sama'); return; } try { const r = await api('gantiPin', { baru: a }); if (!r.ok) throw new Error(r.error); S.pin = a; simpanDev(r.dev); const au = LS.get('auth', {}); LS.set('auth', au.user ? { user: au.user } : {}); toast('PIN berhasil diganti'); $('#pinF').reset(); } catch (er) { toast('Gagal: ' + er.message); } };
 };
 
 /* ===== Mulai ===== */
@@ -6883,7 +6894,6 @@ function hitungNotif() {
   const besok = isoLokal(new Date(Date.now() + 864e5));
   if (ada('alur')) { live('alur').filter(giliranSaya).forEach(x => add('alur|' + x.id + '|' + x.tahap, 2, `Menunggu tindakan Anda: ${x.judul}`, `${x.jenis} · dari ${x.pengajuNama}`, 'alur', 'Pengajuan'));
     live('alur').filter(x => x.pengaju === S.id && ['Revisi', 'Disetujui', 'Ditolak'].includes(x.status)).forEach(x => add('alurs|' + x.id + '|' + x.status, x.status === 'Revisi' ? 2 : 1, `Pengajuan Anda ${x.status.toLowerCase()}: ${x.judul}`, x.catatan || '', 'alur', 'Pengajuan')); }
-  if (S.pinAwal) add('pin', 3, 'Ganti PIN awal', 'Demi keamanan, segera ganti PIN Anda.', 'akun', 'Akun');
   if (ada('rapat')) live('rapat').filter(r => (r.tanggal === t || r.tanggal === besok) && !isCetakRapat(r)).forEach(r => { if (!pesertaRapat(r).some(g => g.id === S.id)) return; const h = hadirRapat(r.id)[S.id];
     add('rapat|' + r.id, r.tanggal === t ? 3 : 2, `Rapat ${r.tanggal === t ? 'hari ini' : 'besok'}: ${r.acara || ''}`, `${r.mulai || ''} ${r.tempat || ''}${r.tanggal === t && !(h && h.status) ? ' · isi kehadiran dengan kode' : ''}`, 'rapat', 'Rapat'); });
   if (ada('disposisi')) live('disposisi').filter(d => d.status !== 'Selesai' && String(d.kepada).split(',').includes(S.id)).forEach(d => add('disp|' + d.id, 2, 'Disposisi untuk Anda' + (d.batas ? ' (batas ' + tgl2(d.batas) + ')' : ''), d.ringkas || d.instruksi || '', 'tu', 'Persuratan'));
