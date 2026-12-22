@@ -243,7 +243,7 @@ function handle_(p) {
         const pilih = Array.isArray(p.tabel) ? p.tabel.filter(function (t) { return typeof t === 'string' && t.length < 40; }).slice(0, 80) : p.inti ? INTI_ : null;
         prefetch_((pilih || Object.keys(TABLES)).concat(['users', 'config', 'tugas', 'rombel', 'anggota']));
         const data = ambil_(siapa, pilih);
-        return out_({ ok: true, id: siapa.id, nama: siapa.nama, peran: siapa.peran, data: data, dev: p.masuk ? siapa.dev : undefined, tersedia: pilih ? daftarAmbil_ : null, sebagian: !!pilih });
+        return out_({ ok: true, id: siapa.id, nama: siapa.nama, peran: siapa.peran, data: data, dev: p.masuk ? siapa.dev : undefined, tok: p.masuk ? siapa.tok : undefined, tersedia: pilih ? daftarAmbil_ : null, sebagian: !!pilih });
       }
       case 'upsert': {
         const t = p.table, rows = p.rows || [];
@@ -283,7 +283,7 @@ function handle_(p) {
         if (!pinLayak_(baru)) throw new Error('PIN harus 6–8 angka dan bukan kombinasi mudah ditebak');
         if (baru === String(p.pin)) throw new Error('PIN baru harus berbeda dari PIN lama');
         const pr = PropertiesService.getScriptProperties();
-        if (siapa.utama) { pr.setProperty('PIN_ADMIN', baru); catat_(siapa.nama, 'ganti PIN utama', ''); return out_({ ok: true, dev: tokenPerangkat_('admin', hash_('admin', baru)) }); }
+        if (siapa.utama) { pr.setProperty('PIN_ADMIN', baru); catat_(siapa.nama, 'ganti PIN utama', ''); return out_({ ok: true, dev: tokenPerangkat_('admin', hash_('admin', baru)), tok: tokenIngat_('admin', hash_('admin', baru)) }); }
         if (siapa.osis) throw new Error('PIN pengurus OSIS dibuat ulang oleh pembina');
         const h = hash_(siapa.id, baru);
         withLock_(function () {
@@ -291,7 +291,7 @@ function handle_(p) {
           u.pinHash = h; upsert_('users', [u], siapa.nama); pr.deleteProperty('wajibGanti_' + siapa.id);
         });
         catat_(siapa.nama, 'ganti PIN sendiri', '');
-        return out_({ ok: true, dev: tokenPerangkat_(siapa.id, h) });
+        return out_({ ok: true, dev: tokenPerangkat_(siapa.id, h), tok: tokenIngat_(siapa.id, h) });
       }
       case 'putusPengajuan': {
         if (!punya('Kepala Sekolah')) throw new Error('Hanya Kepala Sekolah');
@@ -585,6 +585,8 @@ function tokenPerangkat_(id, hash) {
   if (!r) { r = Utilities.getUuid() + Utilities.getUuid(); pr.setProperty('RAHASIA_PERANGKAT', r); }
   return hash_('perangkat|' + r + '|' + id, hash).slice(0, 40);
 }
+/* Tanda "ingat saya": diberikan hanya kepada perangkat yang meminta, berubah (otomatis tidak berlaku) begitu PIN diganti atau dibuat ulang. */
+function tokenIngat_(id, hash) { return 'i' + tokenPerangkat_('ingat|' + id, hash) + tokenPerangkat_('ingat2|' + id, hash); }
 const PESAN_KUNCI_ = 'Terlalu banyak PIN salah. Coba lagi 15 menit lagi.', PESAN_SALAH_ = 'Nama atau PIN salah';
 function masuk_(p) {
   const pin = String(p.pin || ''), calon = calonAkun_(p.user), dev = (Array.isArray(p.dev) ? p.dev : []).slice(0, 20).map(String);
@@ -592,11 +594,12 @@ function masuk_(p) {
   calon.forEach(function (c) { c.dev = tokenPerangkat_(c.id, c.hash); c.kunci = 'gagal_' + c.id + (dev.indexOf(c.dev) >= 0 ? '_k' : ''); });
   const buka = calon.filter(function (c) { return !terkunci_(c.kunci); });
   if (!buka.length) return { error: PESAN_KUNCI_ };
-  const c = pin ? buka.filter(function (x) { return x.hash === hash_(x.id, pin); })[0] : null;
+  const tok = String(p.tok || ''), c = pin ? buka.filter(function (x) { return x.hash === hash_(x.id, pin); })[0] : /^i[0-9a-f]{80}$/.test(tok) ? buka.filter(function (x) { return !x.user.osis && tokenIngat_(x.id, x.hash) === tok; })[0] : null;
   if (!c) { buka.forEach(function (x) { gagalMasuk_(x.kunci); }); return { error: PESAN_SALAH_ }; }
   gagalMasuk_(c.kunci, true);
   const user = Object.assign({ dev: c.dev }, c.user);
   if (!user.utama && !user.osis && PropertiesService.getScriptProperties().getProperty('wajibGanti_' + c.id) === '1') user.wajibGanti = true;
+  if ((p.ingat === true || tok) && !user.wajibGanti && !user.osis) user.tok = tokenIngat_(c.id, c.hash);
   return { user: user };
 }
 

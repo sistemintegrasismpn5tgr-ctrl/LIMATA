@@ -235,3 +235,4 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 - Akun Kepala Sekolah dan BK: PIN tidak dapat dibuat ulang oleh Admin. BK oleh Kepala Sekolah; Kepala Sekolah lewat `resetPinKepsek` di editor Apps Script. Pergantian pejabat: ajukan akun baru lalu disetujui, atau `lepasKepsek`.
 - Penyimpanan: tulis tuntas dulu, baru cache dibersihkan dan kunci dilepas. Penolakan satu tabel tidak menahan antrean tabel lain.
 - Uji: `tests/keamanan.cjs` (dijalankan juga oleh `tests/peran.cjs`). Seluruh pengujian memakai data fiktif; belum diuji di server sekolah.
+- Ingat saya di perangkat ini (23 Des): centang di layar masuk memberi tanda perangkat (`tokenIngat_`), sehingga masuk berikutnya tanpa PIN. Tanda otomatis tidak berlaku saat PIN diganti atau dibuat ulang; tombol Keluar menghapusnya. Tidak berlaku untuk akun pengurus OSIS. Perangkat yang diingat tidak keluar otomatis setelah 30 menit diam.

@@ -63,4 +63,11 @@ assert.equal(ok(sp([{id:'g3',nama:'Guru Tiga',peran:'Guru, Wali Kelas, Kepala Se
 seed('kunjungan',[{id:'q1',tanggal:'2025-01-01'},{id:'q2',tanggal:'2026-12-01'},{id:'q3',tanggal:'2025-02-01'}]);assert.equal(ok(call({action:'arsipkan',batas:'2026-07-01',...A('adm')})).hasil.kunjungan,2);assert.deepEqual(get('adm','kunjungan').map(x=>x.id),['q2']);ok(up('adm','kunjungan',{id:'q4',tanggal:T}));assert.equal(get('adm','kunjungan').length,2);
 /* setup: PIN acak, bukan 123456 */
 {props.deleteProperty('PIN_ADMIN');const log=[];ctx.Logger={log:x=>log.push(x)};run('setup()');assert.notEqual(props.getProperty('PIN_ADMIN'),'123456');assert.match(props.getProperty('PIN_ADMIN'),/^\d{6}$/);}
+/* ingat saya di perangkat ini */
+{const L=ok(call({action:'getAll',inti:1,masuk:true,ingat:true,...A('g3')}));assert.match(L.tok,/^i[0-9a-f]{80}$/);assert.equal(ok(call({action:'getAll',inti:1,masuk:true,...A('g3')})).tok,undefined);
+ const T1=L.tok,lewat=(u,t)=>call({action:'getAll',inti:1,user:u,tok:t});ok(lewat('Guru Tiga',T1));
+ no(lewat('Guru Tiga','i'+'0'.repeat(80)));no(lewat('Dewi Satu, S.Pd., M.M.',T1));no(lewat('Guru Tiga',T1.slice(0,40)));
+ const G=ok(call({action:'gantiPin',baru:'739160',...A('g3')}));no(lewat('Guru Tiga',T1));ok(lewat('Guru Tiga',G.tok));
+ assert.equal(ok(call({action:'getAll',masuk:true,ingat:true,user:'osis:26277001',pin:os.pin})).tok,undefined);
+ const R=ok(rp('g3','adm'));no(lewat('Guru Tiga',G.tok));}
 console.log('Keamanan login, kepemilikan, privasi, akun KS/BK, cache dan arsip: lulus');

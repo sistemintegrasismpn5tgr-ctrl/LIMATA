@@ -23,7 +23,7 @@ const SENSITIF = ['BK', 'Bendahara', 'Petugas Kas', 'Pemeriksa Kas'];
 const TULIS = { lapWali: ['Kurikulum', 'Kepala Sekolah', 'Wali Kelas', 'Admin Sistem'], alur: PERAN, pegRiwayat: PERAN, hadirPeg: ['TU', 'Kepala Sekolah'], gaji: ['TU', 'Bendahara', 'Kepala Sekolah'], siswaAdm: ['TU', 'Kepala Sekolah'], dapodikCek: ['TU', 'Kepala Sekolah'], template: ['TU', 'Kepala Sekolah', 'Kurikulum'], rawatAset: ['Sarpras','Lab IPA','Lab Komputer','Perpustakaan'], ruangAset: ['Sarpras','Lab IPA','Lab Komputer','Perpustakaan'], siswa: ['TU', 'Kesiswaan'], rombel: ['Kurikulum', 'Kesiswaan'], anggota: ['Kurikulum', 'Kesiswaan'], mapel: ['Kurikulum'], tugas: ['Kurikulum'], tambahan: ['Kurikulum'], jenisTambahan: ['Kurikulum'], profil: ['TU', 'Kurikulum'], tt: ['Kurikulum'], tu: ['TU', 'Kurikulum'], jadwal: ['Kurikulum'], tatib: ['Kesiswaan', 'OSIS', 'Wali Kelas', 'BK', 'Guru', 'Pengurus OSIS'], prestasi: ['Kesiswaan', 'OSIS', 'Wali Kelas'], bk: ['BK'], aset: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], pinjam: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan'], kerusakan: ['Sarpras', 'Lab IPA', 'Lab Komputer', 'Perpustakaan', 'Guru', 'Wali Kelas', 'TU', 'Kurikulum', 'Kesiswaan', 'Humas', 'OSIS', 'BK', 'Kepala Sekolah'], kunjungan: ['Perpustakaan'], kas: ['Humas', 'Petugas Kas', 'Pemeriksa Kas', 'Kepala Sekolah'], disposisi: ['Kepala Sekolah', 'TU', 'Guru', 'Kurikulum', 'Kesiswaan', 'Sarpras', 'Humas', 'BK', 'Wali Kelas', 'OSIS', 'Perpustakaan', 'Lab IPA', 'Lab Komputer', 'Bendahara'], mutasi: ['TU', 'Kesiswaan'], jurnalLab: ['Lab IPA', 'Lab Komputer', 'Guru'], jurnal: ['Guru', 'Kurikulum', 'Wali Kelas'], presMapel: ['Guru', 'Kurikulum', 'Wali Kelas'], supervisi: ['Kurikulum', 'Kepala Sekolah'], kalender: ['Kurikulum', 'Kepala Sekolah', 'TU', 'Kesiswaan'], ujian: ['Kurikulum'], ekskul: ['Kesiswaan', 'OSIS', 'Kurikulum'], anggotaEks: ['Kesiswaan', 'OSIS', 'Guru'], presEks: ['Kesiswaan', 'OSIS', 'Guru'], proker: ['Kesiswaan', 'OSIS'], kokTema: ['Kurikulum'], kokNilai: ['Kurikulum', 'Guru', 'Wali Kelas'], nilai: ['Guru', 'Kurikulum', 'Wali Kelas'], rapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'], hadirRapat: ['Kepala Sekolah', 'Kurikulum', 'Kesiswaan', 'TU', 'Humas', 'Sarpras'], presensi: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], absenGuru: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], pengganti: ['Guru', 'Kurikulum', 'Kesiswaan', 'Kepala Sekolah', 'Wali Kelas', 'TU', 'BK'], skenario: ['Kurikulum'], perangkat: ['Kurikulum', 'Kepala Sekolah'], pk: ['Kurikulum', 'Kepala Sekolah'], rpel: ['TU', 'Kesiswaan', 'Kurikulum', 'Wali Kelas'], config: ['Admin Sistem', 'Kepala Sekolah', 'Kurikulum'] };
 
 /* ===== Keadaan ===== */
-const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', id: '', nama: '', peran: [], d: null, as: '' };
+const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', tok: '', id: '', nama: '', peran: [], d: null, as: '' };
 const peranAktif = () => S.as ? [S.as] : S.peran;
 const has = (...r) => r.some(x => peranAktif().includes(x));
 const adminAsli = () => S.peran.includes('Admin Sistem');
@@ -40,7 +40,7 @@ const userName = id => ((S.d.users || []).find(u => u.id === id) || {}).nama || 
 async function api(action, body = {}, signal) {
   if (S.as) return {ok:false,error:'Mode pratinjau: tindakan server diblokir.'};
   if (!S.url) throw new Error('Alamat server belum diisi');
-  const r = await fetch(S.url, { signal, method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, user: S.user, pin: S.pin, dev: LS.get('dev', []) }, body)), redirect: 'follow' });
+  const r = await fetch(S.url, { signal, method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, user: S.user, pin: S.pin, tok: S.pin ? undefined : S.tok || undefined, dev: LS.get('dev', []) }, body)), redirect: 'follow' });
   if (!r.ok) throw new Error('Server menjawab ' + r.status);
   return r.json();
 }
@@ -126,11 +126,11 @@ async function muatAntrian() {
   finally { MUAT_JALAN--; if (sy && sy.textContent === 'Memuat…') sy.textContent = lama || ''; }
   if (!ANTRI_MUAT.size && typeof render === 'function' && S.d) { const a = document.activeElement, ketik = a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && !$('#dlg.show'); if (!ketik) render(); else setTimeout(() => { if (!sedangMuat()) render(); }, 1200); }
 }
-async function doLogin(user, pin, masuk) {
+async function doLogin(user, pin, masuk, ingat) {
   S.user = user; S.pin = pin;
-  const r = await api('getAll', Object.assign({ inti: 1 }, masuk ? { masuk: true, perangkat: navigator.userAgent } : {}));
+  const r = await api('getAll', Object.assign({ inti: 1 }, masuk ? { masuk: true, ingat: !!ingat, perangkat: navigator.userAgent } : {}));
   if (!r.ok) throw Object.assign(new Error(r.error), { wajibGanti: !!r.wajibGanti });
-  simpanDev(r.dev);
+  simpanDev(r.dev); if (r.tok) S.tok = r.tok;
   Object.assign(S, { id: r.id, nama: r.nama, peran: r.peran, d: r.sebagian ? bungkusData(r.data, r.tersedia) : r.data });
   if (!r.sebagian) S.tersedia = new Set();
   Q = LS.get(qKey(), {}); for (const t in Q) { if (!r.sebagian || t in r.data) { S.d[t] = S.d[t] || []; terapkanQ(t); } }
@@ -142,8 +142,8 @@ $('#fLogin').onsubmit = async e => {
   const osis = !$('#lNis').hidden, user = osis ? ($('#iNis').value.replace(/\s/g, '') ? 'osis:' + $('#iNis').value.replace(/\s/g, '') : '') : $('#iUser').value, pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
   if (!S.url) { $('#loginMsg').textContent = 'Isi alamat server.'; return; }
   if (!user || !pin) { $('#loginMsg').textContent = !user ? (osis ? 'Isi NIS/NISN.' : 'Isi nama atau NIP Anda.') : 'Isi PIN.'; return; }
-  try { $('#loginMsg').textContent = 'Memuat…'; try { await doLogin(user, pin, true); } catch (er) { if (!er.wajibGanti) throw er; $('#loginMsg').textContent = ''; if (!await gantiPinWajib()) { S.pin = ''; $('#iPin').value = ''; $('#loginMsg').textContent = 'PIN belum diganti, jadi data belum dibuka.'; return; } await doLogin(user, S.pin, true); }
-    if (!osis) LS.set('auth', $('#iRem').checked ? { user: S.nama } : {}); $('#iPin').value=''; startApp(); jagaDiam(true); }
+  try { $('#loginMsg').textContent = 'Memuat…'; const ingat = !osis && $('#iRem').checked; try { await doLogin(user, pin, true, ingat); } catch (er) { if (!er.wajibGanti) throw er; $('#loginMsg').textContent = ''; if (!await gantiPinWajib()) { S.pin = ''; $('#iPin').value = ''; $('#loginMsg').textContent = 'PIN belum diganti, jadi data belum dibuka.'; return; } await doLogin(user, S.pin, true, ingat); }
+    if (!osis) { LS.set('auth', { user: S.nama }); LS.set('ingat', ingat && S.tok ? { user: S.nama, tok: S.tok } : {}); } $('#iPin').value=''; startApp(); jagaDiam(!ingat); }
   catch (er) { $('#loginMsg').textContent = /Terlalu/.test(er.message) ? er.message : /PIN|Nama/.test(er.message) ? ($('#lNis').hidden ? 'Nama' : 'NIS/NISN') + ' atau PIN salah. Setelah 5 kali salah, akun dikunci 15 menit.' : 'Gagal: ' + er.message; }
 };
 /* PIN bawaan / PIN sementara: wajib diganti sebelum data dibuka */
@@ -153,10 +153,10 @@ function gantiPinWajib() { return new Promise(res => dialog(`<h2>Buat PIN baru</
     const luar = e => { if (e.target.id === 'dlg') selesai(false); }, selesai = v => { $('#dlg').removeEventListener('click', luar); close(); res(v); }; $('#dlg').addEventListener('click', luar);
     $('#gwX').onclick = () => selesai(false);
     $('#gwF').onsubmit = async e => { e.preventDefault(); const a = $('#gw1').value.trim(), m = t => $('#gwM').textContent = t; if (!/^\d{6,8}$/.test(a)) return m('PIN harus 6–8 angka.'); if (a !== $('#gw2').value.trim()) return m('Ulangan PIN tidak sama.');
-      try { m('Menyimpan…'); const r = await api('gantiPin', { baru: a }); if (!r.ok) throw Error(r.error); S.pin = a; simpanDev(r.dev); selesai(true); } catch (er) { m('Gagal: ' + er.message); } };
+      try { m('Menyimpan…'); const r = await api('gantiPin', { baru: a }); if (!r.ok) throw Error(r.error); S.pin = a; simpanDev(r.dev); if (r.tok) S.tok = r.tok; selesai(true); } catch (er) { m('Gagal: ' + er.message); } };
   })); }
-$('#osisMasuk').onclick = e => { e.preventDefault(); const jadi = $('#lNis').hidden; $('#lNis').hidden = !jadi; $('#lUser').hidden = jadi; e.target.textContent = jadi ? 'Masuk sebagai guru / pegawai' : 'Masuk sebagai pengurus OSIS'; $('#loginMsg').textContent = ''; };
-$('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; if (!/^osis:/i.test(S.user) && LS.get('auth', {}).user) LS.set('auth', { user: S.nama }); location.reload(); };
+$('#osisMasuk').onclick = e => { e.preventDefault(); const jadi = $('#lNis').hidden; $('#lNis').hidden = !jadi; $('#lUser').hidden = jadi; e.target.textContent = jadi ? 'Masuk sebagai guru / pegawai' : 'Masuk sebagai pengurus OSIS'; $('#lRem').hidden = jadi; $('#loginMsg').textContent = ''; };
+$('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; if (LS.get('ingat', {}).tok && !await ask('Keluar dari perangkat ini?', 'Perangkat ini tidak akan mengingat Anda lagi. Masuk berikutnya memakai nama dan PIN.', 'Keluar')) return; LS.set('ingat', {}); if (!/^osis:/i.test(S.user) && LS.get('auth', {}).user) LS.set('auth', { user: S.nama }); location.reload(); };
 $('#reloadBtn').onclick = async () => { if(rsPending())return toast('Simpan rapor atau gunakan Muat kelas sebelum menyegarkan data.');try { await reloadData(); toast('Data terbaru dimuat'); } catch (e) { toast('Gagal memuat: ' + e.message); } };
 $('#undoBtn').onclick = doUndo; $('#toastBtn').onclick = doUndo;
 $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').classList.remove('show'); });

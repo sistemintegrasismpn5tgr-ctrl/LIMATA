@@ -107,7 +107,7 @@ VIEWS.akun = el => {
   el.innerHTML = `<div class="sheet" style="max-width:560px"><span class="pill">Akun saya</span><p><b>${esc(S.nama)}</b></p><div class="chips" style="margin-bottom:10px">${S.peran.map(r => `<span class="tag">${esc(r)}</span>`).join('')}${q.map(x => `<span class="tag wait">${esc(x.peran)} · menunggu persetujuan</span>`).join('')}</div>
    <p class="small mut">Menu di samping muncul sesuai peran Anda. Bila tugas Anda memerlukan peran lain, hubungi Admin Sistem.</p>
    <h3 style="margin:16px 0 8px">Ganti PIN</h3><form id="pinF" class="row" style="flex-direction:column;align-items:stretch;max-width:320px"><label class="f">PIN baru (6–8 angka)<span class="pw"><input id="pin1" type="password" inputmode="numeric" autocomplete="new-password"><button type="button" class="eye">Lihat</button></span></label><label class="f">Ulangi PIN baru<input id="pin2" type="password" inputmode="numeric" autocomplete="new-password"></label><button class="btn pri">Simpan PIN</button></form></div>`;
-  $('#pinF').onsubmit = async e => { e.preventDefault(); const a = $('#pin1').value.trim(), b = $('#pin2').value.trim(); if (!/^\d{6,8}$/.test(a)) { toast('PIN harus 6–8 angka'); return; } if (a !== b) { toast('Ulangan PIN tidak sama'); return; } try { const r = await api('gantiPin', { baru: a }); if (!r.ok) throw new Error(r.error); S.pin = a; simpanDev(r.dev); const au = LS.get('auth', {}); LS.set('auth', au.user ? { user: au.user } : {}); toast('PIN berhasil diganti'); $('#pinF').reset(); } catch (er) { toast('Gagal: ' + er.message); } };
+  $('#pinF').onsubmit = async e => { e.preventDefault(); const a = $('#pin1').value.trim(), b = $('#pin2').value.trim(); if (!/^\d{6,8}$/.test(a)) { toast('PIN harus 6–8 angka'); return; } if (a !== b) { toast('Ulangan PIN tidak sama'); return; } try { const r = await api('gantiPin', { baru: a }); if (!r.ok) throw new Error(r.error); S.pin = a; simpanDev(r.dev); if (r.tok) { S.tok = r.tok; if (LS.get('ingat', {}).tok) LS.set('ingat', { user: S.nama, tok: r.tok }); } const au = LS.get('auth', {}); LS.set('auth', au.user ? { user: au.user } : {}); toast('PIN berhasil diganti'); $('#pinF').reset(); } catch (er) { toast('Gagal: ' + er.message); } };
 };
 
 /* ===== Mulai ===== */
@@ -115,5 +115,12 @@ VIEWS.akun = el => {
   const au = LS.get('auth', {});
   // Hapus PIN yang tersimpan dari versi lama; pengguna wajib memasukkan PIN kembali.
   LS.set('auth', au.user ? { user: au.user } : {});
+  /* perangkat yang diingat: langsung masuk tanpa PIN */
+  const ig = LS.get('ingat', {});
+  if (ig.user && ig.tok && S.url) {
+    S.tok = ig.tok; $('#login').hidden = false; loadNama(); $('#loginMsg').textContent = 'Masuk otomatis…';
+    try { await doLogin(ig.user, '', true); LS.set('ingat', { user: S.nama, tok: S.tok }); $('#loginMsg').textContent = ''; startApp(); return; }
+    catch (e) { S.tok = ''; if (/salah|PIN|Terlalu/i.test(e.message)) LS.set('ingat', {}); $('#loginMsg').textContent = /salah|PIN/i.test(e.message) ? 'PIN akun ini sudah diganti. Masuk lagi dengan PIN baru.' : 'Belum bisa masuk otomatis: ' + e.message; return; }
+  }
   $('#login').hidden = false; loadNama();
 })();
