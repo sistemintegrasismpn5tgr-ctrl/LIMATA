@@ -33,6 +33,24 @@ function pkCakupanAktual(day,t,absen,pengganti){
     uncovered:coverage.map((n,i)=>n?0:i+1).filter(Boolean),
     fullDay:team.filter(g=>!g.absen&&coverage.length>0&&g.free.length===coverage.length).length};
 }
+
+/* Risiko bila kandidat menjadi pengganti pada JP ini; bukan larangan penugasan. */
+function pkPetugasTerakhir(day,t,absen,pengganti,rid,jam){
+  const pg=pengganti.filter(x=>!(x.tanggal===t&&x.rombelId===rid&&+x.jam===+jam));
+  const aktual=pkCakupanAktual(day,t,absen,pg);
+  const bebas=aktual.team.filter(g=>g.free.includes(+jam));
+  return bebas.length===1?bebas[0].id:'';
+}
+function pkRisikoPengganti(t,x){
+  const tables=['jadwal','tt','absenGuru','pengganti','kalender','config','tugas'];
+  if(tables.map(k=>S.d[k]).some(a=>!Array.isArray(a)||BELUM.has(a)))return '';
+  const [awal,akhir]=kurRentang();
+  if(t<awal||t>akhir||hariLibur(t)||!hariAktif().includes(hariDari(t)))return '';
+  const T=jdTarget(),P=jdTerpasang();
+  if(!Object.keys(T).length||!Object.keys({...T,...P}).every(k=>(T[k]||0)===(P[k]||0)))return '';
+  const d=jdPiketAuditAktif().days.find(z=>z.h===hariDari(t));
+  return d?pkPetugasTerakhir(d,t,agHari(t),pgHari(t),x.rombelId,x.jam):'';
+}
 function pkPanelCakupan(t){
   const tables=['jadwal','tt','absenGuru','pengganti','kalender','config','tugas'];
   const data=tables.map(k=>S.d[k]);
@@ -147,7 +165,7 @@ function pkGuru(el, t, w) {
   const G = agHari(t).sort((a, b) => urutNama({ nama: userName(a.guruId) }, { nama: userName(b.guruId) })), PG = {}; pgHari(t).forEach(x => PG[x.rombelId + '|' + x.jam] = x);
   const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), adaJadwal = jadwalAktif().length > 0, h = hariDari(t);
   el.innerHTML = `${w ? `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><label class="f">Guru<select id="agG">${optHtml(guruList().filter(g => !G.some(x => x.guruId === g.id)).map(g => [g.id, g.nama]), '')}</select></label><label class="f">Keterangan<select id="agS">${optHtml(ST_GABS, 'Dinas Luar')}</select></label><label class="f">Catatan<input id="agK" placeholder="mis. rapat MGMP di Dinas" style="min-width:220px"></label><button class="btn pri" id="agGo" style="align-self:end">Catat tidak hadir</button></div>` : ''}
-   ${w?'<p class="small mut">★ Rekomendasi pertama. Diutamakan guru mapel yang sama, lalu jumlah JP pengganti paling sedikit pada semester ini. Guru yang berhalangan atau sudah bertugas pada jam tersebut tidak ditawarkan.</p>':''}
+   ${w?'<p class="small mut">★ Rekomendasi pertama. Jika data lengkap, hindari mengambil satu-satunya petugas piket yang bebas. Selanjutnya utamakan mapel yang sama dan JP pengganti paling sedikit. Guru yang berhalangan atau sudah bertugas pada jam tersebut tidak ditawarkan.</p>':''}
    ${adaJadwal ? '' : '<p class="note small">Jadwal pelajaran belum disusun, jadi jam mengajar guru tidak bisa ditampilkan. Susun dulu di menu Jadwal Pelajaran.</p>'}
    ${G.map(a => { const sl = slotGuru(a.guruId, t); return `<div class="card" style="--c:#fff;--cd:var(--line);margin-bottom:10px"><div class="row" style="justify-content:space-between"><div><b style="font-size:1.02rem">${esc(userName(a.guruId))}</b> <span class="tag ${a.status === 'Tanpa Keterangan' ? 'no' : 'wait'}">${esc(a.status)}</span><div class="small mut">${esc(a.ket || '')}${a.pencatat ? ' · dicatat ' + esc(a.pencatat) : ''}</div></div>${w ? `<button class="btn sm" data-agh="${a.id}">Hapus</button>` : ''}</div>
     ${sl.length ? `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Jam</th><th>Kelas</th><th>Mapel</th><th>Ada tugas?</th><th>Guru pengganti</th><th>Keterangan tugas</th></tr></thead><tbody>${sl.map(x => { const p = PG[x.rombelId + '|' + x.jam] || {}, ok = p.tugas === 'Ya' || p.penggantiId; return `<tr${ok ? '' : ' style="background:#fdf3e7"'}><td class="small"><b>${x.jam}</b> · ${esc(x.w)}</td><td><b>${esc(rbN[x.rombelId] || '?')}</b></td><td>${esc(mapelOf(x.mapelId).nama || '')}</td>

@@ -20,4 +20,22 @@ a.match(ctx.pkPanelCakupan('2027-01-04'),/semester aktif/);
 ctx.hariLibur=()=>true;a.match(ctx.pkPanelCakupan(t),/nonaktif/);
 ctx.hariLibur=()=>false;ctx.jdTerpasang=()=>({target:2});a.match(ctx.pkPanelCakupan(t),/Jadwal pelajaran belum lengkap/);
 ctx.jdPiketAuditAktif=()=>({days:[]});a.match(ctx.pkPanelCakupan(t),/belum ditetapkan/);
+// Pengganti yang sedang dipilih dilepas secara simulasi, penugasan kelas lain tetap diperhitungkan.
+a.equal(ctx.pkPetugasTerakhir(day,t,absence,sub,'r',2),'c');
+a.equal(ctx.pkPetugasTerakhir(day,t,absence,sub,'r',1),'');
+a.equal(ctx.pkPetugasTerakhir(day,t,absence,[{penggantiId:'b',tanggal:t,rombelId:'r',jam:1}],'r',1),'b');
+a.equal(ctx.pkPetugasTerakhir(day,t,[],[],'r',1),'');
+// Urutan kandidat sebenarnya: petugas terakhir tetap bisa dipilih, tetapi alternatif aman didahulukan.
+ctx.jdTerpasang=()=>({target:3});ctx.jdPiketAuditAktif=()=>({days:[day]});
+ctx.tpAktif=()=> '2026/2027';ctx.semAktif=()=> 'Ganjil';
+ctx.live=k=> (k==='absenGuru'?absence:k==='pengganti'?[]:[]).filter(x=>x.hapus!=='1');
+ctx.tugasAktif=()=> [{mapelId:'m',guruId:'c'}];ctx.jadwalAktif=()=>[];
+ctx.guruList=()=> [{id:'c',nama:'C'},{id:'d',nama:'D'}];ctx.urutNama=(a,b)=>a.nama.localeCompare(b.nama);
+// Sisakan C sebagai satu-satunya petugas bebas di JP2.
+vm.runInContext(fs.readFileSync('src/kurikulum-lanjut.js','utf8'),ctx);
+let candidates=ctx.kurKandidat(t,{guruId:'z',rombelId:'r',mapelId:'m',jam:2});
+a.deepEqual(Array.from(candidates,g=>g.g.id),['d','c']);a.equal(candidates[1].risiko,true);
+ctx.jdTerpasang=()=>({target:2});
+candidates=ctx.kurKandidat(t,{guruId:'z',rombelId:'r',mapelId:'m',jam:2});
+a.deepEqual(Array.from(candidates,g=>g.g.id),['c','d']);
 console.log('LULUS: ketersediaan aktual, tanggal, hapus lunak, guru pengganti ganda, hari libur, semester, lazy loading dan jadwal kurang.');
