@@ -324,3 +324,10 @@ Hasil lokal terakhir. Cakupan menunjukkan jumlah petugas tanpa jadwal mengajar d
   - Rabu 4 3 4 4 5 4 2 2
   - Kamis 3 3 2 4 3 4 4 4
   - Jumat 3 3 4 3 4 2 3 3
+
+## T14.C.1 — Ketersediaan petugas piket menurut catatan (23 Desember 2026)
+- Cabang t14c-piket-aktual dari fc250572 (T14.B). Main telah berubah ke e968e84 dengan penguatan keamanan akun dan privasi; belum direkonsiliasi. Jangan merge/deploy sebelum audit integrasi keamanan dan persetujuan pengguna.
+- Dasbor Piket, tanggal terpilih: jumlah anggota roster resmi, petugas tercatat berhalangan, guru bebas sepanjang hari, JP tanpa petugas bebas dan rincian per JP tersedia/terjadwal bebas. Kurangi ketidakhadiran aktif dan penugasan pengganti pada tanggal dan jam yang sama; tidak mengubah roster atau catatan asli. Penugasan lama yang masih aktif dihitung konservatif sebagai sibuk. Tidak mengklaim kehadiran fisik.
+- Cek data lazy loading, kalender/hari aktif, semester aktif dan kelengkapan target JP. Tanggal historis dalam semester aktif masih menggunakan jadwal terakhir; belum ada arsip per tanggal. Informasi berdasarkan snapshot data perangkat, bukan realtime.
+- Uji lokal node --check src/piket.js dan node tests/piket-aktual.cjs lulus (data sintetis, uji fungsi dan teks panel dengan VM, bukan browser). Workflow uji-jadwal-induk diperluas ke cabang ini. Hasil CI diperiksa terpisah.
+- Terbuka T14.C.2: rekomendasi pengganti yang menjaga cakupan piket, validasi kalender server, uji browser dan audit integrasi keamanan main; lalu tahap D penetapan final. Tidak menyentuh produksi.

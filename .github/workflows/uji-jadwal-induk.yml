@@ -1,7 +1,7 @@
 name: Uji validasi jadwal induk
 on:
   push:
-    branches: [jadwal-induk-validasi]
+    branches: [jadwal-induk-validasi, t14c-piket-aktual]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,6 +24,7 @@ jobs:
           node tests/jadwal-skala.cjs
           node tests/jadwal-piket.cjs
           node tests/jadwal-piket-silang.cjs
+          node tests/piket-aktual.cjs
           node tests/gabungan.cjs
           node tests/regression.cjs
           node tests/peran.cjs

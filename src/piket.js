@@ -15,6 +15,46 @@ const pgHari = t => live('pengganti').filter(x => x.tanggal === t);
 function jamKosong(t, gid) { const PG = {}; pgHari(t).forEach(x => PG[x.rombelId + '|' + x.jam] = x); return agHari(t).filter(a => !gid || a.guruId === gid).reduce((n, a) => n + slotGuru(a.guruId, t).filter(x => { const p = PG[x.rombelId + '|' + x.jam]; return !p || (p.tugas !== 'Ya' && !p.penggantiId); }).length, 0); }
 const stNama = k => (ST_SIS.find(s => s[0] === k) || [, k])[1];
 
+
+/* Ketersediaan berdasarkan catatan setempat, bukan bukti kehadiran fisik. */
+function pkCakupanAktual(day,t,absen,pengganti){
+  const tidakHadir=new Set(absen.filter(x=>x.hapus!=='1'&&x.tanggal===t).map(x=>x.guruId));
+  const tugas=new Map();
+  for(const x of pengganti){
+    if(x.hapus==='1'||x.tanggal!==t||!x.penggantiId)continue;
+    const jam=tugas.get(x.penggantiId)||new Set();jam.add(+x.jam);tugas.set(x.penggantiId,jam);
+  }
+  const team=day.team.map(g=>{
+    const absen=tidakHadir.has(g.id), ganti=tugas.get(g.id)||new Set();
+    return {...g,absen,free:g.free.filter(j=>!absen&&!ganti.has(j))};
+  });
+  const coverage=day.coverage.map((_,i)=>team.filter(g=>g.free.includes(i+1)).length);
+  return {team,coverage,absent:team.filter(g=>g.absen).length,
+    uncovered:coverage.map((n,i)=>n?0:i+1).filter(Boolean),
+    fullDay:team.filter(g=>!g.absen&&coverage.length>0&&g.free.length===coverage.length).length};
+}
+function pkPanelCakupan(t){
+  const tables=['jadwal','tt','absenGuru','pengganti','kalender','config','tugas'];
+  const data=tables.map(k=>S.d[k]);
+  if(data.some(a=>!Array.isArray(a)||BELUM.has(a)))return '<p class="small mut">Cakupan piket belum tersedia: menunggu data jadwal, kalender dan penugasan.</p>';
+  const [awal,akhir]=kurRentang();
+  if(t<awal||t>akhir)return '<p class="small mut">Cakupan piket hanya untuk semester aktif. Jadwal historis belum tersedia.</p>';
+  const h=hariDari(t);
+  if(hariLibur(t)||!hariAktif().includes(h))return '<p class="small mut">Tidak ada cakupan piket pada hari nonaktif.</p>';
+  const day=jdPiketAuditAktif().days.find(d=>d.h===h);
+  if(!day||!day.team.length)return '<p class="note small">Jadwal piket hari ini belum ditetapkan.</p>';
+  const aktual=pkCakupanAktual(day,t,agHari(t),pgHari(t));
+  const T=jdTarget(),P=jdTerpasang();
+  const lengkap=Object.keys(T).length>0&&Object.keys({...T,...P}).every(k=>(T[k]||0)===(P[k]||0));
+  const status=aktual.uncovered.length||day.team.length!==5||!lengkap?'note':'mut';
+  const jp=aktual.coverage.map((n,i)=>'<span style="display:inline-block;margin:2px;padding:3px;border-radius:4px;background:'+(n?'#e5f3e9':'#fce4e0')+';color:#263238">JP '+(i+1)+': '+n+' / '+day.coverage[i]+'</span>').join(' ');
+  return '<div class="'+status+' small" style="margin-bottom:10px"><b>Cakupan piket · petugas bebas menurut catatan</b><p>'+day.team.length+'/5 terjadwal · '+aktual.absent+' tercatat berhalangan · '+aktual.fullDay+' bebas sepanjang hari</p>'+
+    (aktual.uncovered.length?'<p><b>JP tanpa petugas bebas: '+aktual.uncovered.join(', ')+'</b></p>':'<p>Seluruh JP memiliki petugas bebas menurut data yang dimuat.</p>')+
+    '<details><summary>Rincian per JP (tersedia / terjadwal bebas)</summary>'+jp+'</details>'+
+    (!lengkap?'<p><b>Jadwal pelajaran belum lengkap.</b> Angka dapat terlalu tinggi.</p>':'')+
+    '<p class="mut">Mengurangi guru berhalangan dan tugas pengganti pada tanggal terpilih. Bukan konfirmasi kehadiran fisik; menggunakan jadwal semester aktif, bukan arsip per tanggal. Perbarui data untuk perubahan dari perangkat lain.</p></div>';
+}
+
 VIEWS.piket = el => {
   if (perluGS(el, 'presensi')) return;
   const t = pkTgl(), h = hariDari(t), w = bisaPiket(t), P = presHari(t), G = agHari(t), PT = petugasPiket(h);
@@ -22,14 +62,14 @@ VIEWS.piket = el => {
   let tab = LS.get('pkTab', 'siswa'); if (!TAB.some(x => x[0] === tab)) tab = 'siswa';
   const diluar=jpRekap().filter(x=>x.tanggal===t&&x.status==='X');
   const n = k => P.filter(x => x.status === k).length, kosong = jamKosong(t);
-  const cover=('jadwal' in S.d && 'tt' in S.d && !hariLibur(t))?jdPiketAuditAktif().days.find(d=>d.h===h):null;
+  const cover=pkPanelCakupan(t);
   el.innerHTML = `<div class="sheet"><span class="pill">Dasbor guru piket · ${esc(tglID(t))}</span>
    <div class="row" style="gap:10px;margin:10px 0"><label class="f">Tanggal<input type="date" id="pkD" value="${t}"></label><button class="btn sm" id="pkH" style="align-self:end">Hari ini</button>
     <div style="align-self:end" class="small">Petugas piket ${esc(h)}: <b>${PT.map(id => esc(userName(id))).join(', ') || '<span class="mut">belum diatur (Tugas Tambahan → Jadwal Piket)</span>'}</b>${w ? '' : has('Wali Kelas')?' · Anda dapat mengubah kehadiran siswa kelas binaan.':' · <span class="mut">Anda hanya bisa melihat.</span>'}</div></div>
    ${'kalender' in S.d && hariLibur(t) ? `<p class="note small">Menurut kalender akademik: <b>${esc(hariLibur(t).nama)}</b>.</p>` : ''}
    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px">${ST_SIS.map(([k, l]) => `<div class="stat"><b>${n(k)}</b><span>siswa ${l.toLowerCase()}</span></div>`).join('')}
     <div class="stat"><b${G.length ? ' style="color:var(--bad)"' : ''}>${G.length}</b><span>guru tidak hadir</span></div><div class="stat"><b${kosong ? ' style="color:var(--bad)"' : ''}>${kosong}</b><span>jam kosong tanpa tugas/pengganti</span></div></div>
-   ${cover?'<p class="small '+(cover.uncovered.length||cover.team.length!==5?'note':'mut')+'">Cakupan piket berdasarkan jadwal mengajar: '+cover.team.length+'/5 petugas · '+(cover.uncovered.length?'JP tanpa petugas bebas: '+cover.uncovered.join(', '):'semua JP tercakup')+' · '+cover.noTeach+' guru tanpa kelas. Belum menghitung ketidakhadiran aktual.</p>':''}
+   ${cover}
    ${diluar.length?`<details class="note"><summary>Tidak di kelas · ${diluar.length} catatan per jam</summary>${diluar.map(x=>'<p>'+esc(sNama(x.siswaId))+' · Jam '+esc(x.jam)+' · '+esc(mapelOf(x.mapelId).nama||'')+'</p>').join('')}<small>Periksa bersama wali kelas atau BK. Status harian tidak berubah.</small></details>`:''}
    <div class="chips" id="pkT"  style="margin-bottom:12px">${TAB.map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div><div id="pkB"></div></div>`;
   $('#pkD').onchange = e => { LS.set('pkD', e.target.value === todayISO() ? '' : e.target.value); render(); };
