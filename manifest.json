@@ -1,5 +1,5 @@
 {
-  "name": "LIMATA \u00b7 SMP Negeri 5 Tangerang",
+  "name": "LIMATA · SMP Negeri 5 Tangerang",
   "short_name": "LIMATA",
   "start_url": "./",
   "display": "standalone",
@@ -15,6 +15,16 @@
       "src": "assets/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "./",
+  "scope": "./",
+  "lang": "id",
+  "description": "Sistem Informasi Terintegrasi SMP Negeri 5 Tangerang"
 }

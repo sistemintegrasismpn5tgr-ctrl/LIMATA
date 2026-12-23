@@ -1,5 +1,7 @@
 # LIMATA · Hasil tahap 33–36
 
+> Pembaruan integrasi 23 Desember 2026: kartu memuat PIN acak yang wajib diganti saat pertama masuk. PIN awal bersama dan kode aktivasi tidak dipakai lagi. Lihat [integrasi.md](integrasi.md).
+
 **Status** — Pengembangan dan pengujian lokal selesai. Belum dirilis ke sekolah. Semua skenario yang menulis data menggunakan identitas fiktif di emulator. Persetujuan di simulasi tidak berlaku bagi pegawai sekolah.
 
 | Tahap | Yang diuji | Hasil |

@@ -1,5 +1,7 @@
 # Tahap 31A–31B · Akun pegawai
 
+> Pembaruan integrasi 23 Desember 2026: kartu memuat PIN acak yang wajib diganti saat pertama masuk. PIN awal bersama dan kode aktivasi tidak dipakai lagi. Lihat [integrasi.md](integrasi.md).
+
 Cabang pengembangan ini belum mengubah akun sekolah. Uji dengan salinan Google terpisah dan data fiktif sebelum penerapan. Jangan simpan PIN, kartu, NIP atau salinan database sekolah di GitHub.
 
 ## Sebelum penerapan

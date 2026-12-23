@@ -1,0 +1,33 @@
+
+/* Integrasi silang piket/jadwal: data fiktif. */
+const {ctx,call}=require('./emulator.cjs'),a=require('node:assert/strict');
+const tp='2026/2027',sem='Ganjil',pin='846271',H=['Senin','Selasa','Rabu','Kamis','Jumat'],hari=Object.fromEntries(H.map(h=>[h,8]));
+const raw={minKosong:1,piketKecuali:['g6']},roster=Array.from({length:5},(_,i)=>({id:'g'+i,h:'Senin'}));
+const row=(g,h,j)=>({id:[tp,sem,'r'+g,h,j].join('|'),tp,sem,rombelId:'r'+g,guruId:g,mapelId:'m',hari:h,jam:String(j),hapus:''});
+const rows=[0,1,2,3,4].flatMap(i=>[1,2,3,4,5].map(j=>row('g'+i,'Senin',j)));
+const q=ctx.jbPiketAudit(rows,roster,raw,hari);
+a.equal(q.days[0].team.length,5);a.equal(q.days[0].uncovered.length,5);a.equal(q.days[0].noTeach,0);
+a.equal(ctx.jbPiketWorsened(q,ctx.jbPiketAudit([...rows,row('g0','Senin',6)],roster,raw,hari)).n,6);
+a.equal(ctx.jbModel({...raw,piketAktif:roster},hari).cap('Senin','g0'),5);
+a.equal(ctx.jbModel({...raw,piketAktif:roster},hari).cap('Selasa','g0'),8);
+ctx.upsert_('config',[{id:'tp',value:tp},{id:'sem',value:sem},{id:ctx.jbKunci(tp,sem),value:JSON.stringify(raw)}],'uji');
+const gs=Array.from({length:7},(_,i)=>'g'+i);
+ctx.upsert_('users',[{id:'k',nama:'UJI K',jenis:'Guru',peran:'Kurikulum',aktif:'1',pinHash:ctx.hash_('k',pin)},...gs.map(id=>({id,nama:id,jenis:'Guru',aktif:'1'}))],'uji');
+ctx.upsert_('rombel',gs.map(g=>({id:'r'+g,tp,nama:g})),'uji');
+ctx.upsert_('tugas',gs.map(g=>({id:g,tp,sem,rombelId:'r'+g,guruId:g,mapelId:'m',jp:'6'})),'uji');
+ctx.upsert_('jadwal',rows,'uji');
+const tt=(g,h)=>({id:'tt|'+g+'|'+h,tp,sem,guruId:g,kategori:'Piket Harian',jenis:'Piket Hari '+h,hapus:''});
+ctx.upsert_('tt',roster.map(x=>tt(x.id,x.h)),'uji');
+const req=(table,rows)=>call({user:'UJI K',pin,action:'upsert',table,rows});
+a.equal(req('jadwal',[{...row('g0','Senin',6),_jadwalBase:''}]).ok,false);
+a.equal(req('jadwal',[{...row('g0','Selasa',6),_jadwalBase:''}]).ok,true);
+a.equal(req('tt',[tt('g0','Selasa')]).ok,false);
+a.equal(req('tt',[tt('g5','Senin')]).ok,false);
+a.equal(req('tt',[tt('g6','Selasa')]).ok,false);
+a.equal(req('tt',[{...tt('g0','Senin'),hapus:'1'}]).ok,true);
+a.equal(req('tt',[tt('g5','Senin')]).ok,true);
+const before=ctx.jbPiketSnapshot(ctx.baca_('jadwal'));
+a.equal(req('jadwal',[{...row('g1','Selasa',6),_jadwalBase:''}]).ok,true);
+a.notEqual(ctx.jbPiketSnapshot(ctx.baca_('jadwal')),before);
+a.equal(call({user:'UJI K',pin,action:'simpanPiketJadwal',tp,sem,base:ctx.baca_('tt').filter(x=>x.hapus!=='1').map(x=>[x.id,x.guruId,x.jenis].join('|')).sort().join(';'),jadwalBase:before,team:[]}).ok,false);
+console.log('LULUS: cek silang piket resmi, batas 5 JP, larangan piket ganda/lebih 5/dikecualikan, perbaikan bertahap, snapshot jadwal.');

@@ -198,7 +198,7 @@ VIEWS.akun = el => {
   if (ig.user && ig.tok && S.url) {
     S.tok = ig.tok; $('#login').hidden = false; loadNama(); $('#loginMsg').textContent = 'Masuk otomatis…';
     try { await doLogin(ig.user, '', true); LS.set('ingat', { user: S.nama, tok: S.tok }); $('#loginMsg').textContent = ''; startApp(); return; }
-    catch (e) { S.tok = ''; if (/salah|PIN|Terlalu/i.test(e.message)) LS.set('ingat', {}); $('#loginMsg').textContent = /salah|PIN/i.test(e.message) ? 'PIN akun ini sudah diganti. Masuk lagi dengan PIN baru.' : 'Belum bisa masuk otomatis: ' + e.message; return; }
+    catch (e) { S.tok = ''; if (/salah|PIN|Terlalu/i.test(e.message)) LS.set('ingat', {}); $('#loginMsg').textContent = /salah|PIN/i.test(e.message) ? 'PIN akun ini sudah diganti. Masuk lagi dengan PIN baru.' : pesanJaringan(e); if (!/salah|PIN|Terlalu/i.test(e.message)) addEventListener('online', () => location.reload(), { once: true }); return; }
   }
   $('#login').hidden = false; loadNama();
 })();

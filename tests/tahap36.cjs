@@ -59,10 +59,11 @@ seed('users',[{id:'d1',nama:'Nama Ganda',peran:'Guru'},{id:'d2',nama:'nama  gand
 assert.equal(req('terbitKartu').calon.length,0);
 assert(!ctx.baca_('log').some(l=>/PIN \d{6}|639184/.test(l.ket)));
 console.log('Lulus · 62 akun dari 67, 60 aktivasi baru, 5 tanpa akun, 9 keputusan KS, duplikat, 4 profil TU dan alih akses gaji.');
+seed('siswa',['s1','s2'].map(id=>({id,nama:'Uji '+id,kelas:'7A',status:'Aktif'})));
 const simpan=rows=>req('upsert',{table:'presensi',rows});
 const p={id:'2026-12-14|s1',tanggal:'2026-12-14',siswaId:'s1',kelas:'7A',status:'I',dasar35:''};
-assert.ok(simpan([p]).ok);
-assert.ok(simpan([p]).ok);
+{const r=simpan([p]);assert.ok(r.ok,r.error);}
+{const r=simpan([p]);assert.ok(r.ok,r.error);}
 assert.equal(ctx.baca_('presensi').length,1);
 const lain={...p,id:'2026-12-14|s2',siswaId:'s2'};
 const beda=simpan([lain,{...p,status:'S'}]);

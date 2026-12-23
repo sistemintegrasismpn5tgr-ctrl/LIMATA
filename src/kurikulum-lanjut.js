@@ -20,14 +20,15 @@ function kurKandidat(t,x){
     }
     if(a.tanggal>=awal&&a.tanggal<=akhir&&a.tanggal<=t)jumlah.set(a.penggantiId,(jumlah.get(a.penggantiId)||0)+1);
   }
-  return guruList().filter(g=>!blokir.has(g.id)).map(g=>({g,sama:sama.has(g.id),jp:jumlah.get(g.id)||0}))
-    .sort((a,b)=>Number(b.sama)-Number(a.sama)||a.jp-b.jp||urutNama(a.g,b.g));
+  const terakhir=pkRisikoPengganti(t,x);
+  return guruList().filter(g=>!blokir.has(g.id)).map(g=>({g,sama:sama.has(g.id),jp:jumlah.get(g.id)||0,risiko:g.id===terakhir}))
+    .sort((a,b)=>Number(a.risiko)-Number(b.risiko)||Number(b.sama)-Number(a.sama)||a.jp-b.jp||urutNama(a.g,b.g));
 }
 function kurOpsi(t,x,p){
   const list=kurKandidat(t,x);
   const konflik=p.penggantiId&&!list.some(a=>a.g.id===p.penggantiId);
   return (konflik?`<option disabled selected value="${esc(p.penggantiId)}">Periksa jadwal · ${esc(userName(p.penggantiId))}</option>`:'')+
-    list.map(({g,sama,jp},i)=>`<option value="${esc(g.id)}" ${p.penggantiId===g.id?'selected':''}>${i?'':'★ '}${esc(g.nama)} · ${sama?'mapel sama · ':''}${jp} JP</option>`).join('');
+    list.map(({g,sama,jp,risiko},i)=>`<option value="${esc(g.id)}" ${p.penggantiId===g.id?'selected':''}>${i?'':'★ '}${esc(g.nama)} · ${sama?'mapel sama · ':''}${jp} JP${risiko?' · petugas piket terakhir':''}</option>`).join('');
 }
 function kurBentrok(){
   const slots=new Map(), beban=new Map(), nama=new Map(rombelTP().map(r=>[r.id,r.nama]));

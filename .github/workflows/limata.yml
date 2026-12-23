@@ -2,7 +2,7 @@ name: LIMATA CI dan Apps Script
 on:
   push:
     branches: [main]
-    paths: ['Code.gs', 'src/**', 'index.html', 'build.sh', 'tests/**', '.github/workflows/limata.yml']
+    paths: ['Code.gs', 'src/**', 'index.html', 'sw.js', 'build.sh', 'tests/**', '.github/workflows/limata.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,11 +19,7 @@ jobs:
           node-version: '22'
       - name: Validasi dan build
         run: |
-          node -e "new Function(require('fs').readFileSync('Code.gs','utf8'))"
-          node tests/regression.cjs
-          node tests/peran.cjs
-          sh build.sh
-          git diff --exit-code -- index.html
+          sh tests/node.sh
   deploy:
     needs: validate
     if: ${{ vars.LIMATA_AUTO_DEPLOY == 'true' }}

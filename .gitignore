@@ -2,3 +2,6 @@
 *.xls
 *.csv
 node_modules/
+hasil-simulasi-jadwal.json
+hasil-gabungan.json
+__pycache__/

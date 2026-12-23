@@ -74,35 +74,76 @@ function bentrok35(id,terbaru){
   $('#ikut35').onclick=()=>pilih(false);$('#tetap35').onclick=()=>pilih(true);
   setSync('err');$('#sync').textContent='Periksa konflik presensi';
 }
+/* sidik ringkas isi buku nilai: server menolak simpanan yang berangkat dari versi lama */
+const sidikNilai = r => { if (!r || r.hapus === '1') return ''; const s = typeof r.data === 'object' && r.data ? JSON.stringify(r.data) : String(r.data || ''); let h = 5381; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0; return s.length + '.' + h; };
+/* Penolakan server tidak dikirim ulang terus-menerus; pengguna memilih mengubah, mencoba lagi, atau membuangnya. */
+let TOLAK = {};
+const NAMA_TBL = { nilai: 'Buku nilai', presensi: 'Presensi harian', jurnal: 'Jurnal', pinjam: 'Peminjaman', tatib: 'Tata tertib', kas: 'Kas', absenGuru: 'Absensi guru', pengganti: 'Guru pengganti', tt: 'Tugas tambahan', config: 'Pengaturan' };
+function panelTolak() {
+  $('#tolakB')?.remove(); const T = Object.keys(TOLAK).filter(t => Object.keys(Q[t] || {}).length); if (!T.length || !$('#view')) return;
+  const b = document.createElement('div'); b.id = 'tolakB'; b.className = 'note warn'; b.setAttribute('role', 'alert');
+  b.innerHTML = `<b>Perubahan belum diterima server</b>${T.map(t => `<p>${esc(NAMA_TBL[t] || t)} (${Object.keys(Q[t]).length} catatan): ${esc(TOLAK[t])}</p><div class="btns"><button class="btn sm" data-tul="${esc(t)}">Coba kirim lagi</button><button class="btn sm" data-tbu="${esc(t)}">Pakai data server</button></div>`).join('')}`;
+  $('#view').before(b);
+  b.querySelectorAll('[data-tul]').forEach(x => x.onclick = () => { delete TOLAK[x.dataset.tul]; panelTolak(); scheduleFlush(50); });
+  b.querySelectorAll('[data-tbu]').forEach(x => x.onclick = async () => { const t = x.dataset.tbu; if (!await ask('Pakai data server?', 'Perubahan Anda pada bagian ini yang belum diterima akan dibuang.', 'Pakai data server')) return;
+    try { const r = await api('getAll', { tabel: [t] }); if (!r.ok) throw Error(r.error); if (!Array.isArray(r.data[t])) throw Error('Data tidak tersedia'); delete Q[t]; delete TOLAK[t]; LS.set(qKey(), Q); S.d[t] = r.data[t]; UNDO.length = 0; updUndo(); panelTolak(); setSync(); render(); scheduleFlush(50); } catch (e) { toast('Gagal memuat data server: ' + e.message); } });
+}
+function jadwalSnapshot(r){return !r||r.hapus==='1'?'':JSON.stringify([String(r.tp||''),String(r.sem||''),String(r.rombelId||''),String(r.hari||''),String(r.jam||''),String(r.guruId||''),String(r.mapelId||'')]);}
 function upsertLocal(t, rows, { undoLabel } = {}) {
   if (S.as) { toast('Mode pratinjau: perubahan tidak disimpan.'); return; }
   const list = S.d[t] = S.d[t] || [], prev = [];
   if(t==='presensi')rows=rows.map(r=>({...r,dasar35:Q[t]?.[r.id]?.dasar35 ?? nilai35(list.find(x=>x.id===r.id))}));
+  if(t==='nilai')rows=rows.map(r=>({...r,dasarN:Q[t]?.[r.id]?.dasarN ?? sidikNilai(list.find(x=>x.id===r.id))}));
+  if (TOLAK[t]) { delete TOLAK[t]; panelTolak(); }
+  if(t==='jadwal')rows=rows.map(r=>{
+    const old=Q.jadwal?.[r.id],local=list.find(x=>x.id===r.id);
+    return {...r,_jadwalBase:old?old._jadwalBase:jadwalSnapshot(local),...(old?._jadwalTolak?{_jadwalTolak:old._jadwalTolak}:{})};
+  });
   rows.forEach(r => { const i = list.findIndex(x => x.id === r.id); if (i >= 0) { prev.push(JSON.parse(JSON.stringify(list[i]))); list[i] = r; } else { prev.push({ id: r.id, __new: true }); list.push(r); } });
   if (undoLabel) pushUndo(undoLabel, () => { const back = prev.map(p => p.__new ? Object.assign({}, rows.find(r => r.id === p.id), { hapus: '1' }) : p); upsertLocal(t, back); });
   Q[t] = Q[t] || {}; rows.forEach(r => Q[t][r.id] = r); if (!LS.set(qKey(), Q)) toast('Antrean tidak dapat disimpan di perangkat. Jangan tutup halaman sebelum sinkronisasi.'); setSync(); scheduleFlush(600);
 }
 function scheduleFlush(ms) { clearTimeout(flushT); flushT = setTimeout(flush, ms); }
 const pending = () => Object.values(Q).reduce((s, o) => s + Object.keys(o).length, 0);
+function dapatDikirim(t) {
+  const rows=Object.values(Q[t]||{});
+  return rows.length>0 && !TOLAK[t] && (t!=='jadwal'||!rows.some(b=>b._jadwalTolak));
+}
 async function flush() {
-  if (S.as || flushing) return; const ts = Object.keys(Q).filter(t => Object.keys(Q[t]).length); if (!ts.length) { setSync(); return; }
+  if (S.as || flushing) return; const ts = Object.keys(Q).filter(dapatDikirim); if (!ts.length) { setSync(); return; }
+  const antrean=Q, sesi=S.id;
   flushing = true; setSync('busy'); let ditolak = '';
   try {
     for (const t of ts) {
-      const batch = Object.values(Q[t]).slice(0, 300);
+      if(!dapatDikirim(t))continue;
+      const batch = Object.values(Q[t]).slice(0, t === 'jadwal' ? 3000 : 300);
       const r = await api('upsert', { table: t, rows: batch });
+      if(Q!==antrean||S.id!==sesi||S.as)return;
       if(t==='presensi'&&r.bentrok){bentrok35(r.bentrok,r.terbaru);return;}
-      if (!r.ok) { ditolak = r.error || 'Server menolak perubahan'; toast('Belum tersimpan: ' + ditolak); continue; } /* data lain tetap dikirim */
+      if (!r.ok) { /* data lain tetap dikirim */
+        ditolak = r.error || 'Server menolak perubahan'; toast((t==='jadwal'?'Jadwal belum tersimpan: ':'Belum tersimpan: ') + ditolak);
+        if(t==='jadwal'){batch.forEach(b=>{if(Q[t][b.id])Q[t][b.id]._jadwalTolak=ditolak;});LS.set(qKey(),Q);}
+        else if (!/lock|timeout|timed out|sibuk|exceeded|service|layanan/i.test(ditolak)) TOLAK[t] = ditolak;
+        continue;
+      }
       if (r.n !== batch.length) throw Error('Konfirmasi jumlah baris tidak cocok');
-      batch.forEach(b => { if (Q[t][b.id] === b) delete Q[t][b.id]; else if(t==='presensi'&&Q[t][b.id])Q[t][b.id].dasar35=nilai35(b); });
+      batch.forEach(b => {
+        if (Q[t][b.id] === b) delete Q[t][b.id];
+        else if(t==='presensi'&&Q[t][b.id])Q[t][b.id].dasar35=nilai35(b);
+        else if(t==='nilai'&&Q[t][b.id])Q[t][b.id].dasarN=sidikNilai(b);
+        else if(t==='jadwal'&&Q[t][b.id])Q[t][b.id]._jadwalBase=jadwalSnapshot(b);
+      });
       LS.set(qKey(), Q);
     }
+    if (Object.keys(TOLAK).length) panelTolak();
     if (ditolak) throw Error(ditolak);
-    $('#beda35')?.remove();setSync(); if (pending()) scheduleFlush(300);
+    $('#beda35')?.remove();
+    setSync();
+    if(Object.keys(Q).some(dapatDikirim))scheduleFlush(300);
   } catch (e) { setSync('err'); scheduleFlush(8000); }
   finally { flushing = false; }
 }
-function setSync(st) { const el = $('#sync'), n = pending(); if (!el) return; if (st === 'busy') { el.className = 'sync busy'; el.textContent = 'Menyimpan…'; } else if (st === 'err' || (n && !navigator.onLine)) { el.className = 'sync err'; el.textContent = `Belum terkirim (${n}) · akan dicoba lagi`; } else if (n) { el.className = 'sync busy'; el.textContent = `Menunggu kirim (${n})`; } else { el.className = 'sync'; el.textContent = 'Tersimpan ✓'; } }
+function setSync(st) { const el = $('#sync'), n = pending(); if (!el) return; if(Object.values(Q.jadwal||{}).some(b=>b._jadwalTolak)&&st!=='busy'){el.className='sync err';el.textContent='Jadwal ditolak · buka Jadwal Pelajaran';} else if (Object.keys(TOLAK).length && st !== 'busy') { el.className = 'sync err'; el.textContent = 'Ditolak server · lihat catatan di atas'; } else if (st === 'busy') { el.className = 'sync busy'; el.textContent = 'Menyimpan…'; } else if (st === 'err' || (n && !navigator.onLine)) { el.className = 'sync err'; el.textContent = `Belum terkirim (${n}) · akan dicoba lagi`; } else if (n) { el.className = 'sync busy'; el.textContent = `Menunggu kirim (${n})`; } else { el.className = 'sync'; el.textContent = 'Tersimpan ✓'; } }
 window.addEventListener('online', () => scheduleFlush(200));
 window.addEventListener('beforeunload', e => { if (pending()||rsPending()) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -172,8 +213,10 @@ $('#fLogin').onsubmit = async e => {
   if (!user || !pin) { $('#loginMsg').textContent = !user ? (osis ? 'Isi NIS/NISN.' : 'Isi nama atau NIP Anda.') : 'Isi PIN.'; return; }
   try { $('#loginMsg').textContent = 'Memuat…'; const ingat = !osis && $('#iRem').checked; try { await doLogin(user, pin, true, ingat); } catch (er) { if (!er.wajibGanti) throw er; $('#loginMsg').textContent = ''; if (!await gantiPinWajib()) { S.pin = ''; $('#iPin').value = ''; $('#loginMsg').textContent = 'PIN belum diganti, jadi data belum dibuka.'; return; } await doLogin(user, S.pin, true, ingat); }
     if (!osis) { LS.set('auth', { user: S.nama }); LS.set('ingat', ingat && S.tok ? { user: S.nama, tok: S.tok } : {}); } $('#iPin').value=''; startApp(); jagaDiam(!ingat); }
-  catch (er) { $('#loginMsg').textContent = /Terlalu/.test(er.message) ? er.message : /PIN|Nama/.test(er.message) ? ($('#lNis').hidden ? 'Nama' : 'NIS/NISN') + ' atau PIN salah. Setelah 5 kali salah, akun dikunci 15 menit.' : 'Gagal: ' + er.message; }
+  catch (er) { $('#loginMsg').textContent = /Terlalu/.test(er.message) ? er.message : /PIN|Nama/.test(er.message) ? ($('#lNis').hidden ? 'Nama' : 'NIS/NISN') + ' atau PIN salah. Setelah 5 kali salah, akun dikunci 15 menit.' : pesanJaringan(er); }
 };
+/* Tanpa internet, layar masuk tetap terbuka sebagai aplikasi; data baru dimuat setelah tersambung. */
+function pesanJaringan(e) { return !navigator.onLine || /failed to fetch|networkerror|load failed/i.test(e.message) ? 'Tidak ada sambungan internet. Periksa jaringan, lalu coba lagi. Catatan yang belum terkirim tetap aman di perangkat ini.' : 'Gagal: ' + e.message; }
 /* PIN bawaan / PIN sementara: wajib diganti sebelum data dibuka */
 function gantiPinWajib() { return new Promise(res => dialog(`<h2>Buat PIN baru</h2><p class="mut">PIN yang dipakai masih PIN bawaan atau PIN sementara. Buat PIN sendiri dulu, baru data terbuka.</p>
   <form id="gwF" class="row" style="flex-direction:column;align-items:stretch"><label class="f">PIN baru (6–8 angka)<input id="gw1" type="password" inputmode="numeric" autocomplete="new-password"></label><label class="f">Ulangi PIN baru<input id="gw2" type="password" inputmode="numeric" autocomplete="new-password"></label><p id="gwM" class="small" style="color:var(--bad);margin:0;min-height:1.2em"></p>

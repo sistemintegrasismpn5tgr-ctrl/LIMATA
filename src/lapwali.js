@@ -304,7 +304,7 @@ async function waliOpen(){
     <p class="small mut">Semester ${esc(d.sem)} · ${esc(d.tp)} · Data tersimpan per ${esc(d.today)}</p>
     <label class="f">Kelas binaan<select id="wkClass">${optHtml(d.kelas.map(k=>[k.id,k.nama]),$('#wkKelas')?.value || d.kelas[0].id)}</select></label>
     <div id="wkStats"></div>
-    <p class="note small">Piket mencatat pengecualian. Tanpa catatan belum memastikan kehadiran. Nilai sementara memakai komponen yang sudah diisi.</p>
+    <p class="note small">Wali kelas mencatat ketidakhadiran; piket melengkapi yang belum tercatat. Tanpa catatan belum memastikan kehadiran. Nilai sementara memakai komponen yang sudah diisi.</p>
     <div class="btns"><label class="f">Cari nama atau NIS<input id="wkQ" autocomplete="off"></label>
     <label class="chk"><input type="checkbox" id="wkOnly"> Perlu perhatian</label></div>
     <div class="scroll" style="max-height:35vh" id="wkList"></div>
@@ -342,7 +342,7 @@ async function waliOpen(){
       const q=normH($('#wkQ').value);
       const list=rows.filter(r=>(!$('#wkOnly').checked||r.advice.length)&&normH(r.s.nama+' '+r.s.nis).includes(q));
       $('#wkInfo').innerHTML='';
-      $('#wkList').innerHTML='<table><thead><tr><th>Siswa</th><th>Piket hari ini</th><th>Mapel di bawah KKTP</th><th>Pembinaan terbuka</th></tr></thead><tbody>'+
+      $('#wkList').innerHTML='<table><thead><tr><th>Siswa</th><th>Presensi hari ini</th><th>Mapel di bawah KKTP</th><th>Pembinaan terbuka</th></tr></thead><tbody>'+
         list.map((r,i)=>`<tr><td><button class="btn sm" data-wk="${i}">${esc(r.s.nama)}</button><br>${esc(r.s.nis)}</td><td>${esc(r.status)}</td><td>${r.marks.length?r.low.length:'Belum ada nilai'}</td><td>${r.open.length}</td></tr>`).join('')+'</tbody></table>'+(list.length?'':'<p>Tidak ada siswa yang cocok.</p>');
       $$('[data-wk]').forEach(b=>b.onclick=()=>detail(list[b.dataset.wk]));
     }
@@ -367,7 +367,7 @@ async function waliOpen(){
     $('#wkClose').onclick=close;$('#wkReload').onclick=()=>{close();waliOpen();};
     $('#wkPrint').onclick=()=>{
       close();if(!valid())return;
-      pratinjau('Kendali kelas',[halaman(kopImg()+'<p class="jd">PERKEMBANGAN KELAS '+esc(kelas.nama)+'</p><p>'+esc([d.tp,d.sem,d.today].join(' · '))+'</p>'+lwSpTabel(['Indikator','Jumlah siswa'],stats)+'<p>Presensi hari ini berdasarkan catatan piket. Nilai semester bersifat sementara. Prestasi, tata tertib dan pembinaan mengikuti tahun pelajaran aktif.</p>')]);
+      pratinjau('Kendali kelas',[halaman(kopImg()+'<p class="jd">PERKEMBANGAN KELAS '+esc(kelas.nama)+'</p><p>'+esc([d.tp,d.sem,d.today].join(' · '))+'</p>'+lwSpTabel(['Indikator','Jumlah siswa'],stats)+'<p>Presensi hari ini berdasarkan catatan wali kelas dan piket. Nilai semester bersifat sementara. Prestasi, tata tertib dan pembinaan mengikuti tahun pelajaran aktif.</p>')]);
     };
     change();
   });

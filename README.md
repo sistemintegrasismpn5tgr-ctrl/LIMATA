@@ -75,7 +75,7 @@ Cara kerjanya sama dengan Buku Nilai Guru dan OSIS LIMATA:
 
    Klik **Terapkan**, izinkan akses, lalu salin URL yang berakhiran `/exec`.
 4. Di repo ini buka `src/core.js`, cari baris `const API_URL = "";`, tempel URL tadi di antara tanda kutip, lalu jalankan `./build.sh`. Kalau belum sempat, URL juga bisa diisi langsung di layar masuk.
-5. Aktifkan GitHub Pages: **Settings → Pages → Branch: main / (root)**. Aplikasinya akan ada di `https://teachdev-sylvya.github.io/LIMATA/`.
+5. Aktifkan GitHub Pages: **Settings → Pages → Branch: main / (root)**. Aplikasinya akan ada di `https://sistemintegrasismpn5tgr-ctrl.github.io/LIMATA/`.
 
 Setelah `Code.gs` diubah: **Terapkan → Kelola penerapan → Edit → Versi baru**. URL-nya tetap sama.
 
