@@ -2,7 +2,7 @@ name: LIMATA CI dan Apps Script
 on:
   push:
     branches: [main]
-    paths: ['Code.gs', 'src/**', 'index.html', 'build.sh', 'tests/**', '.github/workflows/limata.yml']
+    paths: ['Code.gs', 'src/**', 'index.html', 'sw.js', 'build.sh', 'tests/**', '.github/workflows/limata.yml']
   workflow_dispatch:
 permissions:
   contents: read

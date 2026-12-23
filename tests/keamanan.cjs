@@ -75,8 +75,13 @@ seed('kunjungan',[{id:'q1',tanggal:'2025-01-01'},{id:'q2',tanggal:'2026-12-01'},
  Object.keys(props.getProperties()).filter(k=>/^gagal_/.test(k)).forEach(k=>props.deleteProperty(k));
  assert.equal(ok(call({action:'getAll',inti:1,user:'dewisatu',pin:'739146'})).id,'g1');assert.equal(ok(call({action:'getAll',inti:1,user:'pustakauji',pin:P})).id,'pus');
  no(call({action:'resetSemuaPin',konfirmasi:'SETEL ULANG',...A('g1','739146')}));no(call({action:'resetSemuaPin',...A('adm')}),/Konfirmasi/);
- const n=ok(call({action:'resetSemuaPin',konfirmasi:'SETEL ULANG',...A('adm')})).n;assert.ok(n>=5);
- const r=call({action:'getAll',user:'dewisatu',pin:'123456'});assert.ok(r.wajibGanti&&!r.data);no(call({action:'gantiPin',baru:'123456',user:'dewisatu',pin:'123456'}));
- ok(call({action:'gantiPin',baru:'739180',user:'dewisatu',pin:'123456'}));ok(call({action:'getAll',inti:1,user:'dewisatu',pin:'739180'}));no(call({action:'getAll',user:'dewisatu',pin:'123456'}));
- assert.ok(call({action:'getAll',user:'gurudua',pin:'123456'}).wajibGanti);}
+ /* pastikan ada satu KS dan satu BK saat reset massal diuji */
+ for(const [id,peran] of [['ks','Kepala Sekolah'],['bk','BK']])ctx.upsert_('users',[{...run("baca_('users')").find(u=>u.id===id),peran,aktif:'1',pinHash:ctx.hash_(id,P)}],'uji');
+ const tabel=JSON.parse(JSON.stringify(run("baca_('users')"))),R=ok(call({action:'resetSemuaPin',konfirmasi:'SETEL ULANG',...A('adm')})),pinOf=id=>(R.pin.find(x=>x.id===id)||{}).pin;
+ assert.ok(R.n>=3&&R.pin.length===R.n);assert.ok(R.pin.every(x=>/^\d{6}$/.test(x.pin)));assert.ok(new Set(R.pin.map(x=>x.pin)).size>1);
+ const kini=run("baca_('users')"),lindung=tabel.filter(u=>u.id==='adm'||/Kepala Sekolah|BK/.test(u.peran));for(const id of ['adm','ks','bk'])assert.ok(lindung.some(u=>u.id===id));
+ lindung.forEach(u=>{assert.equal(pinOf(u.id),undefined);assert.equal(kini.find(x=>x.id===u.id).pinHash,u.pinHash);});
+ no(call({action:'getAll',user:'dewisatu',pin:'123456'}));const pg=pinOf('g1');
+ const r=call({action:'getAll',user:'dewisatu',pin:pg});assert.ok(r.wajibGanti&&!r.data);no(call({action:'gantiPin',baru:'123456',user:'dewisatu',pin:pg}));
+ ok(call({action:'gantiPin',baru:'739180',user:'dewisatu',pin:pg}));ok(call({action:'getAll',inti:1,user:'dewisatu',pin:'739180'}));no(call({action:'getAll',user:'dewisatu',pin:pg}));}
 console.log('Keamanan login, kepemilikan, privasi, akun KS/BK, cache dan arsip: lulus');
