@@ -16,7 +16,7 @@ const selisihHari = iso => Math.round((new Date(iso + 'T00:00:00') - new Date(to
 const bisaKepeg = () => bisaSub('kepegawaian');
 
 /* hari kerja (Senin–Jumat, Sabtu bila dikonfigurasi), tanpa libur kalender */
-function hariKerja(iso, sabtu) { const d = new Date(iso + 'T00:00:00').getDay(); if (d === 0 || (d === 6 && !sabtu)) return false; return !hariLibur(iso); }
+function hariKerja(iso, sabtu) { const d = new Date(iso + 'T00:00:00').getDay(); if (d === 0 || (d === 6 && !sabtu)) return false; return !hariLibur(iso, true); }
 function hitungHariKerja(a, b, sabtu) { if (!a || !b || b < a) return 0; let n = 0; for (let d = new Date(a + 'T00:00:00'); d <= new Date(b + 'T00:00:00'); d.setDate(d.getDate() + 1)) { const iso = isoLokal(d); if (hariKerja(iso, sabtu)) n++; } return n; }
 
 /* ---------- perkiraan KGB, kenaikan pangkat, pensiun (bukan penetapan resmi) ---------- */

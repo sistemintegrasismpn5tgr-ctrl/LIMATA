@@ -13,7 +13,7 @@ function ujiLokalGoogle9(){
   const hari=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(tanggal+'T00:00:00Z').getUTCDay()];
   const secret=Utilities.getUuid();
   const seed=(t,rows)=>upsert_(t,rows,'SIMULASI');
-  const kelas=Array.from({length:24},(_,i)=>({id:'r'+i,nama:'Uji '+i,tp}));
+  const kelas=Array.from({length:30},(_,i)=>({id:'r'+i,nama:(7+Math.floor(i/10))+String.fromCharCode(65+i%10),tp}));
   const guru=kelas.map((r,i)=>({id:'g'+i,nama:'Guru '+i,peran:'Guru'}));
   const siswa=kelas.flatMap(r=>Array.from({length:32},(_,i)=>({id:r.id+'-'+i,nama:'Uji '+i,kelas:r.nama,status:'Aktif'})));
   seed('config',[{id:'tp',value:tp},{id:'sem',value:sem}]);
@@ -37,6 +37,6 @@ function ujiLokalGoogle9(){
   SpreadsheetApp.flush();
   const baca=Date.now();
   const n=kirim('Wakasek Uji',{action:'pantauJP'}).data.konfirmasiJP.length;
-  if(n!==48)throw Error('Jumlah JP berbeda dari 48.');
+  if(n!==kelas.length*2)throw Error('Jumlah JP berbeda dari 60.');
   console.log(JSON.stringify({jp:n,simpanMs:baca-awal,pantauMs:Date.now()-baca}));
 }

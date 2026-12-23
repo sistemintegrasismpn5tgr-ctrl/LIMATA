@@ -31,6 +31,19 @@ window.kurUji=()=>{
    S.d.pengganti.pop();S.id=lama;return isi;
  };
  window.cekKandidat=()=>kurKandidat(tanggal,x).map(a=>a.g.id);
+ window.blokUji=()=>{
+   users.forEach((u,i)=>u.nama=['Anisa','Bima','Citra','Dian','Eka','Farah'][i]+' Contoh');
+   S.d.absenGuru[0].status='Izin';
+   S.d.rombel.push({tp,id:'r2',nama:'8B'});
+   S.d.jadwal.push({...x,jam:'2'},{...x,jam:'2',guruId:'e',rombelId:'z'},
+     {...x,jam:'4',rombelId:'r2'},{...x,jam:'5',rombelId:'r2'});
+   S.d.pengganti.push({...x,tanggal,id:tanggal+'|r|1',tugas:'Ya',ket:'LKS 25'});
+   window.hasilBlok=()=>[jamKosong(tanggal),pgHari(tanggal).filter(p=>p.rombelId==='r').map(p=>[p.penggantiId,p.ket]),jpSlots(tanggal).filter(p=>p.guru==='d').length];
+   window.cekGanti=()=>{S.d.absenGuru.push({tanggal,guruId:'d',status:'Sakit'});render()};
+   window.bacaSaja=()=>{S.peran=['Wali Kelas'];pkGuru($('#pkB'),tanggal,false)};
+   window.cekLibur=()=>{S.d.kalender.push({jenis:'Libur',mulai:tanggal,nama:'Libur uji'});const n=pkRencana(tanggal).grup.length;S.d.kalender.pop();return n};
+   pilih('jadwal','jdTab','induk');
+ };
  window.cekBentrok=()=>{S.d.jadwal.push({...x,guruId:'b'});const pesan=kurBentrok();S.d.jadwal.pop();return pesan};
  window.pilih=(k,tab,v)=>{if(tab)LS.set(tab,v);history.replaceState(null,'','#'+k);render()};
  startApp();
@@ -94,4 +107,31 @@ with sync_playwright() as pw:
         expect(q('[aria-label="Nilai 1"]')).to_have_value('')
         expect(q('#rs-izin')).to_have_value('3')
         print('Kurikulum lulus',width)
+    for width in (1280,390,320):
+        p.set_viewport_size({'width':width,'height':900})
+        p.goto(url)
+        p.evaluate('localStorage.clear();kurUji();blokUji()')
+        q('#jiPiket').click()
+        expect(q('.pkBlok')).to_have_count(2)
+        expect(q('.pkBlok').first).to_contain_text('JP 1–2')
+        expect(q('#pkPanel')).to_contain_text('1 JP hanya tugas')
+        assert p.evaluate('cekLibur()')==0
+        calon=q('[data-blok="0"]')
+        assert calon.locator('option').evaluate_all('a=>a.map(x=>x.value)')==['','d','f']
+        calon.select_option('d')
+        assert q('#pkPanel').evaluate('e=>e.scrollWidth<=e.clientWidth')
+        if os.getenv('PIKET_PREVIEW') and width!=320:
+            q('#pkPanel').screenshot(style='aside{visibility:hidden!important}',path=root/'docs'/('piket-'+str(width)+'.png'))
+        q('[data-tunjuk="0"]').click()
+        expect(q('#pkPanel')).to_contain_text('2 JP dengan pengganti')
+        assert p.evaluate('hasilBlok()')==[2,[['d','LKS 25'],['d','']],2]
+        p.evaluate('cekGanti()')
+        expect(q('#pkPanel')).to_contain_text('2 JP perlu diperiksa')
+        assert p.evaluate('hasilBlok()')[0]==3
+        q('[data-blok="0"]').select_option('f')
+        q('[data-tunjuk="0"]').click()
+        assert p.evaluate('hasilBlok()')[1]==[['f','LKS 25'],['f','']]
+        p.evaluate('bacaSaja()')
+        expect(q('[data-tunjuk]')).to_have_count(0)
+        print('Pengganti lulus',width)
     browser.close()

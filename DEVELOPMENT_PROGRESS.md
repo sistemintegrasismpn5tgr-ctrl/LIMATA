@@ -2,6 +2,102 @@
 
 Catatan progres agar pengembangan bisa dilanjutkan di sesi berikutnya. Data uji selalu fiktif; jangan isi data produksi dengan data simulasi.
 
+## Tahap 41 · Paket privat siap, menunggu penerapan Google
+
+Cabang tahap-41-uji. [Cara pemasangan dan verifikasi](uji41/README.md). Simulasi 13 profil dan alur browser Kurikulum, wali, piket dan guru lulus lokal. Jalur /pasang menyediakan tombol salin di server privat. URL /exec dan hasil lapangan belum terverifikasi. Server produksi tidak berubah.
+
+## Tahap 37–40 · Versi uji, peluncuran ditunda
+
+Cabang tahap-37-40. [Laporan dan langkah uji di sekolah](docs/hasil37-40.md) · [Buku 41 halaman](docs/panduan39/LIMATA.pdf) · [19 panduan dan 19 lembar cepat](docs/panduan39/Per-peran.zip).
+
+Tahap 37 lulus 114 kombinasi layar dan profil di Chromium. Tahap 38 lulus simulasi cadangan dan pemulihan, pemicu Google belum dipasang. Tahap 39 memakai data fiktif. Tahap 40 menunggu hasil nyata 12 skenario T11, uji cadangan di Google, dua perangkat dan cetak F4. Lanjutkan dari bukti tersebut tanpa mengulang penugasan atau aktivasi. Jangan menandai hasil simulasi sebagai hasil lapangan. Belum ada penerapan dari cabang ini.
+
+## Tahap 33–36 · Selesai diuji lokal
+
+Cabang tahap-33-36. [Laporan, bukti uji dan tindak lanjut](docs/hasil33-36.md). Belum diterapkan di produksi. Jangan menganggap keputusan fiktif sebagai persetujuan asli.
+
+## Menu akun di kanan atas · pratinjau T11
+
+Nama dan peran aktif tampil di samping inisial. Buka menu akun untuk Keluar atau Ganti peran bagi akun rangkap. Semua peran saya mengembalikan gabungan tugas. Pratinjau admin tetap terpisah dari peran pemilik akun. Pengujian perangkat fisik dan pembaruan gambar panduan masih terbuka.
+
+## PIN awal akun baru · cabang uji T11
+
+Pegawai dan pengurus OSIS mendapat PIN awal 123456. Wajib mengganti sebelum akses data. Reset akun lama tetap acak. PIN admin utama dan PIN pribadi yang sudah ada tidak berubah. Risiko PIN bersama adalah aktivasi oleh orang lain yang mengetahui identitas akun. Sebelum rilis, siapkan verifikasi identitas saat aktivasi. Kelima profil demo fiktif memakai PIN terisi otomatis dan melewati penggantian. Belum diterapkan di sekolah.
+
+## T11.01 · Beranda Wali Kelas
+
+Akun Guru dan Wali Kelas memiliki dua tab. Uji Chromium dengan data fiktif 7A mencakup perpindahan tab, catatan sakit dari piket, kendali kelas, dan guru tanpa tab wali. Belum diterapkan di sekolah. Sidik aplikasi uji ada di t11/sha256.txt. Arsip tahap 32 beserta panduannya tetap mengacu ke versi sebelum tab ini (bf6465a). Perbarui panduan sebelum rilis.
+
+## T11.01 · Pratinjau privat siap diuji
+
+Cabang t11-simulasi-perangkat. [Panduan simulasi](t11/README.md). Chromium otomatis berhasil membuka lima peran dan meneruskan presensi 7A dari piket ke guru hingga konfirmasi. Emulator terpisah dari Google dan produksi. Berikutnya cek dasbor Kurikulum dari laptop pengguna, lalu peran lainnya dan alur dua perangkat. Seluruh 12 skenario lapangan masih terbuka.
+
+## Uji Google 32.1 · Lulus simulasi internal
+
+Cabang tahap-32-uji-terpisah. Revisi 28a8d9b berhasil dijalankan pada Apps Script terikat. Mulai B8–B9, tiga catatan pulang dan pembersihan hash sementara telah diverifikasi. Jangan ulangi jalankanUji32 atau terapkan paket simulasi. [Hasil dan langkah lanjutan](docs/rilis32.md). Berikutnya siapkan aplikasi uji terisolasi untuk T11.01. Seluruh 12 skenario lapangan masih terbuka. Belum ada penerapan produksi.
+
+## Tahap 31C–32 · Persiapan rilis
+Cabang tahap-32-persiapan. [Keputusan, paket manual dan prosedur pemulihan](docs/rilis32.md). Uji lokal dan simulasi 19 profil selesai. Aplikasi tetap pada 941ce16. Belum diterapkan. Lanjut dari salinan Google terpisah dan T11.01, lalu verifikasi lapangan serta keputusan sekolah.
+
+## Tahap 31A–31B · Akun pegawai
+Cabang tahap-31-akun melanjutkan ef6ac0f. Baca [panduan akun dan prasyarat admin](docs/akun31.md). Belum diterapkan atau menerbitkan PIN sekolah. Lanjut 31C dengan verifikasi peran di salinan uji Google, kemudian 31D manual bergambar per peran. Pemeriksaan lapangan T11 tetap terbuka.
+
+## Penerimaan tahap 30
+Cabang penerimaan-tahap-30 menyimpan [hasil lokal, contoh cetak F4 dan langkah T11](docs/penerimaan30.md) untuk kandidat 41c1446. Lanjut dari T11.01. Semua 12 skenario lapangan belum diuji. Belum ada penerapan kandidat ke sekolah.
+
+## Tahap 26–30 dan Pulang cepat
+- Cabang tahap-26-30-pulang dari 97c86f4. Belum ke main atau produksi. Baca docs/rilis30.md. Pratinjau fiktif docs/pulang-*.png. Tujuan berikutnya verifikasi lapangan dan peninjauan penerapan.
+- 26. Dashboard Kurikulum menampilkan per tanggal JP yang tetap berjalan, JP pengganti, tugas, jam tanpa penanganan, JP ditiadakan dan jumlah izin. Pulang cepat tersedia lewat Dasbor Guru Piket. Cakupan sekolah, kelas dan siswa sudah dikonfirmasi pengguna.
+- 27. Integrasi piket, Kurikulum, Kesiswaan, BK dan wali kelas. Jadwal harian, jurnal, pengganti serta rekap memakai pengecualian tanggal. Izin siswa tidak mengubah presensi harian atau konfirmasi tersimpan. Batas waktu sekolah mengikuti akhir JP, perorangan memakai waktu WIB. Tidak menyalin catatan rahasia BK.
+- 28. Aksi server pulangSimpan memeriksa peran, semester, kelas, siswa, kalender, jam dan versi. Uji khusus 9 akun, ditambah pengujian hak akses 17 peran.
+- 29. Simulasi 30 rombel dan 960 siswa. Seluruh 16 skrip Python lokal lulus, 107 pemeriksaan regresi dan 1.003 pemeriksaan akses. Jalankan ulang dengan sh tests/rilis30.sh.
+- 30. Paket persiapan rilis dan pemulihan tersedia. Hasil pengujian lokal dipisahkan dari verifikasi T11 pada perangkat sekolah. Tidak ada penulisan ke sistem sekolah.
+
+## Tahap 21–25 — Evaluasi semester
+- Cabang tahap-21-25-kurikulum dari 4d147d0. Perubahan lokal dan GitHub, belum ke main atau sekolah. Perlu pembaruan Code.gs dan index.html bersama. Tidak menerbitkan data sekolah. Akses melalui Dashboard Kurikulum → Evaluasi semester atau Jadwal Pelajaran → Evaluasi semester. Tahap berikut yang diusulkan adalah 26, penyempurnaan dashboard Wakasek Kurikulum.
+- 21. Riwayat jadwal. Kurikulum atau Admin menetapkan versi awal dari draf yang sudah disinkronkan sebelum menyunting revisi. Versi awal berlaku dari awal semester, sehingga tidak dapat memulihkan perubahan sebelumnya. Revisi berlaku pada tanggal pilihan hingga tanggal revisi berikutnya. Pada tanggal sama, nomor versi terbesar berlaku. Riwayat tersimpan di tabel versiJadwal, dibentuk otomatis oleh server. Sebelum versi pertama aplikasi menggunakan jadwal kerja. Editor dan cetak pengelola tetap menampilkan draf, pengguna baca saja melihat versi berlaku. Piket, jurnal, konfirmasi dan pantauan memakai tanggal kegiatan. Muat ulang perangkat lain setelah menerbitkan revisi.
+- 22. Capaian JP per mapel dan kelas. Persentase konfirmasi atas JP yang sudah selesai dalam WIB, termasuk pengganti yang sah. Tidak menyimpulkan kehadiran fisik dari konfirmasi.
+- 23. Hari efektif per bulan atau semester. Senin–Jumat dikurangi libur nasional dan libur sekolah yang ditandai di kalender. Pekan penuh berisi 5 hari efektif, sebagian 1–4 hari. Periksa tanggal libur sekolah agar jumlah sesuai kalender sekolah.
+- 24. Buku nilai lengkap bila seluruh kolom siswa terisi 0–100. Server mengembalikan agregat rapor per kelas. Siap ditinjau bila semua siswa aktif memiliki nilai dan capaian mapel termasuk yang diwajibkan pembagian tugas dan tanggal rapor terisi. Pemeriksaan ini tidak menggantikan persetujuan rapor. Data nilai dan rapor mencerminkan kondisi terkini semester, bukan arsip bulanan.
+- 25. Laporan Wakasek untuk Kepala Sekolah, Excel empat lembar dan rekap cetak F4 mendatar. Menggunakan data aplikasi tanpa tambahan isian guru. Pratinjau fiktif docs/evaluasi-*.png.
+- Uji lokal node tests/evaluasi.cjs, EV_PREVIEW=1 python tests/evaluasi.py dan python tests/integrasi.py. Dua versi 1.230 JP, 30 rombel, 960 siswa fiktif, hak akses, tanggal efektif, kalender, rapor, simulasi cetak Chromium serta dua akun emulator. Akun sekolah dan printer fisik belum diuji.
+
+## Acuan sekolah — 30 rombel
+- Pengguna mengonfirmasi 10 rombel per tingkat VII, VIII dan IX. Gunakan 7A–7J, 8A–8J dan 9A–9J sebagai contoh. Angka 24 kelas di catatan uji lama sudah digantikan. Nama dan jumlah pada aplikasi tetap mengikuti data rombel tahun pelajaran aktif.
+- Cabang revisi-30-rombel dari 402a955. Simulasi jadwal lengkap 270 JP kelas per hari Senin–Kamis dan 150 pada Jumat, total 1.230 seminggu tanpa libur. Contoh rekap dengan Rabu libur berjumlah 960 JP. Data uji siswa dan guru bersifat fiktif.
+- Cetak jadwal induk 30 rombel per hari satu halaman A3 atau dua halaman F4 mendatar. Rekap pantauan F4 15 rombel per halaman. Belum diterapkan ke produksi.
+
+## Tahap 17–20 — Pemantauan pembelajaran
+- Cabang tahap-17-20-pantauan dari 2940c9f, belum ke main atau produksi. Tahap 17 mengikuti usulan terakhir. Urutan 18–20 dipilih sebagai kelanjutan pemantauan, belum ada spesifikasi terpisah dari sekolah.
+- 17. Dashboard Kurikulum → Pemantauan pembelajaran → Sehari penuh. Matriks kelas horizontal dan JP vertikal, mengikuti kalender sekolah, 9/5 JP. Menunggu konfirmasi tidak berarti kelas kosong. Tidak ada input baru bagi guru.
+- 18. Tindak lanjut per tanggal dan kelas, termasuk tugas tanpa guru, bentrok dan pengganti berhalangan. Tautan ke Piket membawa tanggal pilihan. Filter kelas dan tab dipertahankan saat status diperbarui.
+- 19. Rekap mingguan Senin–Jumat per hari dan kelas, dibatasi semester aktif. Mulai tahap 21, pantauan memakai versi yang berlaku pada tanggal pilihan bila sudah diterbitkan. Kolom konfirmasi mencakup guru pengganti.
+- 20. Unduh Excel berisi Kelas, Harian, Rincian. Cetak rekap per kelas pada F4 mendatar sesuai filter. Data fiktif di docs/pantauan-*.png.
+- Sumber src/pantauan.js dan src/presensi-jp.js. Uji lokal sh build.sh, PM_PREVIEW=1 python tests/pantauan.py, python tests/presensi.py, python tests/kurikulum.py, node tests/peran.cjs dan node tests/regression.cjs. Akun sekolah serta printer fisik belum diuji.
+
+## Tahap 16 — Guru berhalangan dan pengganti
+- Cabang tahap-16-pengganti dari 0bbb401. Belum diterapkan ke sekolah. Pratinjau data fiktif di docs/piket-1280.png dan docs/piket-390.png.
+- Jadwal induk → Pengganti hari ini membuka tab Guru tidak hadir & pengganti di Piket. Pilih tanggal di Piket dan catat ketidakhadiran sekali untuk sehari penuh.
+- Panel di src/piket.js merangkum JP tanpa tugas atau pengganti, hanya tugas, dan pengganti tersedia. Petugas memilih pengganti untuk rangkaian JP berurutan satu kelas dan mapel, atau mengatur per JP. Rekomendasi mengikuti kurKandidat untuk setiap JP. Pengganti yang kemudian berhalangan perlu dipilih ulang. Catatan tugas per JP tetap tersimpan saat pengganti berubah pada jadwal yang sama.
+- Penugasan memakai antrean pengganti dan validasi server yang sudah ada. Tidak mengubah jadwal induk. Hanya data yang sudah masuk aplikasi yang digunakan untuk menilai ketersediaan guru.
+- Uji lokal PIKET_PREVIEW=1 python tests/kurikulum.py, python tests/induk.py, python tests/presensi.py, node tests/peran.cjs dan node tests/regression.cjs. Belum ada uji akun produksi.
+
+## Tahap 15 — Pemerataan jam mengajar guru
+- Cabang tahap-15-pemerataan dari 07821b2, belum diterapkan ke sekolah. Menu Jadwal Pelajaran → Pemerataan JP bagi Admin, Kurikulum dan Kepala Sekolah. Pratinjau data fiktif di docs/pemerataan-1440.png dan docs/pemerataan-390.png.
+- src/pemerataan.js menghitung kekurangan dan kelebihan terpisah per tugas kelas/mapel semester aktif. Batas mingguan memakai pengaturan Susun otomatis. JP bentrok dihitung sekali untuk sebaran waktu, masing-masing penugasan tetap dihitung untuk target. Sela hanya di antara JP pertama dan terakhir setiap hari.
+- Saran satu kali pindah/tukar dalam satu kelas mempertimbangkan bentrok, batas harian mapel tujuan, sebaran dan sela kedua guru. Tidak mengoptimalkan seluruh jadwal sekaligus. Tinjau ketersediaan guru dan kebutuhan blok pelajaran secara manual. Tidak ada perubahan otomatis atau perubahan server.
+- Uji lokal melalui sh build.sh, node tests/regression.cjs, python tests/kurikulum.py dan RATA_PREVIEW=1 python tests/induk.py. Belum diuji dengan akun produksi.
+
+## Acuan tetap jadwal sekolah • tahap 14
+Gunakan PDF 7A SMP Negeri 5 Tangerang untuk semua kelas, termasuk contoh fiktif, pratinjau, impor, ekspor dan cetak. Aturan ini menggantikan pembagian lama. Ubah hanya atas permintaan eksplisit pengguna. Kelas ke samping dan jam ke bawah pada jadwal induk.
+- Senin–Kamis masing-masing 9 JP, Jumat 5 JP. Total 41 JP per kelas per minggu, 35 menit per JP. Sabtu dan Minggu libur.
+- 07.00–07.40 berturut-turut Senin sampai Jumat adalah Upacara Bendera, Literasi Budaya, Kepramukaan, Budaya Membaca dan Pengajian.
+- Semua hari sekolah mulai JP 1–3 pukul 07.40–09.25, istirahat 09.25–09.50.
+- Senin–Kamis MBG 09.50–10.20, JP 4–6 pukul 10.20–12.05, Ishoma 12.05–12.40, JP 7–9 pukul 12.40–14.25.
+- Jumat MBG 09.50–10.15, JP 4–5 pukul 10.15–11.25.
+- Gunakan baris_waktu di src/jadwal.js dan jumlahJP_ serta jpSah_ di Code.gs. Server memvalidasi jadwal, konfirmasi JP dan guru pengganti. Periksa contoh Senin dan Jumat di docs/induk-laptop.png dan docs/induk-jumat.png.
+- Tahap 14 selesai diuji lokal di cabang tahap-14-jadwal-induk. Belum diterapkan ke sekolah.
+
 ## Cara kerja repo
 - Sumber di `src/*.js` + `src/head.html`, digabung `sh build.sh` → `index.html` (CI menolak bila tidak sinkron).
 - Backend `Code.gs` (Apps Script + Google Sheets). Tabel baru otomatis dibuat; **jangan menyisipkan kolom di tengah tabel lama** (kolom JEJAK di akhir akan bergeser). Tambah tabel baru saja.
@@ -237,3 +333,37 @@ Belum ada penerapan atau unggahan ke sekolah. Di Drive hanya ditemukan database 
 - Uji: `tests/keamanan.cjs` (dijalankan juga oleh `tests/peran.cjs`). Seluruh pengujian memakai data fiktif; belum diuji di server sekolah.
 - Ingat saya di perangkat ini (23 Des): centang di layar masuk memberi tanda perangkat (`tokenIngat_`), sehingga masuk berikutnya tanpa PIN. Tanda otomatis tidak berlaku saat PIN diganti atau dibuat ulang; tombol Keluar menghapusnya. Tidak berlaku untuk akun pengurus OSIS. Perangkat yang diingat tidak keluar otomatis setelah 30 menit diam.
 - Nama pengguna dan PIN standar (23 Des, atas permintaan): nama pengguna = nama lengkap tanpa gelar, huruf kecil, tanpa spasi (`namaPengguna_`); nama lengkap dan NIP tetap diterima. Tombol Admin "Setel ulang semua PIN ke 123456" (`resetSemuaPin`) untuk semua akun pegawai berperan, termasuk KS dan BK; semuanya wajib membuat PIN sendiri saat pertama masuk.
+
+
+## 15 Des 2026 — Kalender nasional dan sekolah lima hari
+- Cabang `kalender-nasional` dari 80eadf2. Pratinjau lokal selesai, belum digabung ke main atau diterapkan ke sekolah.
+- Sabtu, Minggu, libur nasional dan libur sekolah berwarna merah. Hari efektif dihitung per tanggal tanpa duplikasi. Cuti bersama dan peringatan tetap efektif sampai sekolah menambah agenda Libur. Sabtu kerja pegawai TU tetap mengikuti pengaturan TU.
+- Sumber tanggal libur dan cuti 2026 serta 2027 dari Kemenko PMK, tautan di kalSumber dalam src/jurnal.js. Tambahkan SKB berikutnya secara manual ke hariNasional_ di Code.gs dan kalSumber lalu jalankan sh build.sh. Build menyertakan blok KALENDER RI yang sama ke browser. Tahun lain menampilkan peringatan dan tanggal tetap.
+- Agenda nasional hanya baca, ekspor di lembar kedua. Kalender terhubung dengan beranda, pengingat, jurnal, laporan, jadwal dan validasi konfirmasi JP.
+- Uji lokal lulus dengan data fiktif melalui tests/kalender.py (1280, 390, 320), regression.cjs, peran.cjs, paket9.cjs, kurikulum.py, presensi.py dan integrasi.py. Belum diuji di perangkat fisik atau server sekolah.
+
+## Poster jadwal per guru
+- Cabang `jadwal-tematik` melanjutkan kalender-nasional f82c07a. Belum diterapkan ke sekolah.
+- Jadwal Pelajaran → Per guru menampilkan poster dari jadwal semester aktif, dilanjutkan tabel rinci. Pilih mapel atau seluruh mapel dan ubah tema bila perlu. Cetak formal lama tetap tersedia.
+- src/poster.js menggunakan Canvas 2400 × 1560, logo sekolah dan font lokal Lilita One (OFL). Ekspor PNG dan pratinjau F4 mendatar. Jadwal contoh anonim di docs/poster-ipa.png.
+- sh build.sh, python tests/poster.py (1280, 390, 320), python tests/kurikulum.py dan node tests/regression.cjs lulus lokal. Cetak fisik belum diuji.
+
+## Poster per kelas
+- Cabang jadwal-tematik juga mencakup Per Kelas. Poster muncul setelah ada JP terpasang. Tema awal Ruang kelas, pilihan disimpan di perangkat per rombel dan tahun pelajaran. Kode mapel dan guru mengikuti data aktif. Tabel penyuntingan dan cetak resmi tetap tersedia.
+- Contoh fiktif 7E di docs/poster-kelas.png. Uji poster guru dan kelas pada lebar 1280, 390, 320, uji kurikulum serta 107 pemeriksaan regresi lulus lokal. Cetak fisik belum diuji. Belum diterapkan ke produksi.
+
+## Koreksi jadwal per kelas sesuai PDF 7A
+- Tampilan utama Per kelas menjadi satu lembar A4 tegak dengan subbagian harian, jam, JP, nama mapel dan guru, pembiasaan, istirahat, MBG dan Ishoma. Per guru tetap mendatar.
+- Acuan waktu dari PDF dipilih otomatis hanya untuk 7A Genap 2026/2027. Kelas lain memakai pengaturan sekolah, dapat memilih acuan 7A untuk cetak. Tidak ada penulisan jadwal atau perubahan jam operasional.
+- Cetak Chromium 1 halaman A4 dan waktu 41 JP dicocokkan dengan berkas sumber. Uji kelas dan guru di 1280/390/320, kurikulum dan regresi lokal. Data asli hanya untuk verifikasi lokal, docs/poster-kelas.png memakai data fiktif. Belum diterapkan ke sekolah.
+
+## Format pilihan untuk jadwal per kelas — Folio/F4
+- Menggantikan A4 pada Per kelas. Gunakan desain contoh 7E, Folio 215 × 330 mm tegak, jarak baris lebih lega. PNG mengikuti rasio F4. Jam, kegiatan dan data guru tetap sesuai sumber masing-masing.
+- PDF 7A dan contoh 7E diuji satu halaman per kelas di Chromium. Uji poster tiga ukuran layar dan 107 pemeriksaan regresi lulus. Hanya contoh fiktif yang masuk GitHub. Belum diterapkan ke sekolah.
+
+## Tahap 14 — Jadwal induk
+- Cabang tahap-14-jadwal-induk melanjutkan bf1c2e2, mencakup kalender dan jadwal tematik. Belum ke main atau produksi. Tinjau docs/induk-laptop.png dan docs/induk-hp.png dengan data fiktif.
+- Jadwal Pelajaran → Jadwal induk. Filter hari, tingkat, kelas dan guru. Guru lain diredupkan. Bentrok dihitung terhadap seluruh jadwal. Seret atau ketuk dua jam di kelas yang sama, termasuk lintas hari melalui Semua hari. Pemindahan atau pertukaran yang menghasilkan bentrok ditolak. Urungkan melalui riwayat lokal aplikasi.
+- Ekspor seluruh semester. Impor dari lembar Daftar, cocokkan pembagian tugas dan periode, tinjau perbedaan sebelum menerapkan. Menghapus baris di berkas tidak menghapus JP. Penyimpanan memakai antrean standar, tidak ada perubahan server.
+- Cetak dari tab induk mengikuti filter. Simulasi Chromium 24 kelas per hari menghasilkan dua lembar F4 atau satu lembar A3 mendatar. Uji tests/induk.py pada 1440, 390 dan 320 piksel. Belum diuji pada printer fisik atau akun produksi.
+- Revisi tahap 14. Kelas berjajar ke kanan, JP beserta waktu ke bawah pada layar dan cetak jadwal induk. Uji 24 kelas lulus.

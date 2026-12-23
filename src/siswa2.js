@@ -40,9 +40,12 @@ function pratinjau(judul, pages, { xlsx } = {}) {
   pv.innerHTML = `<div class="pvbar"><b>${esc(judul)}</b><span class="mut small">${pages.length} halaman · Folio/F4</span><span style="flex:1"></span>${xlsx ? '<button class="btn sm" id="pvX">Unduh Excel</button>' : ''}<button class="btn pri sm" id="pvP">Cetak / Simpan PDF</button><button class="btn sm" id="pvC">Tutup</button></div>
    <p class="small mut pvtip">Untuk menyimpan sebagai PDF: klik Cetak, lalu pilih tujuan <b>Simpan sebagai PDF</b> dan ukuran kertas <b>F4/Folio</b> (atau 215 × 330 mm), margin <b>Tidak ada</b>, dan hilangkan centang <b>Header dan footer</b> bila masih muncul tanggal/judul di atas kertas.</p>
    <div class="pvpg">${pages.join('')}</div>`;
+  const ukuran=pages[0]?.includes('jiPage a3')?'A3':pages.length && pages.every(p=>p.includes('rp-page dk a4'))?'A4':'Folio/F4';
+  if(ukuran==='A3') pv.querySelector('.pvtip').textContent='Gunakan kertas A3 mendatar (420 × 297 mm) tanpa margin, header atau footer.';
+  if(ukuran==='A4') pv.querySelector('.pvtip').textContent='Gunakan kertas A4, margin tidak ada, dan nonaktifkan header serta footer.';
   document.body.append(pv);
   $('#pvC').onclick = () => pv.remove();
-  const box = pv.querySelector('.pvpg'), siap = paginasiSiap(box).then(() => { const n = box.querySelectorAll('.rp-page').length, s = pv.querySelector('.pvbar .mut'); if (s) s.textContent = n + ' halaman · Folio/F4'; });
+  const box = pv.querySelector('.pvpg'), siap = paginasiSiap(box).then(() => { const n = box.querySelectorAll('.rp-page').length, s = pv.querySelector('.pvbar .mut'); if (s) s.textContent = n + ' halaman · '+ukuran; });
   $('#pvP').onclick = () => siap.then(() => cetakHTML([...box.querySelectorAll('.rp-page')].map(e => e.outerHTML)));
   xlsx && ($('#pvX').onclick = xlsx);
 }
@@ -59,7 +62,7 @@ function paginasi(box) {
   while (pg && jaga++ < 400) {
     if (!pg.classList.contains('rp-page')) { pg = pg.nextElementSibling; continue; }
     const cs = getComputedStyle(pg), pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0;
-    const a4 = pg.classList.contains('a4'), ld = pg.classList.contains('land'), top0 = pg.getBoundingClientRect().top + pt, batas = (a4 ? (ld ? 210 : 297) : (ld ? 215 : 330)) * MM - pt - pb - 3;
+    const a4 = pg.classList.contains('a4'), ld = pg.classList.contains('land'), top0 = pg.getBoundingClientRect().top + pt, batas = (pg.classList.contains('a3') ? 297 : a4 ? (ld ? 210 : 297) : (ld ? 215 : 330)) * MM - pt - pb - 3;
     const lewat = el => bawah(el) - top0 > batas, kids = [...pg.children], idx = kids.findIndex(lewat);
     if (idx < 0) { pg = pg.nextElementSibling; continue; }
     const k = kids[idx], tb = k.tagName === 'TABLE' ? k : k.querySelector('table');
@@ -79,7 +82,7 @@ function paginasi(box) {
 function cetakHTML(pages) {
   let st = $('#pgSize'); if (!st) { st = document.createElement('style'); st.id = 'pgSize'; document.head.append(st); }
   const nL = pages.filter(p => p.includes('rp-page dk land')).length, a4 = pages.some(p => /rp-page dk[^"]* a4/.test(p));
-  st.textContent = a4 ? `@media print{@page{size:${nL ? '297mm 210mm' : '210mm 297mm'};margin:0}}` : !nL ? '' : nL === pages.length ? '@media print{@page{size:330mm 215mm;margin:0}}' : '@media print{@page land{size:330mm 215mm;margin:0}body.pr .rp-page.land{page:land}}';
+  st.textContent = pages[0]?.includes('jiPage a3') ? '@media print{@page{size:420mm 297mm;margin:0}}' : a4 ? `@media print{@page{size:${nL ? '297mm 210mm' : '210mm 297mm'};margin:0}}` : !nL ? '' : nL === pages.length ? '@media print{@page{size:330mm 215mm;margin:0}}' : '@media print{@page land{size:330mm 215mm;margin:0}body.pr .rp-page.land{page:land}}';
   $('#printArea').innerHTML = pages.join('');
   document.body.classList.add('pr');
   let sudah = false; const done = () => { if (sudah) return; sudah = true; document.body.classList.remove('pr'); $('#printArea').innerHTML = ''; window.removeEventListener('afterprint', done); };

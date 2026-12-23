@@ -18,7 +18,9 @@ ganti('UJI KS KEDUA', pin['UJI KS KEDUA'].id, pin['UJI KS KEDUA'].pin, '739147')
 assert.ok(pengajuan.some(q => q.peran === 'Kepala Sekolah'), 'Kepala Sekolah tambahan harus disetujui KS');
 pengajuan.forEach(q => { const r = call({ action: 'putusPengajuan', id: q.id, setuju: true, user: 'UJI KS KEDUA', pin: pin['UJI KS KEDUA'].pin }); assert.ok(r.ok, r.error);
   if (['BK', 'Kepala Sekolah'].includes(q.peran)) { const n = r.pin[0]; if (pin[n.nama]) assert.equal(call({ action: 'getAll', user: n.nama, pin: pin[n.nama].pin }).ok, false, 'PIN dari Admin harus mati setelah peran disetujui'); ganti(n.nama, n.id, n.pin, '739148'); } });
+Object.values(pin).filter(x => !['UJI KS KEDUA', 'UJI KEPALA SEKOLAH'].includes(x.nama) && call({ action: 'getAll', user: x.nama, pin: x.pin }).wajibGanti).forEach(x => ganti(x.nama, x.id, x.pin, '739149'));
 const akun = r => r === 'Admin Sistem' ? ADMIN : { user: 'UJI ' + r.toUpperCase(), pin: pin['UJI ' + r.toUpperCase()].pin };
+ctx.upsert_('config',[{id:'subTU',value:JSON.stringify({koordinator:pin['UJI TU'].id,tugas:{}})}],'uji');
 /* data rahasia contoh langsung ke sheet (melewati validasi) */
 const idOf = r => pin['UJI ' + r.toUpperCase()].id;
 ctx.upsert_('gaji', [{ id: 'g1', periode: '2026-11', jenis: 'gaji', pegawaiId: idOf('Guru'), data: '{}', status: 'Draf' }], 'uji');
@@ -341,6 +343,12 @@ console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa'
  seed('rombel',[{id:'jp-r',nama:'7 Uji',waliId:wid,tp}]);
  seed('siswa',['jp-a','jp-b'].map(id=>({id,kelas:'7 Uji',nama:id})));
  const jadwal=[3,4].map(jam=>({id:'jp-'+jam,tp,sem,hari:'Senin',jam:String(jam),rombelId:'jp-r',mapelId:'jp-m',guruId:gid}));
+ for(const hari of ['Senin','Selasa','Rabu','Kamis','Jumat']){
+   const batas=hari==='Jumat'?5:9;
+   assert(ctx.jpSah_(hari,batas));
+   const bad=call({...akun('Kurikulum'),action:'upsert',table:'jadwal',rows:[{...jadwal[0],hari,jam:String(batas+1)}]});
+   assert(!bad.ok && /JP tidak valid/.test(bad.error));
+ }
  seed('jadwal',jadwal);
  const harian={id:t+'|jp-a',tanggal:t,siswaId:'jp-a',kelas:'7 Uji',status:'S'};
  const tulis=(r,row)=>call({...akun(r),action:'upsert',table:'presensi',rows:[row]});
@@ -349,6 +357,12 @@ console.log('BK: format SP 1–3, klarifikasi, nomor dan tanda tangan diperiksa'
  assert(tulis('Wali Kelas',harian).ok);
  const req={action:'konfirmasiJP',tp,sem,tanggal:t,rid:'jp-r',mid:'jp-m',jam:[3,4],versi:['',''],dasar:[['jp-a','S'],['jp-b','']],ubah:[]};
  const send=(o={},r='Guru')=>call({...akun(r),...req,...o});
+ const hariUji=ctx.Utilities.formatDate;
+ for(const tanggal of ['2026-12-19','2026-12-20','2026-12-25','2027-01-05']){
+   ctx.Utilities.formatDate=(d,z,f)=>f==='yyyy-MM-dd'?tanggal:fmt(d,z,f);
+   assert.match(send({tanggal}).error,/Hari libur/);
+ }
+ ctx.Utilities.formatDate=hariUji;
  assert(!send({},'Wali Kelas').ok);
  for(const o of [{jam:[3,5]},{dasar:[]},{ubah:[['luar','X']]},{mid:'lain'},{tanggal:'2026-12-15'}])assert(!send(o).ok);
  const ok=send();assert(ok.ok,ok.error);assert.equal(ok.rows.length,2);

@@ -81,7 +81,14 @@ const menuAtur = () => { try { return JSON.parse(cfg('menuAtur') || '{}') || {};
 const rMenu = m => { const o = (menuAtur().peran || {})[m.k]; return Array.isArray(o) && o.length && !m.kunci ? o : m.r; };
 const UJI_MENU = ['piket', 'kesiswaan', 'lapwali', 'lw-tindak', 'bk', 'bk-terusan'];
 const ujiCoba = () => !!(menuAtur().uji || {}).aktif;
-const lihatMenu = m => { const A = menuAtur(); if ((A.sembunyi || []).includes(m.k) && !isAdmin()) return false; if (ujiCoba() && !isAdmin() && !has('Kepala Sekolah', 'Kurikulum') && !((A.uji || {}).menu || UJI_MENU).includes(m.k)) return false; const r = rMenu(m); return m.kunci ? has(...r) : isAdmin() || has(...r); };
+function sesuaiTugasTU(k) {
+  if(!has('TU') || has('Kepala Sekolah') || isAdmin()) return true;
+  const bidang={pegawai:'kepegawaian',kepeg:'kepegawaian',gaji:'kepegawaian','tu-siswa':'kesiswaan','dapodik-op':'dapodik',persuratan:'persuratan','surat-tu':'persuratan','surat-humas':'persuratan',lapwali:'kesiswaan'}[k];
+  if(!bidang || bisaSub(bidang))return true;
+  return (k==='gaji'&&has('Bendahara')) || (k==='surat-humas'&&has('Humas')) ||
+    (k==='lapwali'&&has('Wali Kelas','Kurikulum','BK','Kesiswaan'));
+}
+const lihatMenu = m => { if(!sesuaiTugasTU(m.k))return false; const A = menuAtur(); if ((A.sembunyi || []).includes(m.k) && !isAdmin()) return false; if (ujiCoba() && !isAdmin() && !has('Kepala Sekolah', 'Kurikulum') && !((A.uji || {}).menu || UJI_MENU).includes(m.k)) return false; if(m.k==='b-bos' && has('TU') && (bisaSub('bos') || bisaSub('bop')))return true; const r = rMenu(m); return m.kunci ? has(...r) : isAdmin() || has(...r); };
 const judulMenu = m => (menuAtur().label || {})[m.k] || m.t;
 function menuTampil() { const U = menuAtur().urut || {}, out = []; let blok = []; const flush = () => { blok.map((m, i) => [m, U[m.k] ?? i]).sort((a, b) => a[1] - b[1]).forEach(x => out.push(x[0])); blok = []; };
   MENU.forEach(m => { if (m.sep) { flush(); out.push(m); } else blok.push(m); }); flush(); return out; }
@@ -131,17 +138,51 @@ function syncAdminNav(route) {
   }
 }
 
+const menuAkun = $('#akunMenu'), layarKecil = window.matchMedia('(max-width:860px)');
+function posisiAkun(){
+  menuAkun.open=false;
+  if(layarKecil.matches) $('#mobileHead').append(menuAkun);
+  else $('.top .btns').before(menuAkun);
+}
+layarKecil.addEventListener('change',posisiAkun);
+document.addEventListener('click',e=>{
+  if(menuAkun.open && !menuAkun.contains(e.target)) menuAkun.open=false;
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && menuAkun.open){menuAkun.open=false;$('#akunToggle').focus();}
+});
+menuAkun.addEventListener('focusout',e=>{
+  if(e.relatedTarget && !menuAkun.contains(e.relatedTarget)) menuAkun.open=false;
+});
+function pasangMenuAkun(){
+  posisiAkun();
+  if(!S.peran.includes(S.fokus)) S.fokus='';
+  const aktif = S.as ? 'Pratinjau · '+S.as : peranAktif().join(' · ');
+  $('#akunNama').textContent=S.nama;
+  $('#akunPeran').textContent=aktif;
+  $('#akunInisial').textContent=S.nama.trim().split(/\s+/).slice(0,2).map(k=>k[0]).join('').toUpperCase();
+  $('#akunToggle').setAttribute('aria-label','Menu akun, '+S.nama+', '+aktif);
+  $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(aktif)}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Pratinjau admin<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
+  document.getElementById('fokusWrap31')?.remove();
+  if(!S.as && S.peran.length>1){
+    $('#akunPilih').insertAdjacentHTML('afterbegin',`<label id="fokusWrap31" class="f">Ganti peran<select id="fokus31"><option value="">Semua peran saya</option>${S.peran.map(r=>`<option ${r===S.fokus?'selected':''}>${esc(r)}</option>`).join('')}</select></label>`);
+    $('#fokus31').onchange=e=>{
+      if((e.target.value && !S.peran.includes(e.target.value)) || pending() || flushing || !rsLeave()){e.target.value=S.fokus||'';toast('Selesaikan penyimpanan terlebih dahulu.');return;}
+      S.fokus=e.target.value;location.hash='beranda';startApp();$('#akunToggle').focus();
+    };
+  }
+  $('#asSel') && ($('#asSel').onchange = e => { if(!rsLeave()){e.target.value=S.as;return;} S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });
+}
 function startApp() {
   document.body.classList.toggle('kurikulum-jp',has('Kurikulum'));
   $('#login').hidden = true; $('#app').hidden = false;
+  pasangMenuAkun();
   $('#nav').classList.toggle('admin-nav', (isAdmin() || has('Kurikulum')) && !pengurusOsis()); navActiveRoute = null;
-  if (pengurusOsis()) { $('#nav').innerHTML = '<a href="#osis-catat" data-k="osis-catat" class="on">Catatan OSIS</a>'; $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">Pengurus OSIS</span>`; location.hash = 'osis-catat'; setSync(); updUndo(); render(); if (pending()) scheduleFlush(500); return; }
+  if (pengurusOsis()) { $('#nav').innerHTML = '<a href="#osis-catat" data-k="osis-catat" class="on">Catatan OSIS</a>'; location.hash = 'osis-catat'; setSync(); updUndo(); render(); if (pending()) scheduleFlush(500); return; }
   let html = '<a href="#beranda" data-k="beranda">Beranda</a>', sep = '';
   menuTampil().forEach(m => { if (m.sep) { sep = m.sep; return; } if (!lihatMenu(m)) return; if (sep) { html += `<div class="sep">${sep}</div>`; sep = ''; } html += `<a href="#${m.k}" data-k="${m.k}">${esc(judulMenu(m))}</a>`; });
   $('#nav').innerHTML = (isAdmin() || has('Kurikulum')) ? adminNavHtml() : html;
-  pasangCari(); pasangLonceng();
-  $('#who').innerHTML = `<b>${esc(S.nama)}</b><br><span class="mut">${esc(S.peran.join(' · '))}</span><br><span class="mut small">TP ${esc(tpAktif())} ${esc(cfg('sem'))}</span>${adminAsli() ? `<label class="f" style="margin-top:8px">Lihat sebagai<select id="asSel"><option value="">Admin Sistem (semua menu)</option>${PERAN.filter(r => r !== 'Admin Sistem').map(r => `<option ${S.as === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
-  $('#asSel') && ($('#asSel').onchange = e => { if(!rsLeave()){e.target.value=S.as;return;} S.as = e.target.value; location.hash = 'beranda'; startApp(); toast(S.as ? 'Pratinjau: tampilan untuk peran ' + S.as : 'Kembali ke tampilan Admin Sistem'); });
+  pasangCari(); $('#cariMenu').value=''; $('#cariHasil').hidden=true; pasangLonceng();
   $('#asBar') && $('#asBar').remove();
   if (S.as) { const bar = document.createElement('div'); bar.id = 'asBar'; bar.className = 'note warn'; bar.style.margin = '0'; bar.innerHTML = `Pratinjau: Ibu/Bapak sedang melihat LIMATA sebagai <b>${esc(S.as)}</b>. Simulasi menu dan tampilan; penyimpanan dan tindakan server diblokir. <button class="btn sm" id="asOff">Kembali ke Admin Sistem</button>`; $('main').prepend(bar); $('#asOff').onclick = () => { S.as = ''; startApp(); }; }
   setSync(); updUndo(); render(); if (!S.as && pending()) scheduleFlush(500);
@@ -158,13 +199,13 @@ function render() {
   if (RENDERING) return; RENDERING = true; clearTimeout(tLonceng); tLonceng = setTimeout(() => { try { perbaruiLonceng(); } catch (e) { } }, 900);
   try {
     const fa = document.activeElement; if (fa && fa !== document.body && $('#view').contains(fa)) fa.blur();
-    cur = location.hash.slice(1) || 'beranda'; if (!VIEWS[cur] || !boleh(cur)) cur = 'beranda'; if (pengurusOsis()) cur = 'osis-catat';
+    cur = location.hash === '#wali' ? 'beranda' : location.hash.slice(1) || 'beranda'; if (!VIEWS[cur] || !boleh(cur)) cur = 'beranda'; if (pengurusOsis()) cur = 'osis-catat';
     $$('#nav a').forEach(a => { const on = a.dataset.k === cur; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     syncAdminNav(cur);
     const h = new Date().getHours(), salam = h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam';
     $('#hello').innerHTML = `Selamat ${salam}, <span class="name">${esc(S.nama)}</span>`;
     $('#sub').textContent = `Tahun pelajaran ${tpAktif()} · ${cfg('sem') ? 'Semester ' + cfg('sem') + ' · ' : ''}${tglID(todayISO())}`;
-    try { VIEWS[cur]($('#view')); } catch (e) { console.error(e); $('#view').innerHTML = `<div class="sheet"><h2>Terjadi kesalahan</h2><p class="mut">${esc(e.message)}</p></div>`; }
+    try { VIEWS[cur]($('#view')); if(['lapwali','kesiswaan','bk'].includes(cur))plLintas($('#view')); } catch (e) { console.error(e); $('#view').innerHTML = `<div class="sheet"><h2>Terjadi kesalahan</h2><p class="mut">${esc(e.message)}</p></div>`; }
   } finally { RENDERING = false; }
 }
 window.addEventListener('hashchange', () => S.d && render());
@@ -175,21 +216,97 @@ const anggotaTP = (tp = tpAktif()) => live('anggota').filter(a => a.tp === tp);
 const siswaAktif = () => live('siswa').filter(s => (s.status || 'Aktif') === 'Aktif');
 function berandaHariIni() {
   if (!S.d || !('presensi' in S.d)) return '';
-  const t = todayISO(), h = hariDari(t), piketSaya = petugasPiket(h).includes(S.id), ajar = jadwalAktif().filter(x => x.guruId === S.id && x.hari === h).sort((a, b) => a.jam - b.jam), ganti = pgHari(t).filter(x => x.penggantiId === S.id);
+  const t = todayISO(), h = hariDari(t), libur = hariLibur(t), piketSaya = !libur && petugasPiket(h).includes(S.id), ajar = libur ? [] : jadwalPada(t).filter(x => x.guruId === S.id && x.hari === h).sort((a, b) => a.jam - b.jam), ganti = libur ? [] : pgHari(t).filter(x => x.penggantiId === S.id);
   const rbN = Object.fromEntries(rombelTP().map(r => [r.id, r.nama])), P = presHari(t), G = agHari(t), lihatSemua = isAdmin() || has('Kepala Sekolah', 'Kurikulum', 'Kesiswaan');
   const bag = [];
   if (piketSaya) bag.push(`<div class="note warn">Hari ini Bapak/Ibu bertugas <b>piket</b>. <a href="#piket">Buka Dasbor Guru Piket</a> untuk mencatat kehadiran siswa dan guru.</div>`);
   if (ganti.length) bag.push(`<div class="note">Hari ini Bapak/Ibu menjadi <b>guru pengganti</b>: ${ganti.sort((a, b) => a.jam - b.jam).map(x => `jam ${x.jam} kelas ${esc(rbN[x.rombelId] || '?')} (${esc(mapelOf(x.mapelId).kode || '')}, menggantikan ${esc(userName(x.guruId))})${x.ket ? ' – ' + esc(x.ket) : ''}`).join('; ')}.</div>`);
   const dsp = 'disposisi' in S.d ? live('disposisi').filter(d => String(d.kepada).split(',').includes(S.id) && d.status !== 'Selesai') : [];
   if (dsp.length) bag.push(`<div class="note">Ada <b>${dsp.length}</b> disposisi surat untuk Bapak/Ibu yang belum selesai. <a href="#tu">Buka</a></div>`);
-  if ('kalender' in S.d) { const sp = isoLokal(new Date(Date.now() + 7 * 864e5)), ag = live('kalender').filter(k => (k.selesai || k.mulai) >= t && k.mulai <= sp).sort((a, b) => a.mulai.localeCompare(b.mulai)); if (ag.length) bag.push(`<p class="small">Agenda 7 hari ke depan: ${ag.map(k => `<b>${esc(tgl2(k.mulai))}</b> ${esc(k.nama)}`).join(' · ')} <a href="#kalender">Kalender</a></p>`); }
+  if ('kalender' in S.d) { const sp = isoLokal(new Date(Date.now() + 7 * 864e5)), ag = agendaKalender(t, sp).filter(k => (k.selesai || k.mulai) >= t && k.mulai <= sp).sort((a, b) => a.mulai.localeCompare(b.mulai)); if (ag.length) bag.push(`<p class="small">Agenda 7 hari ke depan: ${ag.map(k => `<b>${esc(tgl2(k.mulai))}</b> ${esc(labelAgenda(k))}`).join(' · ')} <a href="#kalender">Kalender</a></p>`); }
 
   if ('rapat' in S.d) live('rapat').filter(r => r.tanggal === t).forEach(r => { const ikut = pesertaRapat(r).some(g => g.id === S.id), h = hadirRapat(r.id)[S.id]; if (ikut && !(h && h.status)) bag.push(`<div class="note">Hari ini ada rapat <b>${esc(r.acara)}</b> pukul ${esc(r.mulai)} di ${esc(r.tempat)}. <a href="#rapat">Isi kehadiran</a></div>`); });
   if (ajar.length) bag.push(`<p class="small">Jadwal mengajar Anda hari ini (${esc(h)}): ${ajar.map(x => `<b>${x.jam}</b> ${esc(rbN[x.rombelId] || '')} ${esc(kodeMapel(x.mapelId))}`).join(' · ')}</p>`);
   if (lihatSemua && (P.length || G.length)) bag.push(`<p class="small">Hari ini: ${G.length} guru tidak hadir · ${ST_SIS.map(([k, l]) => `${P.filter(x => x.status === k).length} ${l.toLowerCase()}`).join(', ')}. <a href="#piket">Rincian</a></p>`);
   return bag.join('');
 }
+// Beranda satu akun dengan tugas mengajar dan kelas binaan.
+function berandaWali(el) {
+  const tabel = ['rombel','siswa','presensi','pulang','kalender','konfirmasiJP','presMapel'];
+  if (tabel.map(k => S.d[k]).some(rows => BELUM.has(rows))) {
+    el.innerHTML = '<p class="note">Memuat kelas binaan…</p>'; return;
+  }
+  const kelas = rombelTP().filter(r => r.waliId === S.id);
+  if (!kelas.length) {
+    el.innerHTML = '<div class="sheet">Belum ada kelas binaan yang ditetapkan untuk tahun pelajaran ini.</div>';
+    return;
+  }
+  el.innerHTML = `<section class="sheet wkPanel">
+    <div class="row"><label class="f">Kelas binaan<select id="wkKelas">${kelas.map(r => `<option value="${esc(r.id)}">${esc(r.nama)}</option>`).join('')}</select></label>
+    <label class="f">Tanggal<input type="date" id="wkTanggal" value="${todayISO()}"></label></div>
+    <button class="btn pri" id="waliOpen" style="margin-top:14px">Kendali kelas · Nilai dan pembinaan</button>
+    <div id="wkPantau" aria-live="polite"></div>
+    ${boleh('lapwali') ? '<a class="btn" href="#lapwali">Laporan wali kelas untuk rapat →</a>' : ''}
+  </section>`;
+  const pilih = $('#wkKelas'), tanggal = $('#wkTanggal'), box = $('#wkPantau');
+  $('#waliOpen').onclick = waliOpen;
+  function tampil() {
+    const r = kelas.find(k => k.id === pilih.value), t = tanggal.value;
+    if (!r || !t) { box.textContent = 'Pilih kelas dan tanggal.'; return; }
+    if (!['siswa','presensi'].every(k => k in S.d)) {
+      box.textContent = 'Data kelas atau presensi belum tersedia.'; return;
+    }
+    const siswa = siswaAktif().filter(s => s.kelas === r.nama).sort(urutNama);
+    const nama = new Map(siswa.map(s => [s.id, s.nama]));
+    const catatan = new Map(presHari(t).filter(p => nama.has(p.siswaId) && p.kelas === r.nama && p.status).map(p => [p.siswaId,p.status]));
+    const pulang = plHari(t).filter(p => p.jenis === 'sekolah' || (p.rid === r.id && (!p.sid || nama.has(p.sid))));
+    const keluar = jpRekap().filter(x => x.tanggal === t && x.rombelId === r.id && x.status === 'X' && nama.has(x.siswaId));
+    const libur = hariLibur(t);
+    box.innerHTML = `<h2>Kelas ${esc(r.nama)} · ${siswa.length} siswa</h2>
+      <p class="small mut">${esc(tglID(t))}${libur ? ' · ' + esc(libur.nama) : ''}</p>
+      <h3>Presensi harian</h3>
+      <div class="wkAngka">${ST_SIS.map(([kode,label]) => `<div><b>${[...catatan.values()].filter(k => k === kode).length}</b>${label}</div>`).join('')}</div>
+      ${!catatan.size ? '<p class="mut small">Belum ada catatan presensi khusus pada tanggal ini.</p>' : ''}
+      ${keluar.length ? '<h3>Tidak di kelas saat pelajaran</h3>' + keluar.map(x => `<p>${esc(nama.get(x.siswaId))} · JP ${esc(x.jam)}</p>`).join('') : ''}
+      <h3>Pulang cepat</h3>
+      ${!('pulang' in S.d) ? '<p>Data belum tersedia.</p>' : pulang.length ? pulang.map(p => `<p>${esc(p.sid ? nama.get(p.sid) : p.jenis === 'sekolah' ? 'Seluruh sekolah' : 'Kelas ' + r.nama)} · ${esc(p.waktu)} WIB</p>`).join('') : '<p class="mut small">Belum ada izin siswa atau perubahan jam pulang.</p>'}
+      <details ${catatan.size ? 'open' : ''}><summary>Daftar siswa · ${siswa.length}</summary>
+      <table><thead><tr><th>Nama siswa</th><th>Catatan</th></tr></thead><tbody>${siswa.map(s => `<tr><td>${esc(s.nama)}</td><td>${catatan.has(s.id) ? esc(stNama(catatan.get(s.id))) : '—'}</td></tr>`).join('')}</tbody></table></details>`;
+  }
+  pilih.onchange = tanggal.onchange = tampil;
+  tampil();
+}
 VIEWS.beranda = el => {
+  if (S.as || !has('Wali Kelas')) return berandaUmum(el);
+  const guru = has('Guru'), wali = location.hash === '#wali' || S.fokus === 'Wali Kelas' || S.peran.length === 1;
+  el.innerHTML = `<nav class="wkTabs" aria-label="Tugas saya">
+    ${S.peran.length > 1 && S.fokus !== 'Wali Kelas' ? `<a href="#beranda" ${!wali ? 'aria-current="page"' : ''}>${guru && !has('Kurikulum') ? 'Guru Mapel' : 'Beranda'}</a>` : ''}
+    <a href="#wali" ${wali ? 'aria-current="page"' : ''}>Wali Kelas</a></nav><div id="wkIsi"></div>`;
+  if (wali) berandaWali($('#wkIsi')); else berandaUmum($('#wkIsi'));
+};
+function berandaUmum(el) {
+  el.innerHTML='<div id="aksi34" class="sheet"></div><div id="isi34"></div>';
+  const prioritas={
+    'Admin Sistem':['pegawai','setuju','log'], 'Kepala Sekolah':['kepsek','setuju','lapwali'],
+    Kurikulum:['jadwal','tugas','tt'], Guru:['jurnal','nilai','jadwal'], 'Wali Kelas':['lapwali'],
+    BK:['bk','bk-terusan'], Kesiswaan:['kesiswaan','piket','ekskul'], Sarpras:['sarpras','lw-tindak'],
+    Humas:['humas-center','surat-humas','kaslap'], OSIS:['ekskul','kesiswaan'],
+    Perpustakaan:['sarpras'], 'Lab IPA':['sarpras'], 'Lab Komputer':['sarpras'],
+    Bendahara:['b-bos','gaji'], 'Petugas Kas':['kas','kaslap'], 'Pemeriksa Kas':['kaslap','kas'],
+    TU:['tu-dash','surat-tu','kepeg','tu-siswa','dapodik-op','persuratan','b-bos']
+  };
+  const keys=peranAktif().flatMap(r=>prioritas[r]||[]);
+  if(has('Guru') && petugasPiket(hariDari(todayISO())).includes(S.id))keys.unshift('piket');
+  const links=uniq(keys).filter(k=>boleh(k)&&VIEWS[k]);
+  const bidang=has('TU')?SUB_TU.filter(([k])=>subTU().includes(k)).map(x=>x[1]):[];
+  const tunggu=has('Kepala Sekolah','Admin Sistem')?live('pengajuan').filter(a=>a.status==='Menunggu').length:0;
+  $('#aksi34').innerHTML=`<strong>${esc(peranAktif().join(' · '))}</strong>
+    ${bidang.length?'<p class="mut small">'+esc(bidang.join(' · '))+'</p>':''}
+    <div class="btns" style="margin-top:10px">${links.map(k=>`<a class="btn sm" href="#${k}">${esc(judulMenu(MENU.find(m=>m.k===k)))}${k==='setuju' && tunggu?' ('+tunggu+')':''}</a>`).join('')}</div>`;
+  $('#aksi34').hidden=!links.length;
+  isiBeranda34($('#isi34'));
+}
+function isiBeranda34(el) {
   if(has('Kurikulum') && boleh('jurnal') && 'konfirmasiJP' in S.d){
     el.innerHTML='<div id="jpDash"></div><div id="jpMine"></div><div class="sheet" id="jpNotice"></div>';
     jpDashboard($('#jpDash'));
@@ -201,7 +318,7 @@ VIEWS.beranda = el => {
   const peg = (S.d.users || []).filter(u => u.aktif !== '0'), akun = peg.filter(u => peranOf(u).length);
   const rb = live('rombel').filter(r => r.tp === tpAktif());
   const tunggu = live('pengajuan').filter(q => q.status === 'Menunggu');
-  const tiles = MENU.filter(m => m.k && m.k.startsWith('b-') && (isAdmin() || has(...m.r))).map(m => { const b = BIDANG[m.k]; return `<a class="card tile ${b.c}" href="#${m.k}"><small>${esc(b.tahap)}</small><b style="font-size:1.25rem">${esc(m.t)}</b><span class="small">${esc(b.ringkas)}</span></a>`; }).join('');
+  const tiles = MENU.filter(m => m.k && m.k.startsWith('b-') && boleh(m.k)).map(m => { const b = BIDANG[m.k]; return `<a class="card tile ${b.c}" href="#${m.k}"><small>${esc(b.tahap)}</small><b style="font-size:1.25rem">${esc(m.t)}</b><span class="small">${esc(b.ringkas)}</span></a>`; }).join('');
   el.innerHTML = `<div class="sheet"><span class="pill">Data induk · TP ${esc(tpAktif())}</span>
    <div class="cards" style="margin-bottom:12px"><a class="card tile c-lilac" href="#siswa"><small>Siswa aktif</small><b>${sa.length.toLocaleString('id-ID')}</b><small>${live('siswa').length - sa.length} mutasi/lulus/keluar</small></a>
    <a class="card tile c-blue" href="#rombel"><small>Rombel ${esc(tpAktif())}</small><b>${rb.length}</b><small>${belum ? belum + ' siswa belum punya rombel' : 'semua siswa sudah ditempatkan'}</small></a>
@@ -213,10 +330,13 @@ VIEWS.beranda = el => {
    ${!live('siswa').length && can('siswa') ? '<div class="note">Mulai dengan mengimpor data siswa dari Excel di menu <a href="#siswa">Siswa</a>.</div>' : ''}
    ${!peg.length && isAdmin() ? '<div class="note">Mulai dengan menambahkan pegawai dan memberi peran di menu <a href="#pegawai">Pegawai & Akun</a>.</div>' : ''}</div>
    ${tiles ? `<div class="sheet"><span class="pill">Bidang Anda</span><div class="cards">${tiles}</div><p class="small mut" style="margin-top:12px">Semua bidang memakai data induk yang sama: siswa, pegawai, rombel, dan mapel cukup diisi sekali.</p></div>` : ''}`;
+  el.querySelectorAll('a.tile').forEach(a=>{
+    if(!boleh(a.hash.slice(1)))a.remove();
+  });
   if(has('Guru','Wali Kelas') && boleh('jurnal') && 'konfirmasiJP' in S.d){
     const box=document.createElement('div');el.prepend(box);jpGuru(box);
   }
-};
+}
 
 /* ===== Peta bidang (alur dari Peta Alur LIMATA; dibangun bertahap) ===== */
 const BIDANG = {

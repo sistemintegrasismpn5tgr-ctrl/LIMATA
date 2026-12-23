@@ -1,0 +1,22 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pasang LIMATA Uji 41</title>
+<style>body{background:#f1f4fc;color:#223556;font:17px/1.55 system-ui;margin:0}main{max-width:620px;margin:5vh auto;padding:30px;background:white;border-radius:24px}h1{font-size:28px;margin:8px 0}li{margin:16px 0}button,a{font:inherit;color:#4d3ca4;font-weight:600}button{color:white;background:#483c99;border:none;padding:12px 20px;border-radius:12px;cursor:pointer}small{font-weight:bold;color:#5b509a}textarea{width:100%}</style>
+<main><small>SMP NEGERI 5 TANGERANG · DATA FIKTIF</small>
+<h1>Pasang LIMATA Uji 41</h1>
+Gunakan laptop dan akun Google pengelola. Buat proyek baru agar server sekolah tetap aman.
+<ol><li><button id="copy">Salin kode uji</button> <span id="status" role="status"></span><textarea hidden readonly aria-label="Kode uji"></textarea></li>
+<li>Buka <a href="https://script.google.com/home" target="_blank" rel="noopener noreferrer">Google Apps Script</a> dan pilih <b>Project baru</b>. Beri nama <b>LIMATA UJI 41</b>.</li>
+<li>Klik isi <b>Kode.gs</b>. Tekan Ctrl+A, Ctrl+V, lalu Ctrl+S. Tunggu sampai tersimpan.</li>
+<li>Pilih <b>siapkan41</b> di dekat tombol Jalankan. Klik <b>Jalankan</b>. Tinjau izin spreadsheet dan identitas Google. Tunggu log “LIMATA-UJI-41 siap untuk pemilik”.</li>
+<li>Klik <b>Terapkan → Penerapan baru → Aplikasi web</b>. Jalankan sebagai <b>Saya</b>. Pilih akses <b>Hanya saya</b>. Klik <b>Terapkan</b>.</li>
+<li>Buka URL yang berakhir dengan <b>/exec</b> memakai akun yang sama. Pilih <b>Kurikulum → Masuk</b>. PIN simulasi terisi otomatis.</li></ol>
+<a href="/">Coba simulasi sementara</a></main>
+<script>
+const btn=document.querySelector('#copy'),msg=document.querySelector('#status'),box=document.querySelector('textarea');
+btn.disabled=true;
+fetch('/kode41.txt').then(r=>{if(!r.ok)throw Error();return r.text()}).then(s=>{
+ if(!s.includes('function siapkan41()')||!s.includes('const ui41_='))throw Error();
+ box.value=s;btn.disabled=false;
+ btn.onclick=async()=>{try{await navigator.clipboard.writeText(s);msg.textContent='Tersalin. Lanjut ke langkah 2.'}catch{box.hidden=false;box.select();msg.textContent='Tekan Ctrl+C untuk menyalin.'}};
+}).catch(()=>msg.textContent='Muat ulang halaman untuk mengambil kode.');
+</script></html>

@@ -302,7 +302,7 @@ async function waliOpen(){
   }catch(e){toast(e.message);return;}
   dialog(`<h2 data-wide>Kendali kelas</h2>
     <p class="small mut">Semester ${esc(d.sem)} · ${esc(d.tp)} · Data tersimpan per ${esc(d.today)}</p>
-    <label class="f">Kelas binaan<select id="wkClass">${optHtml(d.kelas.map(k=>[k.id,k.nama]),d.kelas[0].id)}</select></label>
+    <label class="f">Kelas binaan<select id="wkClass">${optHtml(d.kelas.map(k=>[k.id,k.nama]),$('#wkKelas')?.value || d.kelas[0].id)}</select></label>
     <div id="wkStats"></div>
     <p class="note small">Piket mencatat pengecualian. Tanpa catatan belum memastikan kehadiran. Nilai sementara memakai komponen yang sudah diisi.</p>
     <div class="btns"><label class="f">Cari nama atau NIS<input id="wkQ" autocomplete="off"></label>

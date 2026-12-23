@@ -24,7 +24,7 @@ const TULIS = { lapWali: ['Kurikulum', 'Kepala Sekolah', 'Wali Kelas', 'Admin Si
 
 /* ===== Keadaan ===== */
 const S = { url: API_URL || LS.get('url', ''), user: '', pin: '', tok: '', id: '', nama: '', peran: [], d: null, as: '' };
-const peranAktif = () => S.as ? [S.as] : S.peran;
+const peranAktif = () => S.as ? [S.as] : S.fokus && S.peran.includes(S.fokus) ? [S.fokus] : S.peran;
 const has = (...r) => r.some(x => peranAktif().includes(x));
 const adminAsli = () => S.peran.includes('Admin Sistem');
 const can = t => !S.as && (t==='bk' ? has('BK') : t==='kas' ? has('Humas','Petugas Kas','Pemeriksa Kas','Kepala Sekolah') : isAdmin() || has(...(TULIS[t] || [])));
@@ -48,9 +48,36 @@ async function api(action, body = {}, signal) {
 /* ===== Antrean simpan otomatis (aman saat sinyal hilang) ===== */
 let Q = {}, flushing = false, flushT = null;
 const qKey = () => 'queue_' + (S.id || 'x');
+const nilai35=r=>!r||r.hapus==='1'?'':JSON.stringify([r.status||'',r.jam||'',r.ket||'']);
+function bentrok35(id,terbaru){
+  const lokal=Q.presensi[id];
+  if(!lokal)return;
+  $('#beda35')?.remove();
+  const b=document.createElement('div');b.id='beda35';b.className='note warn';b.setAttribute('role','alert');
+  const status=r=>nilai35(r)?[stNama(r.status),r.jam,r.ket].filter(Boolean).join(' · '):'Tanpa catatan';
+  b.innerHTML=`<b>Presensi berubah · ${esc(sNama(lokal.siswaId))} · ${esc(lokal.tanggal)}</b>
+    <p>Di server · ${esc(status(terbaru))}</p><p>Di perangkat ini · ${esc(status(lokal))}</p>
+    <div class="btns"><button class="btn" id="ikut35">Pakai data server</button><button class="btn" id="tetap35">Kirim catatan saya</button></div>`;
+  $('#view').before(b);
+  function pilih(kirim){
+    b.remove();
+    if(Q.presensi[id]!==lokal){scheduleFlush(100);return;}
+    if(kirim)lokal.dasar35=nilai35(terbaru);
+    else {
+      delete Q.presensi[id];
+      S.d.presensi=S.d.presensi.filter(x=>x.id!==id);
+      if(terbaru)S.d.presensi.push(terbaru);
+      UNDO.length=0;updUndo();render();
+    }
+    LS.set(qKey(),Q);setSync();scheduleFlush(100);
+  }
+  $('#ikut35').onclick=()=>pilih(false);$('#tetap35').onclick=()=>pilih(true);
+  setSync('err');$('#sync').textContent='Periksa konflik presensi';
+}
 function upsertLocal(t, rows, { undoLabel } = {}) {
   if (S.as) { toast('Mode pratinjau: perubahan tidak disimpan.'); return; }
   const list = S.d[t] = S.d[t] || [], prev = [];
+  if(t==='presensi')rows=rows.map(r=>({...r,dasar35:Q[t]?.[r.id]?.dasar35 ?? nilai35(list.find(x=>x.id===r.id))}));
   rows.forEach(r => { const i = list.findIndex(x => x.id === r.id); if (i >= 0) { prev.push(JSON.parse(JSON.stringify(list[i]))); list[i] = r; } else { prev.push({ id: r.id, __new: true }); list.push(r); } });
   if (undoLabel) pushUndo(undoLabel, () => { const back = prev.map(p => p.__new ? Object.assign({}, rows.find(r => r.id === p.id), { hapus: '1' }) : p); upsertLocal(t, back); });
   Q[t] = Q[t] || {}; rows.forEach(r => Q[t][r.id] = r); if (!LS.set(qKey(), Q)) toast('Antrean tidak dapat disimpan di perangkat. Jangan tutup halaman sebelum sinkronisasi.'); setSync(); scheduleFlush(600);
@@ -64,13 +91,14 @@ async function flush() {
     for (const t of ts) {
       const batch = Object.values(Q[t]).slice(0, 300);
       const r = await api('upsert', { table: t, rows: batch });
+      if(t==='presensi'&&r.bentrok){bentrok35(r.bentrok,r.terbaru);return;}
       if (!r.ok) { ditolak = r.error || 'Server menolak perubahan'; toast('Belum tersimpan: ' + ditolak); continue; } /* data lain tetap dikirim */
       if (r.n !== batch.length) throw Error('Konfirmasi jumlah baris tidak cocok');
-      batch.forEach(b => { if (Q[t][b.id] === b) delete Q[t][b.id]; });
+      batch.forEach(b => { if (Q[t][b.id] === b) delete Q[t][b.id]; else if(t==='presensi'&&Q[t][b.id])Q[t][b.id].dasar35=nilai35(b); });
       LS.set(qKey(), Q);
     }
     if (ditolak) throw Error(ditolak);
-    setSync(); if (pending()) scheduleFlush(300);
+    $('#beda35')?.remove();setSync(); if (pending()) scheduleFlush(300);
   } catch (e) { setSync('err'); scheduleFlush(8000); }
   finally { flushing = false; }
 }
@@ -136,7 +164,7 @@ async function doLogin(user, pin, masuk, ingat) {
   Q = LS.get(qKey(), {}); for (const t in Q) { if (!r.sebagian || t in r.data) { S.d[t] = S.d[t] || []; terapkanQ(t); } }
   return r;
 }
-async function reloadData() { if(S.as)throw Error('Keluar dari pratinjau dahulu'); await flush(); if(pending())throw Error('Masih ada perubahan belum tersimpan'); await doLogin(S.user, S.pin); render(); }
+async function reloadData() { if(S.as)throw Error('Keluar dari pratinjau dahulu'); await flush(); if(pending())throw Error('Masih ada perubahan belum tersimpan'); await doLogin(S.user, S.pin); startApp(); }
 $('#fLogin').onsubmit = async e => {
   e.preventDefault(); const url = $('#iUrl').value.trim(); if (url) { S.url = url; LS.set('url', url); }
   const osis = !$('#lNis').hidden, user = osis ? ($('#iNis').value.replace(/\s/g, '') ? 'osis:' + $('#iNis').value.replace(/\s/g, '') : '') : $('#iUser').value, pin = $('#iPin').value.trim(); $('#loginMsg').textContent = '';
@@ -159,7 +187,7 @@ $('#osisMasuk').onclick = e => { e.preventDefault(); const jadi = $('#lNis').hid
 $('#outBtn').onclick = async () => { if (pending() && !await ask('Masih ada data belum terkirim', 'Data yang belum terkirim tetap tersimpan di perangkat ini dan dikirim saat Anda masuk lagi.', 'Keluar')) return; if (LS.get('ingat', {}).tok && !await ask('Keluar dari perangkat ini?', 'Perangkat ini tidak akan mengingat Anda lagi. Masuk berikutnya memakai nama dan PIN.', 'Keluar')) return; LS.set('ingat', {}); if (!/^osis:/i.test(S.user) && LS.get('auth', {}).user) LS.set('auth', { user: S.nama }); location.reload(); };
 $('#reloadBtn').onclick = async () => { if(rsPending())return toast('Simpan rapor atau gunakan Muat kelas sebelum menyegarkan data.');try { await reloadData(); toast('Data terbaru dimuat'); } catch (e) { toast('Gagal memuat: ' + e.message); } };
 $('#undoBtn').onclick = doUndo; $('#toastBtn').onclick = doUndo;
-$('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').classList.remove('show'); });
+$('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg' && !$('#awalForm') && !$('#pinOk')) $('#dlg').classList.remove('show'); });
 
 /* keluar otomatis setelah 30 menit tidak ada aktivitas untuk seluruh akun */
 function jagaDiam(aktif) { if (!aktif) return; let t = Date.now(); ['click', 'keydown', 'touchstart', 'scroll'].forEach(ev => addEventListener(ev, () => t = Date.now(), { passive: true }));
