@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perpustakaan LIMATA</title>
+<meta name="claude:search" content="Meja layanan perpustakaan sekolah: petugas memindai kartu siswa dan barcode buku untuk pinjam, kembali, dan kunjungan. Ada daftar jatuh tempo, koleksi, pencetak stiker barcode, serta tampilan siswa di HP. Warna hijau dan kuning, data contoh. Aplikasi sirkulasi perpustakaan.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Zilla+Slab:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1a13);--panel:light-dark(#eef5ef,#17271c);--ink:light-dark(#14261a,#eaf3ec);--mut:light-dark(#4f6255,#a5b8aa);--line:light-dark(#c9d8cc,#2f4637);--hijau:light-dark(#1d6b34,#17552a);--teks:light-dark(#1d6b34,#8fd6a4);--kuning:#f2c200;--merah:light-dark(#b42318,#ff9a8f);--kertas:light-dark(#fff8dc,#2b2813)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Zilla Slab",Georgia,serif;line-height:1.1;margin:0}h2{font-size:30px}h3{font-size:21px}p{margin:0}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+.b{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:600}
+.b.u{background:var(--hijau);border-color:var(--hijau);color:#fff}.b:disabled{opacity:.45;cursor:default}
+input,select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;width:100%}
+:focus-visible{outline:3px solid var(--kuning);outline-offset:2px}
+.w{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}.r{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.s{justify-content:space-between}
+.k{color:var(--mut);font-size:14px}.m{color:var(--merah);font-weight:600}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:14px;color:var(--mut);font-weight:500}th,td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+[hidden]{display:none!important}
+@media(max-width:640px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7em minmax(0,1fr);border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mut);font-size:14px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{background:var(--hijau);color:#fff}.top h1{font-size:26px}.top .w{padding-block:14px 0}
+.top nav{display:flex;gap:4px;overflow-x:auto;margin-top:10px}.top nav a{flex:none;color:#fff;text-decoration:none;padding:11px 14px;border-radius:8px 8px 0 0;font-weight:500}
+.top nav a.on{background:var(--bg);color:var(--teks);font-weight:700}.top .b{background:transparent;color:#fff;border-color:#ffffff80}
+main{padding-block:26px 60px}main section{display:grid;gap:20px}
+</style>
+<header class="top"><div class="w"><div class="r s"><div><h1>Perpustakaan</h1><span id="tgl" style="font-size:14px"></span></div><div class="r"><button class="b" id="urung" disabled>Urungkan</button><button class="b" id="ulang">Ulangi contoh</button></div></div>
+<nav aria-label="Menu perpustakaan"><a href="#meja">Meja layanan</a><a href="#pinjaman">Pinjaman</a><a href="#koleksi">Koleksi</a><a href="#kunjungan">Kunjungan</a><a href="#cetak">Cetak barcode</a><a href="#siswa">Tampilan siswa</a></nav></div></header>
+<main class="w">
+<style>
+.meja{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.pindai{background:var(--panel);border-radius:14px;padding:clamp(18px,3vw,32px);display:grid;gap:16px;align-content:start}
+#kode{font-size:28px;font-weight:700;min-height:72px;border:3px solid var(--hijau);letter-spacing:.04em}
+.hasil{border-radius:10px;padding:16px;background:var(--bg);border:1px solid var(--line);min-height:92px}.hasil b{font-size:20px;display:block;line-height:1.25}
+.hasil.ok{background:var(--hijau);color:#fff;border-color:transparent}.hasil.awas{background:var(--kuning);color:#231c00;border-color:transparent}.hasil.no{background:#b42318;color:#fff;border-color:transparent}
+.chip{min-height:44px;border:1px dashed var(--mut);border-radius:8px;background:none;padding:6px 12px;font-size:14px}
+.slip{background:var(--kertas);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px);display:grid;gap:14px;align-content:start}
+.slip td,.slip th{border-color:light-dark(#d9cb8e,#5a5330)}
+@media(max-width:820px){.meja{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="v-meja">
+ <div class="meja"><form class="pindai" id="fPindai"><div><h2>Pindai kartu atau buku</h2><p class="k">Kartu siswa dulu, lalu buku untuk meminjam. Untuk mengembalikan, langsung pindai bukunya.</p></div>
+ <input id="kode" aria-label="Nomor hasil pindai" autocomplete="off" autocapitalize="characters" placeholder="Siap memindai…">
+ <div class="hasil" id="hasil" role="status"><b>Belum ada pindaian</b>Ketik nomor lalu Enter, atau coba nomor contoh.</div>
+ <div><p class="k" style="margin-bottom:6px">Coba dengan data contoh</p><div class="r" id="coba"></div></div></form>
+ <div class="slip" id="slip"></div></div>
+ <div><h3 style="margin-bottom:6px">Catatan hari ini</h3><table class="stack"><thead><tr><th>Jam</th><th>Kegiatan</th><th>Siswa</th><th>Buku</th></tr></thead><tbody id="log"></tbody></table></div>
+ <p class="k">Semua nama, buku, dan nomor di halaman ini fiktif. Perubahan hanya tersimpan di browser ini.</p>
+</section>
+<section id="v-pinjaman" hidden><div class="r s"><h2>Pinjaman berjalan</h2><button class="b" id="salin">Salin daftar untuk wali kelas</button></div><div class="r" id="saring"></div>
+ <table class="stack"><thead><tr><th>Tenggat</th><th>Siswa</th><th>Buku</th><th>Dipinjam</th><th></th></tr></thead><tbody id="tPinjam"></tbody></table></section>
+<section id="v-koleksi" hidden><div class="r s"><h2>Koleksi buku</h2><button class="b u" id="tambah">Daftarkan buku</button></div>
+ <input id="cari" type="search" placeholder="Cari judul, pengarang, ISBN, atau nomor buku" aria-label="Cari buku">
+ <table class="stack"><thead><tr><th>Judul</th><th>Kategori</th><th>Rak</th><th>Tersedia</th><th>Nomor buku</th></tr></thead><tbody id="tBuku"></tbody></table></section>
+<style>.dua{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px}.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 2.5em;gap:10px;align-items:center;padding:6px 0}.bar i{display:block;height:22px;background:var(--hijau);border-radius:3px}.bar b{text-align:right}.dua>div:nth-child(2) .bar i{background:var(--kuning)}</style>
+<section id="v-kunjungan" hidden><h2 id="jKunjung"></h2><p class="k">Setiap kartu yang dipindai di meja layanan tercatat sebagai kunjungan, paling banyak satu kali sehari per siswa.</p><div class="dua" id="grafik"></div>
+ <div><h3 style="margin-bottom:6px">Yang datang hari ini</h3><table class="stack"><thead><tr><th>Jam</th><th>Siswa</th><th>Kelas</th></tr></thead><tbody id="tKunjung"></tbody></table></div></section>
+<style>
+.atur{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}.atur label,dialog label{display:grid;gap:4px;font-size:14px;font-weight:500}
+#lembar{overflow-x:auto;background:var(--panel);padding:16px;border-radius:14px}
+.hal{width:210mm;height:297mm;background:#fff;color:#000;display:grid;align-content:start;margin:0 auto 16px;padding:13.5mm 9mm}
+.hal.st{grid-template-columns:repeat(4,48mm);grid-auto-rows:27mm}.hal.kt{grid-template-columns:repeat(2,86mm);grid-auto-rows:54mm;padding:13.5mm 19mm}
+.st div,.kt div{border:.2mm dashed #bbb;display:flex;flex-direction:column;align-items:center;justify-content:center;font:6.5pt Inter,Arial,sans-serif;gap:1mm;overflow:hidden}.st svg{width:36.3mm;height:12mm}.st b{font-size:11pt;line-height:1}
+.kt div{font-size:8pt;gap:1.2mm}.kt b{font-size:12pt}.kt svg{width:46mm;height:14mm}.kt span{background:#1d6b34;color:#fff;align-self:stretch;text-align:center;padding:2mm;font-weight:700;margin-bottom:2mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+@media print{@page{size:A4;margin:0}body{background:#fff}.top,main>section>:not(#lembar){display:none!important}main{padding:0;max-width:none}#lembar{padding:0;background:none;overflow:visible}.hal{margin:0;break-after:page}}
+</style>
+<section id="v-cetak" hidden><div><h2>Cetak barcode</h2><p class="k">Stiker buku 40 per lembar A4, kartu siswa 10 per lembar.</p></div>
+ <div class="atur"><label>Yang dicetak<select id="cJenis"><option value="st">Stiker buku</option><option value="kt">Kartu siswa</option></select></label><label id="lDari">Mulai nomor<input id="cDari" type="number" min="1" max="99999" value="1"></label><label id="lJml">Jumlah stiker<input id="cJml" type="number" min="1" max="4000" value="40"></label><label id="lKelas">Kelas<select id="cKelas"></select></label><button class="b u" id="goCetak">Cetak atau simpan PDF</button></div>
+ <p id="cInfo" class="k" role="status"></p><div id="lembar" tabindex="0" aria-label="Pratinjau cetak"></div></section>
+<style>
+.hpwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,390px);gap:32px;align-items:start}.hp{border:10px solid light-dark(#1b241e,#40564a);border-radius:36px;overflow:hidden;background:var(--bg)}
+.hp header{background:var(--hijau);color:#fff;padding:20px 18px}.hp .isi{padding:18px;display:grid;gap:18px}.sisa{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.sisa strong{font:700 32px/1 "Zilla Slab",serif;text-align:center}.sisa strong small{display:block;font:500 13px Inter,sans-serif;margin-top:3px}.ingat{background:var(--kuning);color:#231c00;padding:14px;border-radius:10px;font-weight:600}.ingat.t{background:#b42318;color:#fff}
+.kartu{background:#fff;color:#000;border-radius:10px;padding:16px;text-align:center;border:1px solid var(--line)}.kartu svg{width:80%;height:64px}
+@media(max-width:820px){.hpwrap{grid-template-columns:minmax(0,1fr)}.hp{max-width:390px;width:100%;margin:auto}}
+</style>
+<section id="v-siswa" hidden><div class="hpwrap"><div style="display:grid;gap:14px"><h2>Yang dilihat siswa di HP</h2><p>Siswa hanya melihat pinjamannya sendiri. Peringatan muncul mulai 3 hari sebelum tenggat, setiap kali aplikasi dibuka.</p><label class="k">Lihat sebagai<select id="sPilih"></select></label></div><div class="hp" id="hp"></div></div></section>
+</main>
+<style>dialog{border:0;border-radius:14px;padding:24px;width:min(520px,calc(100% - 32px));background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}dialog form{display:grid;gap:12px}</style>
+<dialog id="dlg"><form id="fBuku"><h3>Daftarkan buku</h3><p class="k" id="dInfo">Tempel stiker, pindai nomornya, lalu pindai barcode pabrik di sampul.</p>
+<label>Nomor buku (stiker)<input id="bNo" required pattern="[Pp][0-9]{5}" title="Contoh: P00031" autocomplete="off"></label><label>ISBN, boleh kosong<input id="bIsbn" inputmode="numeric" autocomplete="off"></label><label>Judul<input id="bJudul" required autocomplete="off"></label><label>Pengarang<input id="bPeng" autocomplete="off"></label>
+<div class="atur"><label>Kategori<input id="bKat" value="Bacaan"></label><label>Rak<input id="bRak"></label></div><p class="m" id="bSalah" role="alert"></p><div class="r"><button class="b u">Simpan buku</button><button class="b" type="button" id="bTutup">Tutup</button></div></form></dialog>
+<script>{
+/* Perpustakaan LIMATA: contoh kerja. Data disimpan di browser; nanti fungsi simpan() dan muat() diganti dengan server LIMATA. */
+const LAMA=7,MAKS=2,INGAT=3,KUNCI='limata_perpus_contoh_1';
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const p2=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const geser=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return d},hari=n=>iso(geser(n)),kini=()=>hari(0),jam=()=>{const d=new Date();return p2(d.getHours())+'.'+p2(d.getMinutes())};
+const tempo=()=>{const d=geser(LAMA);if(d.getDay()===0)d.setDate(d.getDate()+1);return iso(d)};
+const tgl=s=>new Date(s+'T12:00').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short'});
+const sisa=s=>Math.round((new Date(s+'T12:00')-geser(0))/864e5),sisaT=n=>n<0?`Terlambat ${-n} hari`:n===0?'Hari ini':`${n} hari lagi`;
+function contoh(){
+ const siswa=[['26001','Alya Contoh','7A'],['26002','Bima Contoh','7A'],['26003','Citra Contoh','7B'],['26004','Dimas Contoh','7B'],['25001','Elang Contoh','8A'],['25002','Farah Contoh','8A'],['25003','Gilang Contoh','8B'],['24001','Hana Contoh','9A'],['24002','Indra Contoh','9A'],['24003','Jihan Contoh','9B']].map(([nis,nama,kelas])=>({nis,nama,kelas}));
+ const judul=[['Pelaut Kecil dari Timur','R. Samudra','Novel','A1',4],['Rahasia Kebun Belakang','Nina Lestari','Novel','A1',3],['Mengenal Tata Surya','Tim Cakrawala','Sains','B2',4],['Eksperimen Dapur','D. Pratama','Sains','B2',2],['Cerita Rakyat Banten','Tim Pustaka','Cerita rakyat','A3',5],['Dasar Berpikir Komputasi','S. Wibowo','Teknologi','C1',3],['Tokoh Penemu Dunia','A. Rahman','Biografi','B1',2],['Kamus Bergambar','Tim Bahasa','Referensi','D1',3]].map(([judul,peng,kat,rak,n],i)=>({id:'t'+i,isbn:'97860200000'+p2(i+10),judul,peng,kat,rak,n}));
+ let no=1;const buku=judul.flatMap(t=>Array.from({length:t.n},()=>({no:'P'+String(no++).padStart(5,'0'),t:t.id})));judul.forEach(t=>delete t.n);
+ const pj=(no,nis,a,b,k)=>({no,nis,pinjam:hari(a),tempo:hari(b),kembali:k==null?'':hari(k)});
+ const pinjam=[pj('P00001','26001',-5,2),pj('P00008','26001',-1,6),pj('P00012','26003',-10,-3),pj('P00015','25002',-7,0),pj('P00019','24001',-4,3),pj('P00005','25001',-3,4),pj('P00022','24002',-8,-1),pj('P00002','26001',-14,-7,-9),pj('P00009','24001',-13,-6,-8),pj('P00014','24001',-12,-5,-6),pj('P00016','26004',-11,-4,-5)];
+ const kunjung=[];siswa.forEach((s,i)=>{for(let d=1;d<=[6,2,4,1,3,5,1,7,2,3][i];d++)kunjung.push({nis:s.nis,tgl:hari(-d*2),jam:'09.40'})});
+ kunjung.push({nis:'25003',tgl:kini(),jam:'07.10'});
+ return {siswa,judul,buku,pinjam,kunjung,log:[{tgl:kini(),jam:'07.10',apa:'Kunjungan',nis:'25003',no:''}]};
+}
+let D,aktif='',undo=[],saring='semua',terakhir={k:'',t:0};
+try{D=JSON.parse(localStorage.getItem(KUNCI))}catch(e){}if(!D||!D.siswa)D=contoh();
+const simpan=()=>{try{localStorage.setItem(KUNCI,JSON.stringify(D))}catch(e){}};
+const ubah=fn=>{undo.push(JSON.stringify([D,aktif]));if(undo.length>30)undo.shift();fn();simpan();gambar()};
+const S=n=>D.siswa.find(s=>s.nis===n)||{nis:n,nama:'?',kelas:''},B=no=>D.buku.find(b=>b.no===no),J=no=>D.judul.find(t=>t.id===(B(no)||{}).t)||{judul:'?'},jalan=()=>D.pinjam.filter(p=>!p.kembali),punya=n=>jalan().filter(p=>p.nis===n).sort((a,b)=>a.tempo.localeCompare(b.tempo));
+const catat=(apa,nis,no)=>D.log.unshift({tgl:kini(),jam:jam(),apa,nis,no:no||''});
+let suara;function bunyi(ok){try{suara=suara||new AudioContext();const o=suara.createOscillator(),g=suara.createGain();o.frequency.value=ok?1200:260;g.gain.value=.06;o.connect(g).connect(suara.destination);o.start();o.stop(suara.currentTime+(ok?.09:.3))}catch(e){}}
+function kata(jenis,a,b){$('hasil').className='hasil '+jenis;$('hasil').innerHTML=`<b>${esc(a)}</b>${esc(b)}`;bunyi(jenis!=='no')}
+function kembalikan(p){p.kembali=kini();catat('Kembali',p.nis,p.no)}
+function pindai(v){
+ const k=v.trim().toUpperCase();if(!k)return;
+ if(terakhir.k===k&&Date.now()-terakhir.t<4000)return kata('awas','Terpindai dua kali','Pindaian kedua diabaikan. Tunggu sebentar bila memang ingin mengulang.');
+ terakhir={k,t:Date.now()};
+ if(D.siswa.some(s=>s.nis===k)){const s=S(k),baru=!D.kunjung.some(x=>x.nis===k&&x.tgl===kini()),telat=punya(k).filter(p=>sisa(p.tempo)<0).length;
+  ubah(()=>{aktif=k;if(baru){D.kunjung.push({nis:k,tgl:kini(),jam:jam()});catat('Kunjungan',k)}});
+  return kata(telat?'awas':'ok',`${s.nama}, ${s.kelas}`,telat?`Ada ${telat} buku terlambat. Ingatkan untuk mengembalikan.`:'Kartu dikenali. Pindai buku yang akan dipinjam.')}
+ if(/^P\d{5}$/.test(k)){
+  if(!B(k)){bukaDaftar(k);return kata('awas',`${k} belum terdaftar`,'Isi data bukunya sekali, lalu bisa langsung dipinjamkan.')}
+  const p=jalan().find(x=>x.no===k),t=J(k);
+  if(p){const n=sisa(p.tempo),s=S(p.nis);ubah(()=>kembalikan(p));return kata(n<0?'awas':'ok',`Kembali: ${t.judul}`,`${s.nama}, ${s.kelas}. ${n<0?`Terlambat ${-n} hari.`:'Tepat waktu.'}`)}
+  if(!aktif)return kata('no','Pindai kartu siswa dulu',`${t.judul} sedang tersedia di rak ${t.rak||'-'}.`);
+  if(punya(aktif).length>=MAKS)return kata('no',`Sudah meminjam ${MAKS} buku`,`${S(aktif).nama} perlu mengembalikan salah satu dulu.`);
+  const batas=tempo();ubah(()=>{D.pinjam.push({no:k,nis:aktif,pinjam:kini(),tempo:batas,kembali:''});catat('Pinjam',aktif,k)});return kata('ok',`Dipinjam: ${t.judul}`,`${S(aktif).nama}. Kembali paling lambat ${tgl(batas)}.`)}
+ if(/^97[89]\d{10}$/.test(k))return kata('awas','Ini barcode pabrik','Pindai stiker perpustakaan yang diawali huruf P.');
+ kata('no',`Nomor ${k} tidak dikenal`,'Periksa kartu atau stikernya, lalu pindai lagi.')}
+function bukaDaftar(no){$('fBuku').reset();$('bSalah').textContent='';$('bNo').value=no||'';if(!$('dlg').open)$('dlg').showModal();(no?$('bIsbn'):$('bNo')).focus()}
+/* Barcode Code 128 set B */
+const POLA='212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+function barcode(s){const a=[104,...[...s].map(c=>c.charCodeAt(0)-32)];a.push(a.reduce((n,x,i)=>n+x*(i||1),0)%103,106);let x=0,g='';a.forEach(v=>[...POLA[v]].forEach((w,i)=>{if(i%2===0)g+=`<rect x="${x}" width="${w}" height="40"/>`;x+=+w}));return `<svg viewBox="0 0 ${x} 40" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="Barcode ${esc(s)}">${g}</svg>`}
+const kosong=(n,t)=>`<tr><td colspan="${n}" style="display:table-cell" class="k">${t}</td></tr>`,bar=(L)=>{const m=Math.max(1,...L.map(x=>x[1]));return L.map(([a,n])=>`<div class="bar"><span>${esc(a)}</span><i style="width:${n/m*100}%"></i><b>${n}</b></div>`).join('')||'<p class="k">Belum ada data bulan ini.</p>'};
+const urut=(L,f)=>Object.entries(L.reduce((o,x)=>{const k=f(x);o[k]=(o[k]||0)+1;return o},{})).sort((a,b)=>b[1]-a[1]).slice(0,5),orang=n=>`${S(n).nama} (${S(n).kelas})`,baru30=x=>x>=hari(-30);
+const G={
+ meja(){const P=aktif?punya(aktif):[],s=S(aktif);
+  $('slip').innerHTML=aktif?`<div class="r s"><div><h2>${esc(s.nama)}</h2><p>Kelas ${esc(s.kelas)}, NIS ${esc(s.nis)}</p></div><button class="b" data-selesai>Selesai</button></div><table><thead><tr><th>Buku dipinjam</th><th>Tenggat</th></tr></thead><tbody>${P.map(p=>`<tr><td><b>${esc(J(p.no).judul)}</b><br><span class="k">${p.no}</span></td><td class="${sisa(p.tempo)<0?'m':''}">${tgl(p.tempo)}<br>${sisaT(sisa(p.tempo))}</td></tr>`).join('')||kosong(2,'Belum meminjam buku.')}</tbody></table><p>${P.length<MAKS?`Masih boleh meminjam <b>${MAKS-P.length} buku</b>.`:`Batas ${MAKS} buku sudah tercapai.`}</p>`:`<h2>Belum ada kartu</h2><p>Nama siswa, buku yang sedang dipinjam, dan tenggatnya muncul di sini setelah kartu dipindai.</p><table><tbody><tr><td>Sedang dipinjam</td><td><b>${jalan().length} buku</b></td></tr><tr><td>Jatuh tempo sampai 3 hari lagi</td><td><b>${jalan().filter(p=>sisa(p.tempo)>=0&&sisa(p.tempo)<=INGAT).length} buku</b></td></tr><tr><td>Terlambat</td><td class="m">${jalan().filter(p=>sisa(p.tempo)<0).length} buku</td></tr></tbody></table>`;
+  const L=D.log.filter(x=>x.tgl===kini()).slice(0,30);$('log').innerHTML=L.map(x=>`<tr><td data-l="Jam">${x.jam}</td><td data-l="Kegiatan"><b>${x.apa}</b></td><td data-l="Siswa">${x.nis?esc(orang(x.nis)):'-'}</td><td data-l="Buku">${x.no?esc(J(x.no).judul)+' · '+x.no:'-'}</td></tr>`).join('')||kosong(4,'Belum ada kegiatan hari ini.')},
+ pinjaman(){const A=jalan().sort((a,b)=>a.tempo.localeCompare(b.tempo)),F={semua:['Semua',()=>1],dekat:['Sampai 3 hari lagi',p=>sisa(p.tempo)>=0&&sisa(p.tempo)<=INGAT],telat:['Terlambat',p=>sisa(p.tempo)<0]};
+  $('saring').innerHTML=Object.entries(F).map(([k,[t,f]])=>`<button class="b ${k===saring?'u':''}" data-saring="${k}" aria-pressed="${k===saring}">${t} (${A.filter(f).length})</button>`).join('');const L=A.filter(F[saring][1]);
+  $('tPinjam').innerHTML=L.map(p=>`<tr><td data-l="Tenggat" class="${sisa(p.tempo)<0?'m':''}"><span>${tgl(p.tempo)}<br>${sisaT(sisa(p.tempo))}</span></td><td data-l="Siswa">${esc(orang(p.nis))}</td><td data-l="Buku"><span><b>${esc(J(p.no).judul)}</b><br><span class="k">${p.no}</span></span></td><td data-l="Dipinjam">${tgl(p.pinjam)}</td><td data-l=""><span class="r"><button class="b" data-panjang="${p.no}">Perpanjang</button><button class="b" data-kembali="${p.no}">Kembalikan</button></span></td></tr>`).join('')||kosong(5,'Tidak ada pinjaman di daftar ini.')},
+ koleksi(){const q=$('cari').value.trim().toLowerCase(),out=new Set(jalan().map(p=>p.no));
+  const L=D.judul.map(t=>({t,c:D.buku.filter(b=>b.t===t.id)})).filter(({t,c})=>!q||[t.judul,t.peng,t.isbn,t.kat,...c.map(b=>b.no)].join(' ').toLowerCase().includes(q)).slice(0,100);
+  $('tBuku').innerHTML=L.map(({t,c})=>{const a=c.filter(b=>!out.has(b.no)).length;return `<tr><td data-l="Judul"><span><b>${esc(t.judul)}</b><br><span class="k">${esc(t.peng)}${t.isbn?' · ISBN '+esc(t.isbn):''}</span></span></td><td data-l="Kategori">${esc(t.kat)}</td><td data-l="Rak">${esc(t.rak)}</td><td data-l="Tersedia"><span><b class="${a?'':'m'}">${a}</b> dari ${c.length}</span></td><td data-l="Nomor buku" class="k">${c.map(b=>b.no).join(', ')}</td></tr>`}).join('')||kosong(5,'Buku tidak ditemukan.')},
+ kunjungan(){const K=D.kunjung.filter(x=>baru30(x.tgl)),P=D.pinjam.filter(x=>baru30(x.pinjam)),H=D.kunjung.filter(x=>x.tgl===kini()).reverse();
+  $('jKunjung').textContent=`${H.length} siswa datang hari ini, ${K.length} kunjungan dalam 30 hari`;
+  $('grafik').innerHTML=`<div><h3>Paling sering datang</h3>${bar(urut(K,x=>orang(x.nis)))}</div><div><h3>Paling banyak meminjam</h3>${bar(urut(P,x=>orang(x.nis)))}</div><div><h3>Kelas paling rajin</h3>${bar(urut(K,x=>'Kelas '+S(x.nis).kelas))}</div>`;
+  $('tKunjung').innerHTML=H.map(x=>`<tr><td data-l="Jam">${x.jam}</td><td data-l="Siswa">${esc(S(x.nis).nama)}</td><td data-l="Kelas">${esc(S(x.nis).kelas)}</td></tr>`).join('')||kosong(3,'Belum ada kunjungan hari ini.')},
+ cetak(){const st=$('cJenis').value==='st';$('lDari').hidden=$('lJml').hidden=!st;$('lKelas').hidden=st;let L,n;
+  if(st){const a=Math.max(1,Math.min(99999,+$('cDari').value||1)),j=Math.max(1,Math.min(4000,+$('cJml').value||1,100000-a));n=40;L=Array.from({length:j},(_,i)=>'P'+String(a+i).padStart(5,'0'));$('cInfo').textContent=`${L[0]} sampai ${L[j-1]}, ${Math.ceil(j/40)} lembar A4. Cetak dengan skala 100%.`}
+  else{n=10;L=D.siswa.filter(s=>!$('cKelas').value||s.kelas===$('cKelas').value);$('cInfo').textContent=`${L.length} kartu, ${Math.ceil(L.length/10)} lembar A4. Cetak dengan skala 100%.`}
+  this.L=L;this.n=n;this.st=st;lembar(1)},
+ siswa(){const n=$('sPilih').value||D.siswa[0].nis,s=S(n),P=punya(n),t=P.filter(p=>sisa(p.tempo)<0),d=P.filter(p=>sisa(p.tempo)>=0&&sisa(p.tempo)<=INGAT),r=D.pinjam.filter(p=>p.nis===n&&baru30(p.pinjam)).length;
+  $('hp').innerHTML=`<header><p style="font-size:14px">Perpustakaan</p><h3>Halo, ${esc(s.nama.split(' ')[0])}</h3></header><div class="isi">${t.length?`<p class="ingat t">${t.length} buku sudah lewat tenggat. Segera kembalikan ke perpustakaan, ya.</p>`:''}${d.length?`<p class="ingat">${esc(J(d[0].no).judul)} harus kembali ${sisa(d[0].tempo)===0?'hari ini':sisa(d[0].tempo)+' hari lagi'}${d.length>1?`, dan ${d.length-1} buku lain`:''}.</p>`:''}<div><h3>Buku yang kupinjam</h3>${P.map(p=>{const x=sisa(p.tempo);return `<div class="sisa"><strong class="${x<0?'m':''}">${Math.abs(x)}<small>${x<0?'hari lewat':'hari lagi'}</small></strong><div><b>${esc(J(p.no).judul)}</b><br><span class="k">Kembali ${tgl(p.tempo)}</span></div></div>`}).join('')||'<p class="k" style="padding-top:8px">Belum ada. Yuk, pilih buku di perpustakaan.</p>'}</div><p>Dalam 30 hari ini kamu meminjam <b>${r} buku</b> dan datang <b>${D.kunjung.filter(x=>x.nis===n&&baru30(x.tgl)).length} kali</b>.</p><div class="kartu"><b>${esc(s.nama)}, ${esc(s.kelas)}</b><br>${barcode(n)}<br>${esc(n)}</div></div>`}
+};
+/* Pratinjau hanya lembar pertama agar ringan; semua lembar digambar saat mencetak. */
+function lembar(maks){const {L,n,st}=G;let h='';for(let i=0;i<L.length&&i/n<maks;i+=n)h+=`<div class="hal ${st?'st':'kt'}">${L.slice(i,i+n).map(x=>st?`<div>Perpustakaan SMPN 5 Tangerang${barcode(x)}<b>${x}</b></div>`:`<div><span>Kartu Perpustakaan SMPN 5 Tangerang</span><b>${esc(x.nama)}</b>Kelas ${esc(x.kelas)}${barcode(x.nis)}${esc(x.nis)}</div>`).join('')}</div>`;$('lembar').innerHTML=h}
+let lihat='meja';
+function gambar(){const h=location.hash.slice(1);lihat=G[h]?h:'meja';for(const k in G)if(typeof G[k]==='function')$('v-'+k).hidden=k!==lihat;document.querySelectorAll('.top nav a').forEach(a=>{const on=a.hash==='#'+lihat;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});G[lihat]();$('urung').disabled=!undo.length}
+const fokus=()=>{if(lihat==='meja'&&!$('dlg').open)$('kode').focus({preventScroll:true})};
+$('tgl').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+$('coba').innerHTML=[['26001','Kartu Alya'],['25001','Kartu Elang'],['P00004','Buku di rak'],['P00012','Buku terlambat'],['P00031','Buku belum terdaftar']].map(([k,t])=>`<button type="button" class="chip" data-coba="${k}"><b>${k}</b> ${t}</button>`).join('');
+$('sPilih').innerHTML=D.siswa.map(s=>`<option value="${esc(s.nis)}">${esc(orang(s.nis))}</option>`).join('');
+$('cKelas').innerHTML='<option value="">Semua kelas</option>'+[...new Set(D.siswa.map(s=>s.kelas))].map(k=>`<option>${esc(k)}</option>`).join('');
+$('fPindai').onsubmit=e=>{e.preventDefault();const v=$('kode').value;$('kode').value='';pindai(v);fokus()};
+$('urung').onclick=()=>{[D,aktif]=JSON.parse(undo.pop());terakhir.k='';simpan();gambar();kata('','Dibatalkan','Catatan terakhir sudah dikembalikan seperti semula.');fokus()};
+$('ulang').onclick=()=>{ubah(()=>{D=contoh();aktif=''});terakhir.k='';kata('','Contoh diulang dari awal','Tekan Urungkan bila tidak sengaja.');fokus()};
+$('cari').oninput=()=>G.koleksi();$('sPilih').onchange=()=>G.siswa();$('tambah').onclick=()=>bukaDaftar('');$('bTutup').onclick=()=>$('dlg').close();$('dlg').onclose=()=>{document.activeElement.blur();setTimeout(fokus,30)};
+for(const i of ['cJenis','cDari','cJml','cKelas'])$(i).oninput=()=>G.cetak();
+/* Pembaca barcode mengirim Enter: di formulir buku, Enter pindah ke isian berikutnya, bukan langsung menyimpan. */
+$('bNo').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('bIsbn').focus()}};
+$('bIsbn').oninput=()=>{const t=D.judul.find(x=>x.isbn&&x.isbn===$('bIsbn').value.replace(/\D/g,''));if(t){$('bJudul').value=t.judul;$('bPeng').value=t.peng;$('bKat').value=t.kat;$('bRak').value=t.rak}};
+$('bIsbn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('bJudul').focus()}};
+$('fBuku').onsubmit=e=>{e.preventDefault();const no=$('bNo').value.trim().toUpperCase(),isbn=$('bIsbn').value.replace(/\D/g,''),jd=$('bJudul').value.trim();
+ if(B(no)){$('bSalah').textContent=`${no} sudah dipakai untuk ${J(no).judul}.`;return}if(!jd){$('bSalah').textContent='Judul belum diisi.';return}
+ ubah(()=>{let t=D.judul.find(x=>isbn?x.isbn===isbn:!x.isbn&&x.judul.toLowerCase()===jd.toLowerCase());if(!t){t={id:'t'+Date.now(),isbn,judul:jd,peng:$('bPeng').value.trim(),kat:$('bKat').value.trim(),rak:$('bRak').value.trim()};D.judul.push(t)}D.buku.push({no,t:t.id});catat('Buku baru','',no)});
+ terakhir.k='';$('dlg').close();kata('ok',`Terdaftar: ${J(no).judul}`,`${no} siap dipinjamkan.`)};
+$('goCetak').onclick=()=>{if(window.self!==window.top){$('cInfo').textContent='Pratinjau di Claude tidak bisa mencetak. Tombol ini berfungsi setelah halaman dipasang di LIMATA.';return}lembar(Infinity);print();lembar(1)};
+$('salin').onclick=async()=>{const L=jalan().filter(p=>sisa(p.tempo)<=INGAT).sort((a,b)=>S(a.nis).kelas.localeCompare(S(b.nis).kelas)),t='Pengingat buku perpustakaan\n'+L.map(p=>`${S(p.nis).kelas} - ${S(p.nis).nama}: ${J(p.no).judul}, tenggat ${tgl(p.tempo)} (${sisaT(sisa(p.tempo)).toLowerCase()})`).join('\n');try{await navigator.clipboard.writeText(t);$('salin').textContent=`${L.length} nama disalin`}catch(e){$('salin').textContent='Gagal menyalin'}setTimeout(()=>$('salin').textContent='Salin daftar untuk wali kelas',2500)};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,cari=no=>jalan().find(p=>p.no===no);
+ if(d.coba){pindai(d.coba);fokus()}else if('selesai'in d){aktif='';gambar();kata('','Siap untuk siswa berikutnya','Pindai kartu atau buku.');fokus()}else if(d.saring){saring=d.saring;G.pinjaman()}else if(d.kembali)ubah(()=>kembalikan(cari(d.kembali)));else if(d.panjang)ubah(()=>{const p=cari(d.panjang);p.tempo=tempo();catat('Perpanjang',p.nis,p.no)})});
+addEventListener('hashchange',()=>{gambar();fokus()});gambar();fokus();
+}</script></body></html>
