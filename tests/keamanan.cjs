@@ -70,4 +70,13 @@ seed('kunjungan',[{id:'q1',tanggal:'2025-01-01'},{id:'q2',tanggal:'2026-12-01'},
  const G=ok(call({action:'gantiPin',baru:'739160',...A('g3')}));no(lewat('Guru Tiga',T1));ok(lewat('Guru Tiga',G.tok));
  assert.equal(ok(call({action:'getAll',masuk:true,ingat:true,user:'osis:26277001',pin:os.pin})).tok,undefined);
  const R=ok(rp('g3','adm'));no(lewat('Guru Tiga',G.tok));}
+/* nama pengguna rapat & setel ulang semua PIN */
+{for(const n of ['dewisatu','DewiSatu',' dewi.satu ']){const r=call({action:'getAll',inti:1,user:n,pin:'739146'});assert.ok(r.ok||/salah|Terlalu/.test(r.error));}
+ Object.keys(props.getProperties()).filter(k=>/^gagal_/.test(k)).forEach(k=>props.deleteProperty(k));
+ assert.equal(ok(call({action:'getAll',inti:1,user:'dewisatu',pin:'739146'})).id,'g1');assert.equal(ok(call({action:'getAll',inti:1,user:'pustakauji',pin:P})).id,'pus');
+ no(call({action:'resetSemuaPin',konfirmasi:'SETEL ULANG',...A('g1','739146')}));no(call({action:'resetSemuaPin',...A('adm')}),/Konfirmasi/);
+ const n=ok(call({action:'resetSemuaPin',konfirmasi:'SETEL ULANG',...A('adm')})).n;assert.ok(n>=5);
+ const r=call({action:'getAll',user:'dewisatu',pin:'123456'});assert.ok(r.wajibGanti&&!r.data);no(call({action:'gantiPin',baru:'123456',user:'dewisatu',pin:'123456'}));
+ ok(call({action:'gantiPin',baru:'739180',user:'dewisatu',pin:'123456'}));ok(call({action:'getAll',inti:1,user:'dewisatu',pin:'739180'}));no(call({action:'getAll',user:'dewisatu',pin:'123456'}));
+ assert.ok(call({action:'getAll',user:'gurudua',pin:'123456'}).wajibGanti);}
 console.log('Keamanan login, kepemilikan, privasi, akun KS/BK, cache dan arsip: lulus');

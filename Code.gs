@@ -272,6 +272,13 @@ function handle_(p) {
         const n = withLock_(function () { return batalPegawai_(String(p.batch || ''), siapa.nama); });
         return out_({ ok: true, n: n });
       }
+      case 'resetSemuaPin': {
+        if (!punya('Admin Sistem')) throw new Error('Hanya Admin Sistem');
+        if (p.konfirmasi !== 'SETEL ULANG') throw new Error('Konfirmasi tidak sesuai');
+        const n = withLock_(function () { return resetSemuaPin_(); });
+        catat_(siapa.nama, 'setel ulang semua PIN pegawai ke PIN standar', n + ' akun');
+        return out_({ ok: true, n: n });
+      }
       case 'resetPin': {
         if (!admin && !punya('Kepala Sekolah')) throw new Error('Hanya Admin Sistem atau Kepala Sekolah');
         const pin = withLock_(function () { return resetPin_(p.id, siapa); });
@@ -282,6 +289,7 @@ function handle_(p) {
         const baru = String(p.baru || '');
         if (!pinLayak_(baru)) throw new Error('PIN harus 6–8 angka dan bukan kombinasi mudah ditebak');
         if (baru === String(p.pin)) throw new Error('PIN baru harus berbeda dari PIN lama');
+        if (baru === PIN_STANDAR_) throw new Error('PIN baru tidak boleh ' + PIN_STANDAR_);
         const pr = PropertiesService.getScriptProperties();
         if (siapa.utama) { pr.setProperty('PIN_ADMIN', baru); catat_(siapa.nama, 'ganti PIN utama', ''); return out_({ ok: true, dev: tokenPerangkat_('admin', hash_('admin', baru)), tok: tokenIngat_('admin', hash_('admin', baru)) }); }
         if (siapa.osis) throw new Error('PIN pengurus OSIS dibuat ulang oleh pembina');
@@ -564,6 +572,16 @@ function kunciNama_(s) {
   x = x.replace(new RegExp('(\\s+(s|m|a|d)\\.\\s*(' + GELAR_ + ')\\.?)+$'), '');
   return x.replace(/[.'’`]/g, '').replace(/\s+/g, ' ').trim();
 }
+function rapat_(s) { return norm_(s).replace(/[^a-z0-9]/g, ''); }
+function namaPengguna_(nama) { return rapat_(kunciNama_(nama)); }
+const PIN_STANDAR_ = '123456';
+/** Semua akun pegawai yang punya peran: PIN = 123456 dan wajib diganti saat pertama masuk. Perangkat yang diingat ikut keluar. */
+function resetSemuaPin_() {
+  const L = baca_('users').filter(function (u) { return u.aktif !== '0' && peranOf_(u).length; });
+  L.forEach(function (u) { u.pinHash = hash_(u.id, PIN_STANDAR_); wajibGanti_(u.id); });
+  if (L.length) upsert_('users', L, 'Admin Sistem');
+  return L.length;
+}
 function calonAkun_(user) {
   const nama = String(user || '').trim(); if (!nama || nama.length > 200) return [];
   if (/^osis:/i.test(nama)) return calonOsis_(nama.slice(5));
@@ -571,6 +589,8 @@ function calonAkun_(user) {
   let L = semua.filter(function (x) { return norm_(x.nama) === n; });
   if (!L.length && /^\d{8,20}$/.test(nip)) L = semua.filter(function (x) { return String(x.nip || '').replace(/\D/g, '') === nip; });
   if (!L.length) { const k = kunciNama_(nama); if (k.length >= 3) L = semua.filter(function (x) { return kunciNama_(x.nama) === k; }); }
+  /* nama pengguna: nama lengkap tanpa gelar, huruf kecil, tanpa spasi (mis. dewisatu) */
+  if (!L.length) { const r = rapat_(nama); if (r.length >= 3) L = semua.filter(function (x) { return namaPengguna_(x.nama) === r || rapat_(x.nama) === r; }); }
   const calon = L.map(function (u) { return { id: u.id, hash: u.pinHash, user: { id: u.id, nama: u.nama, peran: peranOf_(u) } }; });
   if (!calon.length && ['admin sistem (pin utama)', 'admin sistem', 'admin'].indexOf(n) >= 0) {
     const pin = PropertiesService.getScriptProperties().getProperty('PIN_ADMIN') || '123456';
