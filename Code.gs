@@ -275,9 +275,9 @@ function handle_(p) {
       case 'resetSemuaPin': {
         if (!punya('Admin Sistem')) throw new Error('Hanya Admin Sistem');
         if (p.konfirmasi !== 'SETEL ULANG') throw new Error('Konfirmasi tidak sesuai');
-        const pins = withLock_(function () { return resetSemuaPin_(siapa); });
-        catat_(siapa.nama, 'buat PIN acak baru untuk semua pegawai', pins.length + ' akun');
-        return out_({ ok: true, n: pins.length, pin: pins });
+        const n = withLock_(function () { return resetSemuaPin_(); });
+        catat_(siapa.nama, 'setel ulang semua PIN pegawai ke PIN standar', n + ' akun');
+        return out_({ ok: true, n: n });
       }
       case 'resetPin': {
         if (!admin && !punya('Kepala Sekolah')) throw new Error('Hanya Admin Sistem atau Kepala Sekolah');
@@ -575,14 +575,12 @@ function kunciNama_(s) {
 function rapat_(s) { return norm_(s).replace(/[^a-z0-9]/g, ''); }
 function namaPengguna_(nama) { return rapat_(kunciNama_(nama)); }
 const PIN_STANDAR_ = '123456';
-/** PIN acak baru untuk tiap akun pegawai yang punya peran; wajib diganti saat pertama masuk. Perangkat yang diingat ikut keluar.
-    Dilewati: akun pemanggil, Kepala Sekolah dan BK (PIN-nya dibuat lewat jalur khusus agar Admin tidak bisa membuka data rahasia). */
-function resetSemuaPin_(siapa) {
-  const boleh = function (u) { const p = peranOf_(u); return u.aktif !== '0' && p.length && u.id !== siapa.id && p.indexOf('Kepala Sekolah') < 0 && p.indexOf('BK') < 0; };
-  const L = baca_('users').filter(boleh), pins = [];
-  L.forEach(function (u) { const pin = pinAcak_(); u.pinHash = hash_(u.id, pin); wajibGanti_(u.id); pins.push({ id: u.id, nama: u.nama, pin: pin }); });
-  if (L.length) upsert_('users', L, siapa.nama);
-  return pins;
+/** Semua akun pegawai yang punya peran: PIN = 123456 dan wajib diganti saat pertama masuk. Perangkat yang diingat ikut keluar. */
+function resetSemuaPin_() {
+  const L = baca_('users').filter(function (u) { return u.aktif !== '0' && peranOf_(u).length; });
+  L.forEach(function (u) { u.pinHash = hash_(u.id, PIN_STANDAR_); wajibGanti_(u.id); });
+  if (L.length) upsert_('users', L, 'Admin Sistem');
+  return L.length;
 }
 function calonAkun_(user) {
   const nama = String(user || '').trim(); if (!nama || nama.length > 200) return [];
