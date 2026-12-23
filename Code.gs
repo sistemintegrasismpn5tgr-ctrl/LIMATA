@@ -258,7 +258,6 @@ function handle_(p) {
         if (rows.length > 3000) throw new Error('Terlalu banyak baris sekaligus');
         if(t==='presensi' && rows.some(r=>Object.hasOwnProperty.call(r,'dasar35'))){
           const hasil=withLock_(()=>{
-            cekPiketJP_(t,rows,siapa);
             const nilai=r=>!r||r.hapus==='1'?'':JSON.stringify([r.status||'',r.jam||'',r.ket||'']);
             const lama=new Map(bacaSheet_(t).map(r=>[r.id,r]));
             const tulis=[];
@@ -268,7 +267,7 @@ function handle_(p) {
               if(r.dasar35!==nilai(saatIni))return {ok:false,bentrok:r.id,terbaru:saatIni||null,error:'Presensi sudah berubah di perangkat lain.'};
               tulis.push(bersih_(r));
             }
-            if(tulis.length)upsert_(t,tulis,siapa.nama);
+            if(tulis.length){cekPiketJP_(t,tulis,siapa);upsert_(t,tulis,siapa.nama);}
             return {ok:true,n:rows.length};
           });
           if(hasil.ok)catat_(siapa.nama,'ubah presensi',rows.length+' baris');

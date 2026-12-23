@@ -15,6 +15,7 @@ Dasar: `main` b3c0f3f + `tahap-41-uji` 50145e3 + `t14c-piket-aktual` af921da. Be
 | Penyusun otomatis kurang 59–86 JP pada 30 rombel yang penuh | 1.230 dari 1.230 JP tanpa bentrok pada semua percobaan, ± 6 detik |
 | Buku nilai: simpanan terakhir menimpa perangkat lain | Simpanan dari versi lama ditolak |
 | Simpanan yang ditolak server dikirim ulang terus | Dihentikan; pengguna memilih kirim lagi atau pakai data server |
+| T14.C menolak presensi piket saat internet putus | Tercatat di antrean lalu dikirim; catatan wali kelas tidak bisa ditimpa piket |
 | Akun tetap terkunci setelah PIN dibuat ulang | Kunci ikut terbuka |
 | Nama pegawai pada contoh Excel | Diganti contoh fiktif |
 

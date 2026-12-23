@@ -57,7 +57,7 @@ function bentrok35(id,terbaru){
   const status=r=>nilai35(r)?[stNama(r.status),r.jam,r.ket].filter(Boolean).join(' · '):'Tanpa catatan';
   b.innerHTML=`<b>Presensi berubah · ${esc(sNama(lokal.siswaId))} · ${esc(lokal.tanggal)}</b>
     <p>Di server · ${esc(status(terbaru))}</p><p>Di perangkat ini · ${esc(status(lokal))}</p>
-    <div class="btns"><button class="btn" id="ikut35">Pakai data server</button><button class="btn" id="tetap35">Kirim catatan saya</button></div>`;
+    <div class="btns"><button class="btn" id="ikut35">Pakai data server</button>${terbaru&&!pkEditHarian(lokal.tanggal,lokal.kelas,terbaru)?'':'<button class="btn" id="tetap35">Kirim catatan saya</button>'}</div>${terbaru&&!pkEditHarian(lokal.tanggal,lokal.kelas,terbaru)?'<p class="small">Sudah dicatat '+esc(terbaru.pencatat||'petugas lain')+'. Koreksi melalui wali kelas.</p>':''}`;
   $('#view').before(b);
   function pilih(kirim){
     b.remove();
@@ -71,7 +71,7 @@ function bentrok35(id,terbaru){
     }
     LS.set(qKey(),Q);setSync();scheduleFlush(100);
   }
-  $('#ikut35').onclick=()=>pilih(false);$('#tetap35').onclick=()=>pilih(true);
+  $('#ikut35').onclick=()=>pilih(false);if($('#tetap35'))$('#tetap35').onclick=()=>pilih(true);
   setSync('err');$('#sync').textContent='Periksa konflik presensi';
 }
 /* sidik ringkas isi buku nilai: server menolak simpanan yang berangkat dari versi lama */

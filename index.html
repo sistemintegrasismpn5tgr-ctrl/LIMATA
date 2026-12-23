@@ -1064,7 +1064,7 @@ function bentrok35(id,terbaru){
   const status=r=>nilai35(r)?[stNama(r.status),r.jam,r.ket].filter(Boolean).join(' · '):'Tanpa catatan';
   b.innerHTML=`<b>Presensi berubah · ${esc(sNama(lokal.siswaId))} · ${esc(lokal.tanggal)}</b>
     <p>Di server · ${esc(status(terbaru))}</p><p>Di perangkat ini · ${esc(status(lokal))}</p>
-    <div class="btns"><button class="btn" id="ikut35">Pakai data server</button><button class="btn" id="tetap35">Kirim catatan saya</button></div>`;
+    <div class="btns"><button class="btn" id="ikut35">Pakai data server</button>${terbaru&&!pkEditHarian(lokal.tanggal,lokal.kelas,terbaru)?'':'<button class="btn" id="tetap35">Kirim catatan saya</button>'}</div>${terbaru&&!pkEditHarian(lokal.tanggal,lokal.kelas,terbaru)?'<p class="small">Sudah dicatat '+esc(terbaru.pencatat||'petugas lain')+'. Koreksi melalui wali kelas.</p>':''}`;
   $('#view').before(b);
   function pilih(kirim){
     b.remove();
@@ -1078,7 +1078,7 @@ function bentrok35(id,terbaru){
     }
     LS.set(qKey(),Q);setSync();scheduleFlush(100);
   }
-  $('#ikut35').onclick=()=>pilih(false);$('#tetap35').onclick=()=>pilih(true);
+  $('#ikut35').onclick=()=>pilih(false);if($('#tetap35'))$('#tetap35').onclick=()=>pilih(true);
   setSync('err');$('#sync').textContent='Periksa konflik presensi';
 }
 /* sidik ringkas isi buku nilai: server menolak simpanan yang berangkat dari versi lama */
@@ -5380,7 +5380,7 @@ const bisaPiket = tgl => isAdmin() || has('Kurikulum', 'Kesiswaan', 'Kepala Seko
 const presHari = t => live('presensi').filter(x => x.tanggal === t);
 const pkPengelola = () => isAdmin() || has('Kurikulum','Kesiswaan','Kepala Sekolah');
 const pkWaliKelas = k => has('Wali Kelas') && kelasWali().includes(k);
-const pkEditHarian = (t,k,p={}) => pkPengelola() || pkWaliKelas(k) || (bisaPiket(t) && (!p.id || (p.pencatat===S.nama && (p.ubahOleh||p.inputOleh||p.pencatat)===S.nama)));
+const pkEditHarian = (t,k,p={}) => pkPengelola() || pkWaliKelas(k) || (bisaPiket(t) && (!p.id || p.hapus==='1' || (p.pencatat===S.nama && (p.ubahOleh||p.inputOleh||p.pencatat)===S.nama)));
 const agHari = t => live('absenGuru').filter(x => x.tanggal === t);
 const pgHari = t => live('pengganti').filter(x => x.tanggal === t&&plJPBerlaku(x));
 function jamKosong(t,gid){
@@ -5492,7 +5492,7 @@ function pkSiswa(el, t, w) {
   const sesi=S.id; let busy=false;
   async function segar(){
     if(S.as||S.id!==sesi)return false;
-    if(Object.keys(Q.presensi||{}).length)throw Error('Ada antrean presensi lama. Selesaikan sinkronisasi sebelum memperbarui.');
+    if(Object.keys(Q.presensi||{}).length){await flush();if(Object.keys(Q.presensi||{}).length)throw Error('Masih ada presensi yang belum terkirim.');}
     const r=await api('getAll',{tabel:['presensi']});
     if(!r.ok||!Array.isArray(r.data?.presensi))throw Error(r.error||'Gagal memuat presensi');
     if(S.id!==sesi||S.as)return false;
@@ -5502,35 +5502,24 @@ function pkSiswa(el, t, w) {
   $('#pkSegar').onclick=async()=>{if(busy)return;busy=true;try{if(await segar()&&el.isConnected)render();}catch(e){toast(e.message);}finally{busy=false;}};
   if (!w) return;
   $('#pkTb').onchange = e => LS.set('pkTb', e.target.checked ? '1' : '0');
-  async function simpan(sid,o,setelah){
-    if(busy||S.as||S.id!==sesi||!pkEditHarian(t,k,P[sid]))return;
-    busy=true;
-    el.querySelectorAll('[data-ps],[data-pj],[data-pk]').forEach(x=>x.disabled=true);
-    try{
-      if(Object.keys(Q.presensi||{}).length)throw Error('Ada antrean presensi lama. Selesaikan sinkronisasi terlebih dahulu.');
-      const lama=P[sid]||{id:t+'|'+sid,tanggal:t,siswaId:sid,kelas:k,jam:'',ket:''};
-      const row=Object.assign({},lama,o,{pencatat:S.nama});
-      const r=await api('upsert',{table:'presensi',rows:[row]});
-      if(S.id!==sesi||S.as)return;
-      if(!r.ok||r.n!==1)throw Error(r.error||'Presensi belum tersimpan');
-      if(setelah)setelah();
-      toast('Presensi tersimpan',true);
-    }catch(e){toast(e.message||'Presensi belum tersimpan');}
-    finally{
-      if(S.id===sesi&&!S.as){try{await segar();}catch(e){toast('Gagal memperbarui presensi: '+e.message);}if(el.isConnected)render();}
-      busy=false;
-    }
-  }
+  /* Lewat antrean: tetap tercatat saat internet putus. Server memeriksa wewenang dan bentrok; prioritas tetap pada wali kelas. */
+  const simpan=(sid,o,lbl)=>{
+    if(S.as||S.id!==sesi||!pkEditHarian(t,k,P[sid]))return false;
+    const lama=P[sid]||{id:t+'|'+sid,tanggal:t,siswaId:sid,kelas:k,jam:'',ket:''};
+    upsertLocal('presensi',[Object.assign({},lama,o,{pencatat:S.nama})],{undoLabel:lbl});return true;
+  };
   el.querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{
-    const sid=b.dataset.ps,kk=b.dataset.k,cur=(P[sid]||{}).status,batal=cur===kk;
-    simpan(sid,batal?{status:'',hapus:'1'}:{status:kk,hapus:'',jam:kk==='T'?(P[sid]?.jam||''):''},()=>{
-      const tid='tbp|'+t+'|'+sid,lamaTb=live('tatib').find(x=>x.id===tid);
-      if(kk==='T'&&!batal&&LS.get('pkTb','1')==='1'&&!lamaTb)upsertLocal('tatib',[{id:tid,tp:tpAktif(),tanggal:t,jam:'',siswaId:sid,kelas:k,jenis:'Terlambat datang',poin:String((TB().jenis.find(j=>/terlambat/i.test(j[0]))||[,2])[1]),ket:'dicatat dari presensi harian',pencatat:S.nama,status:'Draft',verifikator:'',hapus:''}]);
-      if((batal||kk!=='T')&&cur==='T'&&lamaTb&&lamaTb.status==='Draft'&&lamaTb.pencatat===S.nama)upsertLocal('tatib',[{...lamaTb,hapus:'1'}]);
-    });
+    const sid=b.dataset.ps,kk=b.dataset.k,cur=(P[sid]||{}).status,batal=cur===kk,parts=[];
+    if(!simpan(sid,batal?{status:'',hapus:'1'}:{status:kk,hapus:'',jam:kk==='T'?(P[sid]?.jam||''):''},'x'))return;
+    parts.push(UNDO.pop());
+    /* terlambat → tata tertib (sekali per siswa per tanggal), selalu draf */
+    const tid='tbp|'+t+'|'+sid,lamaTb=live('tatib').find(x=>x.id===tid);
+    if(kk==='T'&&!batal&&LS.get('pkTb','1')==='1'&&!lamaTb){upsertLocal('tatib',[{id:tid,tp:tpAktif(),tanggal:t,jam:'',siswaId:sid,kelas:k,jenis:'Terlambat datang',poin:String((TB().jenis.find(j=>/terlambat/i.test(j[0]))||[,2])[1]),ket:'dicatat dari presensi harian',pencatat:S.nama,status:'Draft',verifikator:'',hapus:''}],{undoLabel:'x'});parts.push(UNDO.pop());}
+    if((batal||kk!=='T')&&cur==='T'&&lamaTb&&lamaTb.status==='Draft'&&lamaTb.pencatat===S.nama){upsertLocal('tatib',[{...lamaTb,hapus:'1'}],{undoLabel:'x'});parts.push(UNDO.pop());}
+    pushUndo(`${batal?'batalkan':stNama(kk).toLowerCase()} ${sNama(sid)}`,()=>parts.reverse().forEach(u=>u.fn()));render();
   });
-  el.querySelectorAll('[data-pj]').forEach(i=>i.onchange=()=>simpan(i.dataset.pj,{jam:i.value.trim()}));
-  el.querySelectorAll('[data-pk]').forEach(i=>i.onchange=()=>simpan(i.dataset.pk,{ket:i.value.trim()}));
+  el.querySelectorAll('[data-pj]').forEach(i=>i.onchange=()=>simpan(i.dataset.pj,{jam:i.value.trim()},'ubah jam datang'));
+  el.querySelectorAll('[data-pk]').forEach(i=>i.onchange=()=>simpan(i.dataset.pk,{ket:i.value.trim()},'ubah keterangan'));
 }
 /* slot mengajar guru pada tanggal itu, dari jadwal pelajaran */
 function slotGuru(gid, t) { if (hariLibur(t)) return []; const h = hariDari(t), W = baris_waktu(h); return jadwalPada(t).filter(x => x.guruId === gid && x.hari === h).sort((a, b) => a.jam - b.jam).map(x => Object.assign({}, x, { w: (W.find(r => r.j === +x.jam) || {}).w || '' })); }

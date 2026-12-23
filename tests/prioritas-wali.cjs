@@ -36,3 +36,11 @@ ok(req('kur',[row('s1','I')]));
 assert.equal(read('s1').status,'I');
 no(req('piket',[{...row('s1'),kelas:'7B'}]));
 console.log('Lulus: prioritas wali, pelengkap piket, koreksi sendiri, identitas server, batch konflik, hak pengelola.');
+/* Kiriman antrean (setelah luring): catatan wali yang lebih dulu masuk dilaporkan sebagai bentrok, bukan ditimpa. */
+seed('siswa',['s4','s5'].map(id=>({id,nama:id,kelas:'7A',status:'Aktif'})));ctx.MEMO_={};
+ok(req('wali',[row('s4','S')]));
+{const r=req('piket',[{...row('s4','A'),dasar35:''}]);no(r);assert.equal(r.bentrok,tanggal+'|s4');assert.equal(r.terbaru.status,'S');}
+no(req('piket',[{...row('s4','A'),dasar35:JSON.stringify(['S','',''])}]));assert.equal(read('s4').status,'S');
+ok(req('piket',[{...row('s5','A'),dasar35:''}]));no(req('wali2',[{...row('s5','S'),dasar35:JSON.stringify(['A','',''])}]));
+{const x=read('s5');assert.equal(x.pencatat,'UJI piket');}
+console.log('Lulus: antrean presensi luring tidak menimpa catatan wali.');

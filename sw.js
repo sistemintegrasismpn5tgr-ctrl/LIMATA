@@ -1,7 +1,7 @@
 /* LIMATA sebagai aplikasi: hanya tampilan yang disimpan di perangkat.
    Data sekolah (Apps Script) tidak pernah lewat atau disimpan di sini.
    VERSI diisi build.sh dari isi index.html. */
-const VERSI = 'dfc2a23863cd';
+const VERSI = '41012d8fa6e7';
 const CACHE = 'limata-' + VERSI, XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 const KERANGKA = ['./', 'manifest.json', 'assets/icon-192.png', 'assets/logo-smpn5.png', 'assets/logo-kota.png', 'assets/kop.png', 'assets/sekolah.webp'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(async c => {

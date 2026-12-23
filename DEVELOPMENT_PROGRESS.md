@@ -444,3 +444,6 @@ Hasil lokal terakhir. Cakupan menunjukkan jumlah petugas tanpa jadwal mengajar d
 ## T14.C.2 — Rekomendasi pengganti menjaga cakupan piket (23 Desember 2026)
 - Kandidat pengganti tetap diperiksa memakai aturan lama: tidak absen, tidak mengajar atau bertugas di kelas lain pada JP tersebut. Bila jadwal dan data cakupan lengkap, kandidat yang merupakan satu-satunya petugas bebas pada JP tersebut ditempatkan terakhir dan diberi label. Sesudah itu prioritas mapel sama dan JP pengganti paling sedikit tetap berlaku. Ini peringatan/prioritas UI, bukan larangan server atau penetapan otomatis. Penugasan sebelumnya untuk kelas+JP yang sama dilepas hanya dalam simulasi risiko; penugasan di kelas lain tetap dihitung.
 - Uji lokal fungsi dan urutan kandidat lulus, termasuk fallback prioritas lama saat jadwal kurang. Syntax kedua sumber lulus. Uji browser, server untuk tanggal libur, sinkronisasi perangkat, penerapan kebijakan keamanan main dan produksi masih terbuka. Kode tidak menyentuh data sekolah.
+
+### 23 Desember 2026 — cabang integrasi
+main, tahap-41-uji, dan t14c-piket-aktual disatukan, ditambah PWA. Belum merge ke main dan belum dipasang. Titik lanjut dan bukti: [docs/integrasi.md](docs/integrasi.md).
